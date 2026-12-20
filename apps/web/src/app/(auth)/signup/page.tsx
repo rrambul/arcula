@@ -18,9 +18,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthFooter } from "@/components/auth/auth-footer";
 import { AuthSubmitButton } from "@/components/auth/auth-submit-button";
-import { AuthTermsNotice } from "@/components/auth/auth-terms-notice";
 import { SignupConfirmEmail } from "@/components/auth/signup-confirm-email";
-import { track } from "@/lib/analytics";
 import { useTranslations } from "next-intl";
 
 const EMPTY = { email: "", password: "", confirmPassword: "" };
@@ -57,7 +55,6 @@ export default function SignupPage() {
       return;
     }
 
-    track("signed_up");
     // With e-mail confirmation on, there is no session yet: "/" would only show the landing.
     if (!data.session) {
       setConfirmEmail(email);
@@ -156,8 +153,6 @@ export default function SignupPage() {
           label={t("createAccount")}
           loadingLabel={t("creatingAccount")}
         />
-
-        <AuthTermsNotice />
       </form>
     </AuthShell>
   );

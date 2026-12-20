@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatCurrency, round2 } from "@arcula/shared-utils";
 import { BetaBadge, LogoMark } from "@/components/ui/logo";
@@ -23,12 +24,11 @@ export function AuthBrandPanel() {
 
   return (
     <aside className="hidden flex-col justify-between bg-gradient-to-br from-emerald-700 to-emerald-950 p-10 text-white lg:flex xl:p-14">
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load, not next/link: the landing at "/" needs the root layout to re-run (route-shell.ts rule 2) */}
-      <a href="/" className="flex w-fit items-center gap-2 transition-opacity hover:opacity-90">
+      <Link href="/" className="flex w-fit items-center gap-2 transition-opacity hover:opacity-90">
         <LogoMark className="h-7 w-7" />
         <span className="font-display text-xl font-semibold tracking-tight">Arcula</span>
         {IS_BETA && <BetaBadge className="bg-amber-300/20 text-amber-100 dark:text-amber-100" />}
-      </a>
+      </Link>
 
       <div className="max-w-md">
         <p className="font-display text-4xl font-semibold leading-[1.1] tracking-tight xl:text-5xl">

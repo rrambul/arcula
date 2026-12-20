@@ -7,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { getDefaultCategories } from "@arcula/shared-utils";
-import { track } from "@/lib/analytics";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { useProfile, useUpdateProfile } from "@/features/profile";
 import { useSeedCategories } from "@/features/categories";
@@ -84,7 +83,6 @@ export function OnboardingWizard() {
       // The global mutation handler already showed the error.
       return;
     }
-    track("onboarding_completed");
     router.replace(path);
   }
 

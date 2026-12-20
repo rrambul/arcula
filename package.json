@@ -8,7 +8,7 @@
     "eslint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "depcruise": "depcruise apps/api/src --config .dependency-cruiser.cjs --ts-config apps/api/tsconfig.json && depcruise apps/web/src --config .dependency-cruiser.cjs --ts-config apps/web/tsconfig.json && depcruise apps/mobile/src --config .dependency-cruiser.cjs --ts-config apps/mobile/tsconfig.json",
+    "depcruise": "depcruise apps/api/src --config .dependency-cruiser.cjs --ts-config apps/api/tsconfig.json && depcruise apps/web/src --config .dependency-cruiser.cjs --ts-config apps/web/tsconfig.json",
     "clean": "turbo run clean",
     "test": "turbo run test",
     "test:watch": "turbo run test:watch",

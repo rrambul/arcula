@@ -29,27 +29,4 @@ export class PrismaProfileRepository implements IProfileRepository {
     const row = await this.uow.client.profile.update({ where: { id }, data });
     return toRecord(row);
   }
-
-  async delete(id: string): Promise<void> {
-    await this.uow.client.profile.deleteMany({ where: { id } });
-  }
-
-  async markDeletionRequested(id: string, at: Date): Promise<void> {
-    await this.uow.client.profile.update({ where: { id }, data: { deletionRequestedAt: at } });
-  }
-
-  async clearDeletionRequested(id: string): Promise<void> {
-    await this.uow.client.profile.updateMany({
-      where: { id },
-      data: { deletionRequestedAt: null },
-    });
-  }
-
-  async findDeletionRequestedBefore(before: Date): Promise<string[]> {
-    const rows = await this.uow.client.profile.findMany({
-      where: { deletionRequestedAt: { lt: before } },
-      select: { id: true },
-    });
-    return rows.map((row) => row.id);
-  }
 }

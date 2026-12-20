@@ -154,7 +154,6 @@ describe("restore-snapshot", () => {
       }
       expect(counts.profiles).toEqual({ inserted: 0, total: 0 });
       expect(log).toHaveBeenCalledWith("- profiles: 0");
-      expect(log).toHaveBeenCalledWith("- feedback: 0");
     });
 
     it("inserts investment parents before children", async () => {

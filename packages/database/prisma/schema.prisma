@@ -71,10 +71,14 @@ enum BudgetGroupSource {
   FUND_DEPOSITS
 }
 
-enum FeedbackType {
-  FEEDBACK
-  SUPPORT
-  BUG
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum SignupMode {
+  INVITE_ONLY
+  OPEN
 }
 
 enum ChatRole {
@@ -112,15 +116,105 @@ enum DriveConnectionStatus {
 
 // ─── Models ─────────────────────────────────────────────
 
+// ─── Auth ───────────────────────────────────────────────
+
+/// A login. The API is the only client of this database, so there is no RLS:
+/// every query filters by the user id the access token carries.
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  /// Stored lowercase and trimmed.
+  email        String    @unique @db.VarChar(320)
+  /// argon2id, in the PHC string format.
+  passwordHash String    @map("password_hash")
+  role         UserRole  @default(MEMBER)
+  /// A disabled user cannot sign in or refresh a session.
+  disabledAt   DateTime? @map("disabled_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  profile             Profile?
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  invitesCreated      Invite[]
+
+  @@map("users")
+}
+
+/// One signed-in session. Only the SHA-256 of the token is stored. Each refresh
+/// revokes the token it used and issues a new one in the same family; using a
+/// revoked token again revokes the whole family (a stolen token was replayed).
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  /// Every token rotated from one sign-in shares the family id.
+  familyId  String    @map("family_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  userAgent String?   @map("user_agent") @db.VarChar(500)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// A one-time password reset link. Only the SHA-256 of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// A one-time sign-up link an admin made. Only the SHA-256 of the token is stored.
+model Invite {
+  id          String    @id @default(uuid()) @db.Uuid
+  /// When set, only this email (lowercase) can sign up with the invite.
+  email       String?   @db.VarChar(320)
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  role        UserRole  @default(MEMBER)
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([createdById])
+  @@map("invites")
+}
+
+/// Settings for the whole install. One row, id 1, written on first use.
+model InstanceSettings {
+  id         Int        @id @default(1)
+  signupMode SignupMode @default(INVITE_ONLY) @map("signup_mode")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  @@map("instance_settings")
+}
+
 model Profile {
-  id                  String    @id @default(uuid()) @db.Uuid
-  displayName         String    @map("display_name")
-  currency            String    @default("BRL") @db.VarChar(3)
-  onboardedAt         DateTime? @map("onboarded_at")
-  /// Set while the account is being deleted; the hourly sweep finishes a deletion left half-done.
-  deletionRequestedAt DateTime? @map("deletion_requested_at")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @updatedAt @map("updated_at")
+  /// The same id as the user's login row (`users.id`).
+  id          String    @id @db.Uuid
+  displayName String    @map("display_name")
+  currency    String    @default("BRL") @db.VarChar(3)
+  onboardedAt DateTime? @map("onboarded_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  /// Deleting the login deletes the profile, and through it every row the user owns.
+  user User @relation(fields: [id], references: [id], onDelete: Cascade)
 
   categories                Category[]
   transactions              Transaction[]
@@ -134,7 +228,6 @@ model Profile {
   purchaseListItems         PurchaseListItem[]
   budgetGroups              BudgetGroup[]
   budgetGroupMonthlyTargets BudgetGroupMonthlyTarget[]
-  feedback                  Feedback[]
   chatThreads               ChatThread[]
   chatMessages              ChatMessage[]
   assistantMemories         AssistantMemory[]
@@ -483,22 +576,6 @@ model PurchaseListItem {
   @@index([listId, position])
   @@index([userId])
   @@map("purchase_list_items")
-}
-
-model Feedback {
-  id         String       @id @default(uuid()) @db.Uuid
-  userId     String       @map("user_id") @db.Uuid
-  type       FeedbackType
-  message    String       @db.Text
-  pageUrl    String?      @map("page_url") @db.VarChar(500)
-  appVersion String?      @map("app_version") @db.VarChar(20)
-  userAgent  String?      @map("user_agent") @db.VarChar(500)
-  createdAt  DateTime     @default(now()) @map("created_at")
-
-  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@map("feedback")
 }
 
 /// One assistant conversation. Threads keep chat history across reloads and devices.

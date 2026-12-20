@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
-import { track } from "@/lib/analytics";
 import { TOURS } from "./tour-content";
 import { useSeenTours } from "./use-seen-tours";
 import { TourOverlay } from "./tour-overlay";
@@ -38,18 +37,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const steps = tour ? (locale.startsWith("pt") ? tour.pt.steps : tour.en.steps) : [];
 
   const end = useCallback(() => {
-    // Ending before the last step is a skip; completion calls end() from the
-    // last step, where this guard is false, so the two never double-fire.
-    if (activeTourId && stepIndex < steps.length - 1) {
-      track("guide_tour_skipped", {
-        tour: activeTourId,
-        step: stepIndex + 1,
-        total: steps.length,
-      });
-    }
     setActiveTourId(null);
     setStepIndex(0);
-  }, [activeTourId, stepIndex, steps.length]);
+  }, []);
 
   const startTour = useCallback(
     (id: string) => {
@@ -62,20 +52,12 @@ export function TourProvider({ children }: { children: ReactNode }) {
   );
 
   const next = useCallback(() => {
-    // Read stepIndex directly (not inside the updater) so track() stays out of
-    // the state updater and never double-counts under StrictMode.
     if (stepIndex >= steps.length - 1) {
-      track("guide_tour_completed", { tour: activeTourId, total: steps.length });
       end();
     } else {
-      track("guide_tour_step", {
-        tour: activeTourId,
-        step: stepIndex + 2,
-        total: steps.length,
-      });
       setStepIndex(stepIndex + 1);
     }
-  }, [stepIndex, steps.length, end, activeTourId]);
+  }, [stepIndex, steps.length, end]);
 
   const back = useCallback(() => {
     setStepIndex((i) => Math.max(0, i - 1));

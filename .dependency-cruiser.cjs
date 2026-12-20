@@ -82,13 +82,6 @@ module.exports = {
         pathNot: "^$1/$2/",
       },
     },
-    {
-      name: "mobile-no-shared-validators",
-      severity: "error",
-      comment: "The mobile app depends on shared-types and shared-utils only.",
-      from: { path: "^apps/mobile/" },
-      to: { path: "(^packages/shared-validators/|@arcula/shared-validators)" },
-    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

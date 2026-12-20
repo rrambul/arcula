@@ -13,7 +13,6 @@ import {
   DialogFooter,
 } from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { track } from "@/lib/analytics";
 import { GUIDES } from "./guide-content";
 import { useTour } from "./tour";
 
@@ -37,20 +36,17 @@ export function FeatureGuideDialog({ guideKey, open, onOpenChange }: FeatureGuid
 
   function handleTakeTour() {
     if (!tour) return;
-    track("guide_tour_started", { feature: guideKey, tour: guideKey, source: "dialog" });
     startTour(tour);
     onOpenChange(false);
   }
 
   function handleTryIt() {
     if (!tryIt) return;
-    track("guide_try_it", { feature: guideKey });
     router.push(tryIt.href);
     onOpenChange(false);
   }
 
   function handleAsk(question: string) {
-    track("guide_ask_assistant", { feature: guideKey, question });
     router.push(`/chat?ask=${encodeURIComponent(question)}`);
     onOpenChange(false);
   }

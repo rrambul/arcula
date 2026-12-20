@@ -37,7 +37,6 @@ Object.assign(process.env, {
   GOOGLE_TOKEN_ENCRYPTION_KEY: "",
   BACKUP_ADMIN_USER_IDS: "",
   BACKUP_ENCRYPTION_KEY: "",
-  FEEDBACK_WEBHOOK_URL: "",
   SENTRY_DSN: "",
 });
 

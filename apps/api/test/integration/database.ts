@@ -42,12 +42,19 @@ export const uow = new PrismaUnitOfWork(prisma as unknown as PrismaService);
 
 /** Every table cascades from profiles, so this empties them all. */
 export async function resetDatabase(): Promise<void> {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "profiles" CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "instance_settings" CASCADE');
 }
 
 export async function createUser(): Promise<string> {
   const id = randomUUID();
-  await prisma.profile.create({ data: { id, displayName: "Test user" } });
+  await prisma.user.create({
+    data: {
+      id,
+      email: `${id}@example.test`,
+      passwordHash: "unused",
+      profile: { create: { displayName: "Test user" } },
+    },
+  });
   return id;
 }
 

@@ -56,13 +56,10 @@ jobs:
       - name: Run frontend unit tests + coverage threshold (Vitest)
         run: pnpm --filter @arcula/web test:coverage
 
-      - name: Run mobile unit tests + coverage threshold (Vitest)
-        run: pnpm --filter @arcula/mobile test:coverage
-
   # API specs against a real Postgres: raw SQL, rollbacks and races that a
-  # mocked Prisma cannot check. The schema comes from the real migrations
-  # (after a stand-in for Supabase's auth schema and roles), and the job fails
-  # if they drift from schema.prisma, so a broken migration fails CI before anyone deploys it.
+  # mocked Prisma cannot check. The schema comes from the real migrations, and
+  # the job fails if they drift from schema.prisma, so a broken migration fails
+  # CI before anyone deploys it.
   integration:
     runs-on: ubuntu-latest
 
@@ -103,9 +100,6 @@ jobs:
 
       - name: Build shared packages
         run: pnpm --filter "@arcula/shared-*" --filter "@arcula/database" build
-
-      - name: Stand in for Supabase's auth schema and roles
-        run: pnpm --filter @arcula/database exec prisma db execute --url "$INTEGRATION_DATABASE_URL" --file ../../apps/api/test/integration/supabase-auth-stub.sql
 
       - name: Apply the migrations
         run: pnpm --filter @arcula/database exec prisma migrate deploy

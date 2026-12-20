@@ -22,14 +22,10 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "**/.next/**",
-      "**/.expo/**",
       "**/coverage/**",
       "**/build/**",
-      "apps/mobile/ios/**",
-      "apps/mobile/android/**",
       "apps/web/public/**",
       "**/next-env.d.ts",
-      "**/expo-env.d.ts",
       "**/*.config.{js,cjs,mjs,ts}",
       "**/jest.*.js",
       "**/vitest.setup.ts",
@@ -47,11 +43,7 @@ export default tseslint.config(
           // With no root tsconfig.json those files would get TypeScript's non-strict
           // defaults; the base config is the strict one every workspace extends.
           defaultProject: "tsconfig.base.json",
-          allowDefaultProject: [
-            "apps/api/scripts/*.ts",
-            "apps/mobile/scripts/*.js",
-            "apps/web/__mocks__/*.ts",
-          ],
+          allowDefaultProject: ["apps/api/scripts/*.ts", "apps/web/__mocks__/*.ts"],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -84,7 +76,7 @@ export default tseslint.config(
     settings: { next: { rootDir: "apps/web" } },
   },
   {
-    files: ["apps/web/**/*.{ts,tsx}", "apps/mobile/**/*.{ts,tsx}"],
+    files: ["apps/web/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {
       "react-hooks/rules-of-hooks": "error",

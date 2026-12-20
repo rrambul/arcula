@@ -33,7 +33,6 @@ import { AllowanceModule } from "./modules/allowance/allowance.module";
 import { ReviewModule } from "./modules/review/review.module";
 import { ReceiptsModule } from "./modules/receipts/receipts.module";
 import { ImportModule } from "./modules/import/import.module";
-import { FeedbackModule } from "./modules/feedback/feedback.module";
 import { BackupModule } from "./modules/backup/backup.module";
 import { GoogleDriveModule } from "./modules/google-drive/google-drive.module";
 
@@ -82,7 +81,6 @@ import { GoogleDriveModule } from "./modules/google-drive/google-drive.module";
     ReviewModule,
     ReceiptsModule,
     ImportModule,
-    FeedbackModule,
     BackupModule,
     GoogleDriveModule,
   ],

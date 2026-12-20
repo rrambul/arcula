@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { GuideDeepLink } from "./guide-deep-link";
-import { track } from "@/lib/analytics";
-
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 const mockReplace = vi.fn();
 let searchString = "";
@@ -30,23 +27,18 @@ describe("GuideDeepLink", () => {
 
   // The Learn hub opens every guide through ?guide=; its check marks and the
   // "explored every guide" banner read this seen-set.
-  it("marks a deep-linked guide as seen and tracks where it was opened from", () => {
+  it("marks a deep-linked guide as seen", () => {
     searchString = "guide=transactions";
     render(<GuideDeepLink />);
     expect(JSON.parse(localStorage.getItem("arcula:guides:seen") ?? "[]")).toContain(
       "transactions",
     );
-    expect(track).toHaveBeenCalledWith("guide_opened", {
-      feature: "transactions",
-      source: "deep_link",
-    });
   });
 
   it("marks nothing for an unknown guide key", () => {
     searchString = "guide=not-a-real-guide";
     render(<GuideDeepLink />);
     expect(localStorage.getItem("arcula:guides:seen")).toBeNull();
-    expect(track).not.toHaveBeenCalled();
   });
 
   it("renders nothing when the guide param is absent", () => {

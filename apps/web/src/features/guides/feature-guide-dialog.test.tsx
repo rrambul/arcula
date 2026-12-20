@@ -8,11 +8,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-const mockTrack = vi.fn();
-vi.mock("@/lib/analytics", () => ({
-  track: (...args: unknown[]) => mockTrack(...args),
-}));
-
 // useTour is globally stubbed (vitest.setup.ts); grab a handle so we can read
 // startTour calls. Re-stub per-test to keep the mock fresh.
 const mockStartTour = vi.fn();
@@ -65,7 +60,6 @@ describe("FeatureGuideDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a transaction" }));
 
     expect(mockPush).toHaveBeenCalledWith("/transactions?new=1");
-    expect(mockTrack).toHaveBeenCalledWith("guide_try_it", { feature: "transactions" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -84,7 +78,7 @@ describe("FeatureGuideDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("clicking a chip pushes to /chat?ask=<encoded>, tracks, and closes", () => {
+  it("clicking a chip pushes to /chat?ask=<encoded> and closes", () => {
     const onOpenChange = vi.fn();
     render(<FeatureGuideDialog guideKey="transactions" open onOpenChange={onOpenChange} />);
 
@@ -93,10 +87,6 @@ describe("FeatureGuideDialog", () => {
     expect(mockPush).toHaveBeenCalledWith(
       `/chat?ask=${encodeURIComponent("How much did I spend last month?")}`,
     );
-    expect(mockTrack).toHaveBeenCalledWith("guide_ask_assistant", {
-      feature: "transactions",
-      question: "How much did I spend last month?",
-    });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -118,11 +108,6 @@ describe("FeatureGuideDialog", () => {
     fireEvent.click(tourBtn);
 
     expect(mockStartTour).toHaveBeenCalledWith("import");
-    expect(mockTrack).toHaveBeenCalledWith("guide_tour_started", {
-      feature: "import",
-      tour: "import",
-      source: "dialog",
-    });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 

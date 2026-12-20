@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { track } from "@/lib/analytics";
 import { GUIDES } from "./guide-content";
 import { FeatureGuideDialog } from "./feature-guide-dialog";
 import { useSeenGuides } from "./use-seen-guides";
@@ -27,7 +26,6 @@ function GuideDeepLinkInner() {
   useEffect(() => {
     if (!guideKey) return;
     markSeen(guideKey);
-    track("guide_opened", { feature: guideKey, source: "deep_link" });
   }, [guideKey, markSeen]);
 
   if (!guideKey) return null;

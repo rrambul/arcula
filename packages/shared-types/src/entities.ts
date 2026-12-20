@@ -8,20 +8,8 @@ import type {
   MovementType,
   Liquidity,
   BenchmarkType,
-  FeedbackType,
   WishlistPaymentMethod,
 } from "./enums";
-
-export interface Feedback {
-  id: string;
-  userId: string;
-  type: FeedbackType;
-  message: string;
-  pageUrl: string | null;
-  appVersion: string | null;
-  userAgent: string | null;
-  createdAt: Date;
-}
 
 export interface Profile {
   id: string;

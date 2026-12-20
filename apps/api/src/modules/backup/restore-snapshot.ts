@@ -27,7 +27,6 @@ export const RESTORE_ORDER: readonly BackupTable[] = [
   "purchaseListItems",
   // After purchaseLists: a planned list's entry references it (purchase_list_id).
   "purchaseWishlistItems",
-  "feedback",
   "chatThreads",
   "chatMessages",
   "assistantMemories",
@@ -48,7 +47,6 @@ export const DELEGATE: Record<BackupTable, string> = {
   purchaseWishlistItems: "purchaseWishlistItem",
   purchaseLists: "purchaseList",
   purchaseListItems: "purchaseListItem",
-  feedback: "feedback",
   chatThreads: "chatThread",
   chatMessages: "chatMessage",
   assistantMemories: "assistantMemory",

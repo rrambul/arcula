@@ -46,35 +46,4 @@ describe("PrismaProfileRepository", () => {
     });
     expect(result.displayName).toBe("Bia");
   });
-
-  it("delete removes the profile, and does not fail when it is already gone", async () => {
-    await repo.delete("user-1");
-    expect(mockPrisma.profile.deleteMany).toHaveBeenCalledWith({ where: { id: "user-1" } });
-  });
-
-  it("markDeletionRequested stamps the profile", async () => {
-    const at = new Date("2026-10-28T12:00:00Z");
-    await repo.markDeletionRequested("user-1", at);
-    expect(mockPrisma.profile.update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
-      data: { deletionRequestedAt: at },
-    });
-  });
-
-  it("clearDeletionRequested removes the stamp", async () => {
-    await repo.clearDeletionRequested("user-1");
-    expect(mockPrisma.profile.updateMany).toHaveBeenCalledWith({
-      where: { id: "user-1" },
-      data: { deletionRequestedAt: null },
-    });
-  });
-
-  it("findDeletionRequestedBefore lists the ids marked before the cutoff", async () => {
-    const before = new Date("2026-10-28T11:45:00Z");
-    await expect(repo.findDeletionRequestedBefore(before)).resolves.toEqual(["user-1", "user-2"]);
-    expect(mockPrisma.profile.findMany).toHaveBeenCalledWith({
-      where: { deletionRequestedAt: { lt: before } },
-      select: { id: true },
-    });
-  });
 });

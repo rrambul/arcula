@@ -31,7 +31,7 @@ describe("clearLocalUserData", () => {
   it("leaves UI preferences and unrelated keys alone", () => {
     localStorage.setItem("arcula:installments:view", "grid");
     localStorage.setItem("arcula:guides:seen", "[]");
-    localStorage.setItem("arcula-cookie-consent", "1");
+    localStorage.setItem("theme", "dark");
     localStorage.setItem("something-else", "x");
     localStorage.setItem(`${AI_CACHE_PREFIX}u1:insights:2026-06:en`, "{}");
 
@@ -39,7 +39,7 @@ describe("clearLocalUserData", () => {
 
     expect(localStorage.getItem("arcula:installments:view")).toBe("grid");
     expect(localStorage.getItem("arcula:guides:seen")).toBe("[]");
-    expect(localStorage.getItem("arcula-cookie-consent")).toBe("1");
+    expect(localStorage.getItem("theme")).toBe("dark");
     expect(localStorage.getItem("something-else")).toBe("x");
     expect(localStorage.length).toBe(4);
   });

@@ -13,7 +13,7 @@ import { decryptSnapshot } from "./snapshot-crypto";
 jest.mock("@supabase/supabase-js", () => ({ createClient: jest.fn() }));
 const mockedCreateClient = createClient as unknown as jest.Mock;
 
-const TABLE_COUNT = 17;
+const TABLE_COUNT = 16;
 
 // Tables in dump order; transactions (index 6) seeded with 2 rows.
 function txResult() {
@@ -55,7 +55,6 @@ function prismaMock(tx: jest.Mock) {
     "purchaseWishlistItem",
     "purchaseList",
     "purchaseListItem",
-    "feedback",
     "chatThread",
     "chatMessage",
     "assistantMemory",

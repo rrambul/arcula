@@ -19,7 +19,6 @@ vi.mock("./tour-provider", () => ({
     isActive: false,
   }),
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 import { TourAutoStart } from "./tour-auto-start";
 

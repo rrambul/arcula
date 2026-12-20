@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
   PROFILE_REPOSITORY,
   type IProfileRepository,
@@ -25,21 +25,14 @@ export class DeleteAccountUseCase {
       throw new NotFoundException("Profile not found");
     }
 
-    // The login goes first and the rows after it, in steps, with no database
-    // transaction held open across the call to Supabase. If Supabase refuses,
-    // nothing is deleted and the user can sign in and try again. If the
-    // cascade fails after the login is gone, the mark stays and the hourly
-    // sweep (CompletePendingDeletionsUseCase) finishes the deletion.
-    await this.profiles.markDeletionRequested(userId, new Date());
-    try {
-      await this.authUsers.delete(userId);
-    } catch (error) {
-      await this.profiles.clearDeletionRequested(userId);
-      throw error;
+    if (await this.authUsers.isLastAdminWithOthers(userId)) {
+      throw new ConflictException(
+        "You are the only admin. Make another user an admin before you delete your account.",
+      );
     }
 
-    // Gives the Google Drive access back. Best effort: the cascade below
-    // removes the stored token either way.
+    // Gives the Google Drive access back while the stored token still exists.
+    // Best effort: the cascade below removes the token either way.
     try {
       await this.disconnectDrive.execute(userId);
     } catch (error) {
@@ -48,7 +41,8 @@ export class DeleteAccountUseCase {
       );
     }
 
-    // Cascade delete removes all user data (transactions, categories, etc.)
-    await this.profiles.delete(userId);
+    // One statement: deleting the login cascades to the profile, every row the
+    // user owns and every session, so no deletion is ever left half-done.
+    await this.authUsers.delete(userId);
   }
 }

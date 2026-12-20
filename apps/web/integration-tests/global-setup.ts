@@ -98,10 +98,6 @@ async function globalSetup(config: FullConfig) {
     // which can exceed a tighter budget under parallel load.
     await page.waitForURL(/\/(dashboard)?$/, { timeout: 30000 });
 
-    // Pre-accept the cookie notice so its fixed bottom banner doesn't overlay
-    // page content (e.g. the Delete Account button) during tests.
-    await page.evaluate(() => localStorage.setItem("arcula-cookie-consent", "1"));
-
     await context.storageState({ path: AUTH_STATE_PATH });
     console.log("✓ Auth state saved — all E2E tests ready");
   } catch (err) {

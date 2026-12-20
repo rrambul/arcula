@@ -8,16 +8,12 @@ export interface CspEnv {
   nodeEnv?: string;
   apiUrl?: string;
   supabaseUrl?: string;
-  posthogHost?: string;
 }
-
-export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
 
 export function buildCsp(env: CspEnv): string {
   const isProduction = env.nodeEnv === "production";
   const apiUrl = env.apiUrl || "";
   const supabaseUrl = env.supabaseUrl || "";
-  const posthogHost = env.posthogHost || DEFAULT_POSTHOG_HOST;
 
   // Next's dev runtime (React Refresh, source maps) needs eval; production
   // bundles do not. 'unsafe-inline' stays for now: Next emits inline bootstrap
@@ -29,8 +25,6 @@ export function buildCsp(env: CspEnv): string {
     "'self'",
     "https://*.supabase.co",
     "https://*.ingest.sentry.io",
-    posthogHost,
-    "https://*.posthog.com",
     ...(apiUrl ? [apiUrl] : []),
     ...(supabaseUrl ? [supabaseUrl] : []),
   ];

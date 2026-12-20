@@ -52,17 +52,21 @@ export enum Liquidity {
   AT_MATURITY = "AT_MATURITY",
 }
 
+export enum UserRole {
+  ADMIN = "ADMIN",
+  MEMBER = "MEMBER",
+}
+
+export enum SignupMode {
+  INVITE_ONLY = "INVITE_ONLY",
+  OPEN = "OPEN",
+}
+
 export enum BenchmarkType {
   CDI = "CDI",
   IPCA = "IPCA",
   PREFIXED = "PREFIXED",
   IBOV = "IBOV",
-}
-
-export enum FeedbackType {
-  FEEDBACK = "FEEDBACK",
-  SUPPORT = "SUPPORT",
-  BUG = "BUG",
 }
 
 /**

@@ -6,7 +6,6 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
-import { track } from "@/lib/analytics";
 import type { Transaction } from "@arcula/shared-types";
 import type {
   BulkUpdateTransactionStatusInput,
@@ -86,8 +85,7 @@ export function useCreateTransaction() {
   return useMutation({
     mutationFn: (data: CreateTransactionInput) =>
       apiClient.post<Transaction>("/transactions", data),
-    onSuccess: (_result, data) => {
-      track("transaction_created", { type: data.type });
+    onSuccess: () => {
       invalidateTransactionViews(queryClient);
     },
   });
@@ -131,7 +129,6 @@ export function useMarkTransactionsPaid() {
     mutationFn: (items: BulkUpdateTransactionStatusInput["items"]) =>
       apiClient.patch<{ updated: number }>("/transactions/status", { items }),
     onSuccess: () => {
-      track("card_bill_paid");
       invalidateTransactionViews(queryClient);
       // A bill often carries parcelas, so the plans' paid progress moves too.
       void queryClient.invalidateQueries({ queryKey: ["installment-purchases"] });
@@ -155,7 +152,6 @@ export function useCopyMonth() {
     mutationFn: (body: { fromMonth: string; toMonth: string }) =>
       apiClient.post<CopyMonthResult>("/transactions/copy-month", body),
     onSuccess: () => {
-      track("month_copied");
       invalidateTransactionViews(queryClient);
     },
   });

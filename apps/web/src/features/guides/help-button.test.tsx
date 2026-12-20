@@ -1,14 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { HelpButton } from "./help-button";
-import { track } from "@/lib/analytics";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-}));
-
-vi.mock("@/lib/analytics", () => ({
-  track: vi.fn(),
 }));
 
 describe("HelpButton", () => {
@@ -29,13 +24,12 @@ describe("HelpButton", () => {
     expect(screen.queryByText("What you can do")).not.toBeInTheDocument();
   });
 
-  it("opens the guide dialog, marks it seen and tracks the open", () => {
+  it("opens the guide dialog and marks it seen", () => {
     render(<HelpButton guideKey="transactions" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Help: Transactions" }));
 
     expect(screen.getByText("What you can do")).toBeInTheDocument();
-    expect(track).toHaveBeenCalledWith("guide_opened", { feature: "transactions" });
 
     const raw = window.localStorage.getItem("arcula:guides:seen");
     expect(JSON.parse(raw!)).toContain("transactions");
@@ -68,34 +62,5 @@ describe("HelpButton", () => {
 
     fireEvent.click(button);
     expect(button.querySelector(".bg-primary")).not.toBeInTheDocument();
-  });
-
-  it("tracks guide_nudge_shown once when the dot first appears", () => {
-    render(<HelpButton guideKey="transactions" />);
-    expect(track).toHaveBeenCalledWith("guide_nudge_shown", { feature: "transactions" });
-    expect(
-      (track as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(
-        (c) => c[0] === "guide_nudge_shown",
-      ),
-    ).toHaveLength(1);
-  });
-
-  it("does NOT track guide_nudge_shown when the guide was already seen", () => {
-    window.localStorage.setItem("arcula:guides:seen", JSON.stringify(["transactions"]));
-    render(<HelpButton guideKey="transactions" />);
-    expect(track).not.toHaveBeenCalledWith("guide_nudge_shown", { feature: "transactions" });
-  });
-
-  it("tracks guide_nudge_converted when an unseen (nudged) guide is opened", () => {
-    render(<HelpButton guideKey="transactions" />);
-    fireEvent.click(screen.getByRole("button", { name: "Help: Transactions" }));
-    expect(track).toHaveBeenCalledWith("guide_nudge_converted", { feature: "transactions" });
-  });
-
-  it("does NOT track guide_nudge_converted when the guide was already seen", () => {
-    window.localStorage.setItem("arcula:guides:seen", JSON.stringify(["transactions"]));
-    render(<HelpButton guideKey="transactions" />);
-    fireEvent.click(screen.getByRole("button", { name: "Help: Transactions" }));
-    expect(track).not.toHaveBeenCalledWith("guide_nudge_converted", { feature: "transactions" });
   });
 });

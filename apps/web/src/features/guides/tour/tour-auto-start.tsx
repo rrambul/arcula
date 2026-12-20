@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { track } from "@/lib/analytics";
 import { useTour } from "./tour-provider";
 import { useSeenTours } from "./use-seen-tours";
 import { useGuideNudgesEnabled } from "../use-guide-nudges";
@@ -26,7 +25,6 @@ export function TourAutoStart({ tourId }: { tourId: string }) {
     // Wait a frame so the page's anchors are mounted before we measure them.
     const id = requestAnimationFrame(() => {
       if (!hasSeenTour(tourId)) {
-        track("guide_tour_started", { tour: tourId, source: "auto" });
         startTour(tourId);
       }
     });

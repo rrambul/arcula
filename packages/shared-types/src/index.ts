@@ -8,12 +8,25 @@ export {
   MovementType,
   Liquidity,
   BenchmarkType,
-  FeedbackType,
+  UserRole,
+  SignupMode,
   PROPOSED_ACTION_FIELD_KEYS,
   WISHLIST_PAYMENT_METHODS,
 } from "./enums";
 
 export type { ProposedActionFieldKey, WishlistPaymentMethod } from "./enums";
+
+export type {
+  AuthUser,
+  AuthSession,
+  AuthStatus,
+  SessionInfo,
+  ManagedUser,
+  InviteInfo,
+  CreatedInvite,
+  ResetLink,
+  InstanceSettingsInfo,
+} from "./auth";
 
 export type {
   Profile,
@@ -65,5 +78,4 @@ export type {
   MonthlySummary,
   GoogleDriveStatus,
   GoogleDriveSyncResult,
-  Feedback,
 } from "./entities";

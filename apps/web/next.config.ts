@@ -26,7 +26,6 @@ const nextConfig: NextConfig = {
           nodeEnv: process.env.NODE_ENV,
           apiUrl: process.env.NEXT_PUBLIC_API_URL,
           supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-          posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST,
         }),
       },
     ];

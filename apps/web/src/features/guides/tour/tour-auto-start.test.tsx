@@ -1,10 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, act } from "@testing-library/react";
-import { track } from "@/lib/analytics";
-
-vi.mock("@/lib/analytics", () => ({
-  track: vi.fn(),
-}));
 
 const startTour = vi.fn();
 vi.mock("./tour-provider", () => ({
@@ -56,22 +51,6 @@ describe("TourAutoStart", () => {
     render(<TourAutoStart tourId="import" />);
     await flushRaf();
     expect(startTour).toHaveBeenCalledWith("import");
-  });
-
-  it("tracks guide_tour_started with source auto when it starts", async () => {
-    render(<TourAutoStart tourId="import" />);
-    await flushRaf();
-    expect(track).toHaveBeenCalledWith("guide_tour_started", {
-      tour: "import",
-      source: "auto",
-    });
-  });
-
-  it("does NOT track when the tour was already seen", async () => {
-    hasSeenTour.mockReturnValue(true);
-    render(<TourAutoStart tourId="import" />);
-    await flushRaf();
-    expect(track).not.toHaveBeenCalled();
   });
 
   it("does NOT start when the tour was already seen", async () => {

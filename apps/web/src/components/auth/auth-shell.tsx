@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Logo } from "@/components/ui/logo";
 import { LocaleSwitch } from "@/components/ui/locale-switch";
@@ -47,10 +48,9 @@ export function AuthShell({
             (keyboard open, landscape) then scrolls from its top instead of
             being clipped above it. */}
         <div className="my-auto w-full max-w-sm py-12">
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load, not next/link: the landing at "/" needs the root layout to re-run (route-shell.ts rule 2) */}
-          <a href="/" className="mb-8 inline-flex lg:hidden">
+          <Link href="/" className="mb-8 inline-flex lg:hidden">
             <Logo />
-          </a>
+          </Link>
           <div className="mb-6">
             <h1
               ref={headingRef}

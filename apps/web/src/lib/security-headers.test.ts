@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildCsp, buildSecurityHeaders, DEFAULT_POSTHOG_HOST } from "./security-headers";
+import { buildCsp, buildSecurityHeaders } from "./security-headers";
 
 function directive(csp: string, name: string): string {
   const found = csp.split("; ").find((d) => d.startsWith(`${name} `));
@@ -27,18 +27,6 @@ describe("buildCsp", () => {
     const csp = buildCsp({ nodeEnv: "production", supabaseUrl: "https://abc.supabase.co" });
     expect(directive(csp, "img-src")).toContain("https://abc.supabase.co");
     expect(directive(csp, "connect-src")).toContain("https://abc.supabase.co");
-  });
-
-  it("allows PostHog on the default host and any configured one", () => {
-    const def = directive(buildCsp({ nodeEnv: "production" }), "connect-src");
-    expect(def).toContain(DEFAULT_POSTHOG_HOST);
-    expect(def).toContain("https://*.posthog.com");
-
-    const eu = directive(
-      buildCsp({ nodeEnv: "production", posthogHost: "https://eu.i.posthog.com" }),
-      "connect-src",
-    );
-    expect(eu).toContain("https://eu.i.posthog.com");
   });
 
   it("includes the API origin in connect-src when configured", () => {

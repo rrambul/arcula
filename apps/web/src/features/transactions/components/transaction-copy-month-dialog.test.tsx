@@ -8,7 +8,6 @@ import { createQueryWrapper } from "@/test-utils";
 vi.mock("@/lib/api-client", () => ({
   apiClient: { post: vi.fn() },
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeEach(() => vi.clearAllMocks());

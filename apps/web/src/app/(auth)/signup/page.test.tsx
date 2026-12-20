@@ -5,7 +5,6 @@ import { mockSupabaseAuth } from "../auth-test-helpers";
 
 const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 function fill(password: string, confirm: string, email = "a@b.co") {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
@@ -116,16 +115,5 @@ describe("SignupPage", () => {
     );
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
     expect(push).not.toHaveBeenCalled();
-  });
-
-  it("links the terms and the privacy policy", () => {
-    mockSupabaseAuth({ signUp: vi.fn() });
-    render(<SignupPage />);
-
-    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
-    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
-      "href",
-      "/privacy",
-    );
   });
 });

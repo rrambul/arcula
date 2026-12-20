@@ -1,6 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { PATHNAME_HEADER } from "@/lib/route-shell";
 import { supabaseConfig } from "./env";
 
 interface CookieToSet {
@@ -17,10 +16,8 @@ const PUBLIC_PATHS = [
   "/pwa-icon",
   "/apple-icon",
   "/auth/callback",
-  // SEO + social assets must be reachable by crawlers without an auth redirect.
+  // Tells crawlers to stay out, so it must answer without an auth redirect.
   "/robots.txt",
-  "/sitemap.xml",
-  "/opengraph-image",
 ];
 
 /**
@@ -47,11 +44,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // The root layout can't read the pathname itself; hand it over as a header.
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set(PATHNAME_HEADER, pathname);
-
-  let supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
+  let supabaseResponse = NextResponse.next({ request });
 
   async function signedInUser() {
     const { url, anonKey } = supabaseConfig();
@@ -63,7 +56,7 @@ export async function updateSession(request: NextRequest) {
         },
         setAll(cookiesToSet: CookieToSet[]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
+          supabaseResponse = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
           );
@@ -85,14 +78,12 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/signup") ||
     pathname.startsWith("/forgot-password");
-  const isLanding = pathname === "/welcome";
-  const isLegal = pathname === "/terms" || pathname === "/privacy";
   // Reachable with a recovery session (logged in) or a direct visit (logged out).
   const isReset = pathname === "/update-password";
 
   if (user) {
-    // Authenticated users don't see the public marketing pages.
-    if (isAuthPage || isLanding) {
+    // Signed-in users skip the sign-in pages.
+    if (isAuthPage) {
       const url = request.nextUrl.clone();
       url.pathname = "/";
       return NextResponse.redirect(url);
@@ -100,16 +91,8 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // Logged-out: serve the public landing at the root URL.
-  if (pathname === "/") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/welcome";
-    requestHeaders.set(PATHNAME_HEADER, url.pathname);
-    return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-  }
-
-  // Other public pages (landing, auth, legal, password reset) pass through; everything else → login.
-  if (isAuthPage || isLanding || isLegal || isReset) {
+  // Auth pages and the password reset pass through; everything else → login.
+  if (isAuthPage || isReset) {
     return supabaseResponse;
   }
 

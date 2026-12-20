@@ -1,11 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { track } from "@/lib/analytics";
-
-vi.mock("@/lib/analytics", () => ({
-  track: vi.fn(),
-}));
-
 // These tests exercise the REAL provider + overlay (the global stub in
 // vitest.setup.ts replaces useTour for *consumers*; here we want the genuine
 // state machine and visual layer).
@@ -115,48 +109,5 @@ describe("TourProvider / TourOverlay", () => {
 
     const raw = window.localStorage.getItem("arcula:guides:tours-seen");
     expect(JSON.parse(raw!)).toContain("import");
-  });
-
-  it("tracks guide_tour_step when advancing to the next step", () => {
-    renderTour();
-    fireEvent.click(screen.getByText("start"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(track).toHaveBeenCalledWith("guide_tour_step", {
-      tour: "import",
-      step: 2,
-      total: 4,
-    });
-  });
-
-  it("tracks guide_tour_completed (and not skipped) when finishing on the last step", () => {
-    renderTour();
-    fireEvent.click(screen.getByText("start"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-
-    expect(track).toHaveBeenCalledWith("guide_tour_completed", {
-      tour: "import",
-      total: 4,
-    });
-    expect(track).not.toHaveBeenCalledWith("guide_tour_skipped", expect.anything());
-  });
-
-  it("tracks guide_tour_skipped (and not completed) when ending before the last step", () => {
-    renderTour();
-    fireEvent.click(screen.getByText("start"));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    expect(track).toHaveBeenCalledWith("guide_tour_skipped", {
-      tour: "import",
-      step: 2,
-      total: 4,
-    });
-    expect(track).not.toHaveBeenCalledWith("guide_tour_completed", expect.anything());
   });
 });

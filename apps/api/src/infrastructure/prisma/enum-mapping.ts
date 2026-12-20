@@ -2,7 +2,6 @@ import type * as Db from "@arcula/database";
 import {
   BenchmarkType,
   CategoryType,
-  FeedbackType,
   InvestmentType,
   Liquidity,
   MovementType,
@@ -32,12 +31,6 @@ export const TRANSACTION_STATUS_FROM_DB: Record<Db.TransactionStatus, Transactio
 export const CATEGORY_TYPE_FROM_DB: Record<Db.CategoryType, CategoryType> = {
   EXPENSE: CategoryType.EXPENSE,
   RECEIVABLE: CategoryType.RECEIVABLE,
-};
-
-export const FEEDBACK_TYPE_FROM_DB: Record<Db.FeedbackType, FeedbackType> = {
-  FEEDBACK: FeedbackType.FEEDBACK,
-  SUPPORT: FeedbackType.SUPPORT,
-  BUG: FeedbackType.BUG,
 };
 
 export const INVESTMENT_TYPE_FROM_DB: Record<Db.InvestmentType, InvestmentType> = {

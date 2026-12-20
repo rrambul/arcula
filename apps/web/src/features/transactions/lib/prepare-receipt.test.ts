@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { track } from "@/lib/analytics";
 import { prepareReceipt } from "./prepare-receipt";
 import { RECEIPT_WORKER_TIMEOUT_MS } from "./receipt-image";
 import type { ReceiptWorkerResult } from "./receipt-image";
-
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 /** How the fake worker behaves once it gets the file. */
 type Behaviour = ReceiptWorkerResult | Error | "silent" | "unreadableAnswer" | "throwOnConstruct";
@@ -48,7 +45,6 @@ function stubWorker(behaviour: Behaviour) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  vi.mocked(track).mockClear();
 });
 
 // 10 bytes, so a worker answer with fewer bytes counts as smaller.
@@ -64,7 +60,6 @@ const smallerJpeg: ReceiptWorkerResult = {
 describe("prepareReceipt", () => {
   it("sends the original file when the browser has no Worker or OffscreenCanvas", async () => {
     await expect(prepareReceipt(file, "image/png")).resolves.toEqual(original);
-    expect(track).not.toHaveBeenCalled();
   });
 
   it("uses the worker's JPEG when it is smaller than the original", async () => {
@@ -77,21 +72,16 @@ describe("prepareReceipt", () => {
     expect(String(workers[0]!.url)).toContain("receipt-image.worker");
     expect(workers[0]!.posted).toEqual([file]);
     expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
-    expect(track).not.toHaveBeenCalled();
   });
 
-  it("keeps the original when the re-encoded image is not smaller, without counting it as a failure", async () => {
+  it("keeps the original when the re-encoded image is not smaller", async () => {
     stubWorker({ ...smallerJpeg, bytes: 10 });
     await expect(prepareReceipt(file, "image/png")).resolves.toEqual(original);
-    expect(track).not.toHaveBeenCalled();
   });
 
   it("keeps the original when the canvas encoded something other than JPEG", async () => {
     stubWorker({ ...smallerJpeg, mediaType: "image/png" });
     await expect(prepareReceipt(file, "image/png")).resolves.toEqual(original);
-    expect(track).toHaveBeenCalledWith("receipt_downscale_skipped", {
-      reason: "encoded as image/png",
-    });
   });
 
   it("falls back to the original when the worker reports a failure", async () => {
@@ -101,7 +91,6 @@ describe("prepareReceipt", () => {
       mediaType: "image/webp",
     });
     expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
-    expect(track).toHaveBeenCalledWith("receipt_downscale_skipped", { reason: "decode failed" });
   });
 
   it("falls back when the worker itself errors, e.g. its script did not load, and keeps the error out of the global handler", async () => {
@@ -109,22 +98,17 @@ describe("prepareReceipt", () => {
     await expect(prepareReceipt(file, "image/png")).resolves.toEqual(original);
     expect(workers[0]!.preventDefault).toHaveBeenCalledTimes(1);
     expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
-    expect(track).toHaveBeenCalledWith("receipt_downscale_skipped", { reason: "boom" });
   });
 
   it("falls back when the worker's answer cannot be read", async () => {
     const workers = stubWorker("unreadableAnswer");
     await expect(prepareReceipt(file, "image/png")).resolves.toEqual(original);
     expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
-    expect(track).toHaveBeenCalledWith("receipt_downscale_skipped", {
-      reason: "The worker's answer could not be read",
-    });
   });
 
   it("falls back when the worker cannot even be constructed", async () => {
     stubWorker("throwOnConstruct");
     await expect(prepareReceipt(file, "image/png")).resolves.toEqual(original);
-    expect(track).toHaveBeenCalledWith("receipt_downscale_skipped", { reason: "SecurityError" });
   });
 
   it("gives up on a worker that never answers and sends the original", async () => {
@@ -136,8 +120,5 @@ describe("prepareReceipt", () => {
     vi.useRealTimers();
     await expect(pending).resolves.toEqual(original);
     expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
-    expect(track).toHaveBeenCalledWith("receipt_downscale_skipped", {
-      reason: `No answer in ${RECEIPT_WORKER_TIMEOUT_MS} ms`,
-    });
   });
 });

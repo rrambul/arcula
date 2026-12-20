@@ -1,63 +1,58 @@
-import { CompletePendingDeletionsUseCase } from "../../src/modules/profile/application/commands/complete-pending-deletions.use-case";
 import { DeleteAccountUseCase } from "../../src/modules/profile/application/commands/delete-account.use-case";
 import { PrismaProfileRepository } from "../../src/modules/profile/infrastructure/repositories/prisma-profile.repository";
+import { PrismaAuthUsers } from "../../src/modules/profile/infrastructure/services/prisma-auth-users";
 import { createCategory, createUser, prisma, resetDatabase, uow } from "./database";
 
 describe("account deletion on Postgres", () => {
   const profiles = new PrismaProfileRepository(uow);
+  const authUsers = new PrismaAuthUsers(uow);
   const disconnectDrive = { execute: jest.fn().mockResolvedValue(undefined) } as any;
+  const deleteAccount = new DeleteAccountUseCase(profiles, authUsers, disconnectDrive);
 
   beforeEach(resetDatabase);
   afterAll(() => prisma.$disconnect());
 
   const rowsOf = async (userId: string) => [
+    await prisma.user.count({ where: { id: userId } }),
     await prisma.profile.count({ where: { id: userId } }),
     await prisma.category.count({ where: { userId } }),
   ];
-  const markOf = async (userId: string) =>
-    (await prisma.profile.findUniqueOrThrow({ where: { id: userId } })).deletionRequestedAt;
 
-  it("keeps every row, and no mark, when Supabase refuses to delete the login", async () => {
+  it("deletes the login, the profile and everything under it in one statement", async () => {
     const userId = await createUser();
+    const other = await createUser();
     await createCategory(userId);
-    const authUsers = {
-      delete: jest.fn().mockRejectedValue(new Error("Failed to delete auth user: down")),
-    };
+    await createCategory(other);
+    await prisma.refreshToken.create({
+      data: {
+        userId,
+        tokenHash: "a".repeat(64),
+        familyId: userId,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
 
-    await expect(
-      new DeleteAccountUseCase(profiles, authUsers, disconnectDrive).execute(userId),
-    ).rejects.toThrow("down");
+    await deleteAccount.execute(userId);
 
-    expect(await rowsOf(userId)).toEqual([1, 1]);
-    expect(await markOf(userId)).toBeNull();
+    expect(await rowsOf(userId)).toEqual([0, 0, 0]);
+    expect(await prisma.refreshToken.count({ where: { userId } })).toBe(0);
+    expect(await rowsOf(other)).toEqual([1, 1, 1]);
   });
 
-  it("deletes the profile and everything under it when Supabase agrees", async () => {
-    const userId = await createUser();
-    await createCategory(userId);
-    const authUsers = { delete: jest.fn().mockResolvedValue(undefined) };
+  it("refuses to delete the only admin while another user remains", async () => {
+    const admin = await createUser();
+    await createUser();
+    await prisma.user.update({ where: { id: admin }, data: { role: "ADMIN" } });
 
-    await new DeleteAccountUseCase(profiles, authUsers, disconnectDrive).execute(userId);
-
-    expect(authUsers.delete).toHaveBeenCalledWith(userId);
-    expect(await rowsOf(userId)).toEqual([0, 0]);
+    await expect(deleteAccount.execute(admin)).rejects.toThrow(/only admin/);
+    expect(await rowsOf(admin)).toEqual([1, 1, 0]);
   });
 
-  it("lets the sweep finish a deletion that stopped after the mark, and leaves fresh marks alone", async () => {
-    const now = new Date();
-    const stuck = await createUser();
-    const inFlight = await createUser();
-    await createCategory(stuck);
-    await profiles.markDeletionRequested(stuck, new Date(now.getTime() - 60 * 60_000));
-    await profiles.markDeletionRequested(inFlight, now);
-    const authUsers = { delete: jest.fn().mockResolvedValue(undefined) };
+  it("lets the last admin delete the account when nobody else is left", async () => {
+    const admin = await createUser();
+    await prisma.user.update({ where: { id: admin }, data: { role: "ADMIN" } });
 
-    await expect(
-      new CompletePendingDeletionsUseCase(profiles, authUsers, disconnectDrive).execute(now),
-    ).resolves.toBe(1);
-
-    expect(authUsers.delete.mock.calls).toEqual([[stuck]]);
-    expect(await rowsOf(stuck)).toEqual([0, 0]);
-    expect(await rowsOf(inFlight)).toEqual([1, 0]);
+    await deleteAccount.execute(admin);
+    expect(await rowsOf(admin)).toEqual([0, 0, 0]);
   });
 });
