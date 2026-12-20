@@ -1,5 +1,6 @@
 import type { AuthSession, AuthUser } from "@arcula/shared-types";
 import { toApiError } from "@/lib/api-error";
+import { clearDataCache } from "@/lib/pwa/data-cache";
 
 /**
  * The browser side of a session. The access token lives only in this module's
@@ -78,12 +79,27 @@ async function requestRefresh(): Promise<AuthSession | null> {
   const response = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
   if (response.status === 401) {
     forget();
+    // The session ended while the app was closed (expired, signed out from
+    // another device, account disabled): drop the offline copy of its data too.
+    await clearDataCache();
     return null;
   }
   if (!response.ok) throw await toApiError(response);
   const session = (await response.json()) as AuthSession;
   setSession(session);
   return session;
+}
+
+/**
+ * Runs `work` while holding the same Web Lock as a refresh, so a sign-out
+ * never overlaps a refresh in flight (which could leave a fresh cookie behind).
+ */
+export async function withRefreshLock<T>(work: () => Promise<T>): Promise<T> {
+  const locks =
+    typeof navigator !== "undefined"
+      ? (navigator.locks as LockManager | null | undefined)
+      : undefined;
+  return locks ? locks.request(LOCK_NAME, work) : work();
 }
 
 /**

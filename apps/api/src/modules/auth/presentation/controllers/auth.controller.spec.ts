@@ -2,6 +2,8 @@ import { UnauthorizedException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { AuthConfig } from "../../../../infrastructure/auth/auth-config";
 import { REFRESH_COOKIE } from "../refresh-cookie";
+import { GUARDS_METADATA } from "@nestjs/common/constants";
+import { SameOriginGuard } from "../../../../infrastructure/auth/same-origin.guard";
 import { AuthController } from "./auth.controller";
 import { RefreshRaceException } from "../../application/commands/refresh-session.use-case";
 
@@ -70,13 +72,22 @@ describe("AuthController", () => {
       expires: issued.refreshExpiresAt,
     });
 
+  it("refuses requests other sites start, on every auth route", () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, AuthController)).toEqual([SameOriginGuard]);
+  });
+
   it("returns the auth status", async () => {
     useCases.getStatus!.execute.mockResolvedValue({ needsSetup: true });
     await expect(controller.status()).resolves.toEqual({ needsSetup: true });
   });
 
   it("creates the admin, sets the refresh cookie and returns the session", async () => {
-    const body = { email: "a@example.com", password: "secret-password", displayName: "A" };
+    const body = {
+      setupCode: "ABCD-EFGH-JKMN",
+      email: "a@example.com",
+      password: "secret-password",
+      displayName: "A",
+    };
     await expect(
       controller.createAdmin(body, request({ userAgent: "Firefox" }), response()),
     ).resolves.toBe(issued.session);

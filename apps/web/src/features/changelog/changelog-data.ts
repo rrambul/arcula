@@ -52,8 +52,23 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       {
         type: "added",
-        en: "First release of Arcula, a personal finance app you run on your own server.",
-        pt: "Primeira versão do Arcula, um app de finanças pessoais que você roda no seu próprio servidor.",
+        en: "First release of Arcula, a personal finance app you run on your own server. Nothing leaves it unless you turn it on: no analytics, no outside sign-in, and AI, email and off-site backups are off by default.",
+        pt: "Primeira versão do Arcula, um app de finanças pessoais que você roda no seu próprio servidor. Nada sai dele sem você ligar: sem analytics, sem login de terceiros, e IA, email e backup externo vêm desligados.",
+      },
+      {
+        type: "added",
+        en: "Accounts for the whole household: the first visit creates the admin, who invites everyone else with one-time links from Settings > Users. Each person sees only their own data, and Settings lists your signed-in devices so you can sign one out.",
+        pt: "Contas para a casa toda: a primeira visita cria o administrador, que convida as outras pessoas com links de uso único em Configurações > Usuários. Cada pessoa vê só os próprios dados, e as Configurações mostram os dispositivos conectados para você desconectar um deles.",
+      },
+      {
+        type: "added",
+        en: "AI that can stay on your network: point Arcula at Ollama or another local server, and Settings > AI shows where your data goes. The app tells you once before you first use it.",
+        pt: "IA que pode ficar na sua rede: aponte o Arcula para o Ollama ou outro servidor local, e Configurações > IA mostra para onde vão seus dados. O app avisa uma vez antes do primeiro uso.",
+      },
+      {
+        type: "added",
+        en: 'Install it on your phone from the browser. The last data stays readable without a connection, Android offers an "Add transaction" shortcut on the icon, and after a server upgrade the app offers to reload into the new version.',
+        pt: 'Instale no celular pelo navegador. Os últimos dados continuam legíveis sem conexão, o Android oferece um atalho "Adicionar transação" no ícone, e depois de uma atualização do servidor o app oferece recarregar na versão nova.',
       },
     ],
   },

@@ -69,8 +69,11 @@ export class AdminController {
   }
 
   @Post("users/:id/reset-link")
-  resetLink(@Param("id", ParseUUIDPipe) id: string): Promise<ResetLink> {
-    return this.createResetLink.execute(id);
+  resetLink(
+    @CurrentUserId() adminId: string,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<ResetLink> {
+    return this.createResetLink.execute(adminId, id);
   }
 
   @Get("invites")

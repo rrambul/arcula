@@ -24,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
       template: "%s · Arcula",
     },
     description: t("appDescription"),
+    // Installed on iOS, run full screen like an app.
+    appleWebApp: { capable: true, title: "Arcula", statusBarStyle: "default" },
     // A private install: nothing on it belongs in a search engine.
     robots: { index: false, follow: false },
   };
@@ -31,6 +33,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: "#047857",
+  // Lets the layout reach the screen edges on notched phones; the bottom nav
+  // and the floating notices pad themselves with env(safe-area-inset-*).
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

@@ -5,6 +5,12 @@ import { AuthConfig } from "./auth-config";
 const ISSUER = "arcula";
 const AUDIENCE = "arcula";
 
+export interface VerifiedAccessToken {
+  userId: string;
+  /** When it was signed, in ms. */
+  issuedAt: number;
+}
+
 export interface SignedAccessToken {
   token: string;
   /** Seconds until it expires. */
@@ -22,7 +28,10 @@ export class AccessTokens {
 
   sign(userId: string): SignedAccessToken {
     const expiresIn = this.config.accessTokenTtlSeconds;
-    const token = jwt.sign({}, this.config.secret, {
+    // `ims`: the issue time in ms. The standard `iat` has whole seconds, which
+    // would let a token issued just before a password change (in the same
+    // second) outlive it.
+    const token = jwt.sign({ ims: Date.now() }, this.config.secret, {
       algorithm: "HS256",
       subject: userId,
       issuer: ISSUER,
@@ -32,18 +41,27 @@ export class AccessTokens {
     return { token, expiresIn };
   }
 
-  /** The user id the token was issued to, or null for a bad or expired token. */
-  verify(token: string): string | null {
+  /** Who the token was issued to and when, or null for a bad or expired token. */
+  verify(token: string): VerifiedAccessToken | null {
     try {
       const payload = jwt.verify(token, this.config.secret, {
         algorithms: ["HS256"],
         issuer: ISSUER,
         audience: AUDIENCE,
       });
-      if (typeof payload === "string" || typeof payload.sub !== "string" || !payload.sub) {
+      if (
+        typeof payload === "string" ||
+        typeof payload.sub !== "string" ||
+        !payload.sub ||
+        typeof payload.iat !== "number"
+      ) {
         return null;
       }
-      return payload.sub;
+      const ims: unknown = payload.ims;
+      return {
+        userId: payload.sub,
+        issuedAt: typeof ims === "number" ? ims : payload.iat * 1000,
+      };
     } catch {
       return null;
     }

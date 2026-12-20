@@ -1,0 +1,108 @@
+# Arcula: Postgres, the API, the web app and Caddy in front. Copy this file and
+# .env.example (as .env) to the server, fill in .env, then:
+#
+#   docker compose up -d                      # (add --profile ollama for a local AI model)
+#
+# With SITE_ADDRESS set to a domain, Caddy serves HTTPS with its own certificate;
+# with the default (:80) it serves plain HTTP on the LAN.
+#
+# Upgrade: docker compose pull && docker compose up -d (the API migrates the
+# database on start). See docs/SELF-HOSTING.md.
+
+name: arcula
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: arcula
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: arcula
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No ports: only the API reaches the database, over the internal network.
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arcula -d arcula"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: ghcr.io/rrambul/arcula-api:${ARCULA_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://arcula:${POSTGRES_PASSWORD}@postgres:5432/arcula
+      DIRECT_URL: postgresql://arcula:${POSTGRES_PASSWORD}@postgres:5432/arcula
+      API_PORT: 3001
+      BACKUP_DIR: /backups
+      # Caddy writes the client's address into X-Forwarded-For (replacing any the
+      # client sent) and the web container passes it on: the API trusts that one
+      # hop, so per-address rate limits see the real client.
+      TRUST_PROXY_HOPS: 1
+    volumes:
+      - backups:/backups
+    # No ports: the web container serves /api for the browser.
+    networks: [internal]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/rrambul/arcula-web:${ARCULA_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:3001
+    # No ports: only Caddy reaches it. A published web port would let clients
+    # send their own X-Forwarded-For and pick their own rate-limit bucket.
+    networks: [internal, edge]
+    depends_on:
+      - api
+
+  # The only way in. With SITE_ADDRESS a domain (its DNS pointing here, ports
+  # 80 and 443 open) Caddy gets and renews a certificate; with :80 it serves
+  # plain HTTP. It always replaces a client's X-Forwarded-For with the real address.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SITE_ADDRESS:-:80} --to web:3000
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on:
+      - web
+
+  # Optional local AI: docker compose --profile ollama up -d, then pull a model:
+  #   docker compose exec ollama ollama pull qwen2.5:7b
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    # No ports: only the API talks to it.
+    networks: [internal]
+
+networks:
+  internal:
+  edge:
+
+volumes:
+  pgdata:
+  backups:
+  caddy_data:
+  caddy_config:
+  ollama:

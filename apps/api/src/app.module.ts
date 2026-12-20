@@ -2,13 +2,11 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { APP_GUARD } from "@nestjs/core";
 import { SentryModule } from "@sentry/nestjs/setup";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module";
 import { UnitOfWorkModule } from "./infrastructure/unit-of-work/unit-of-work.module";
 import { LoggingModule } from "./infrastructure/logging/logging.module";
 import { AuthModule } from "./infrastructure/auth/auth.module";
-import { UserThrottlerGuard } from "./infrastructure/throttling/user-throttler.guard";
 import { HealthModule } from "./modules/health/health.module";
 import { CategoriesModule } from "./modules/categories/categories.module";
 import { TransactionsModule } from "./modules/transactions/transactions.module";
@@ -20,6 +18,7 @@ import { SummaryModule } from "./modules/summary/summary.module";
 import { PurchaseWishlistModule } from "./modules/purchase-wishlist/purchase-wishlist.module";
 import { PurchaseListsModule } from "./modules/purchase-lists/purchase-lists.module";
 import { AuthFeatureModule } from "./modules/auth/auth.module";
+import { AiStatusModule } from "./modules/ai-status/ai-status.module";
 import { ProfileModule } from "./modules/profile/profile.module";
 import { BudgetGroupsModule } from "./modules/budget-groups/budget-groups.module";
 import { InsightsModule } from "./modules/insights/insights.module";
@@ -59,6 +58,7 @@ import { GoogleDriveModule } from "./modules/google-drive/google-drive.module";
     UnitOfWorkModule,
     AuthModule,
     AuthFeatureModule,
+    AiStatusModule,
     HealthModule,
     CategoriesModule,
     TransactionsModule,
@@ -85,13 +85,6 @@ import { GoogleDriveModule } from "./modules/google-drive/google-drive.module";
     ImportModule,
     BackupModule,
     GoogleDriveModule,
-  ],
-  providers: [
-    {
-      // Keyed by caller (hashed bearer token), not by IP — see the guard.
-      provide: APP_GUARD,
-      useClass: UserThrottlerGuard,
-    },
   ],
 })
 export class AppModule {}

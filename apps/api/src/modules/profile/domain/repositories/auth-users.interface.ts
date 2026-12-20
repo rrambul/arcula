@@ -5,6 +5,8 @@ export interface IAuthUsers {
    * install would be left with nobody who can manage it.
    */
   isLastAdminWithOthers(userId: string): Promise<boolean>;
+  /** Holds the install-wide administration lock until the open unit of work ends. */
+  lockAdministration(): Promise<void>;
   /** Deletes the login and, by cascade, everything the user owns. A login already gone is not an error. */
   delete(userId: string): Promise<void>;
 }

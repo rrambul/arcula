@@ -1,118 +1,79 @@
 # Database Backup & Restore
 
-Arcula's production data lives in PostgreSQL 16 on Supabase. Backups are layered:
+How Arcula's backups work, for developers. The operator's short version (what to set, how to copy snapshots off the server, how to restore) is in [`SELF-HOSTING.md`](./SELF-HOSTING.md#backups).
 
-| Layer | What | Setup | Purpose |
+| Layer | What | Setup | Protects against |
 |---|---|---|---|
-| **0. In-app snapshot** (active) | Daily JSON snapshot of every table → private **Supabase Storage** bucket | **None** — uses the service-role key the API already has | Guards against app bugs, bad migrations, accidental deletes |
-| **1. Supabase managed** (recommended) | Automated daily backups + optional PITR | You, in the Supabase dashboard (needs Pro) | Full/point-in-time restore of the whole DB |
-| **2. Off-site** (optional, true DR) | Encrypted dump to storage outside Supabase | One-time external bucket + secrets | Survives loss of the whole Supabase project |
-| **3. Per-user export** | `GET /api/profile/export` (JSON) | Already built | Data portability / LGPD — not DR |
+| **1. Local snapshot** | Daily JSON snapshot of the database → `BACKUP_DIR` (the `backups` volume in `compose.yml`) | Already on in `compose.yml` | App bugs, bad migrations, accidental deletes |
+| **2. Off-site snapshot** | The same file → an S3-compatible bucket (MinIO, Backblaze B2, Cloudflare R2, AWS S3) | `BACKUP_S3_*` in `.env` | Losing the server or its disk |
+| **3. Per-user export** | `GET /api/profile/export` (JSON) | Already built | Data portability — not disaster recovery |
 
-## Layer 0 — In-app snapshot (zero setup, already running)
+## The snapshot
 
-`BackupService` (`apps/api/src/modules/backup/`) runs a **@Cron daily at 05:00 UTC**
-(and on demand via `POST /api/backup/run`, see below). Each run:
+`BackupService` (`apps/api/src/modules/backup/backup.service.ts`) runs a **@Cron daily at 05:00 UTC**, on demand from an admin (`POST /api/backup/run`), and from the command line (`node dist/cli/backup-now.js`). Each run:
 
-1. reads every table in one DB transaction (Prisma) — all user data including
-   chat threads/messages and assistant memories (the list is `BACKUP_TABLES` in
-   `backup.service.ts`). Three tables are deliberately left out: the transient
-   `proposed_actions` queue, and `google_drive_connections` /
-   `drive_month_sheets`, so a snapshot never holds a Google credential (after a
-   restore the user connects Google Drive again),
-2. serializes to JSON (Decimals as strings, dates as ISO) and gzips it,
-3. optionally encrypts it (see **Encryption at rest**),
-4. uploads to the private `db-backups` Supabase Storage bucket under
-   `snapshots/arcula-<timestamp>.json.gz` (or `.json.gz.enc`; the bucket is
-   created automatically),
-5. **the daily cron only**: prunes to the newest 30 snapshots (plain and
-   encrypted count together). An on-demand run never prunes, so a manual
-   trigger can only add a snapshot, never remove one.
+1. reads every table in `BACKUP_TABLES` in one database transaction (Prisma): `users` (with the password hashes, so a restore brings the logins back), `instanceSettings`, `profiles` and all the finance data, including chat threads/messages and assistant memories. Left out on purpose: sessions (`refresh_tokens`), reset links and invites (short-lived: after a restore everyone signs in again), the `proposed_actions` queue (queued writes, not user data), and `google_drive_connections` / `drive_month_sheets`, so a snapshot never holds a Google credential (after a restore the user connects Google Drive again),
+2. serializes to JSON (`{ version: 1, tables }`; Decimals as strings, dates as ISO) and gzips it,
+3. encrypts it when `BACKUP_ENCRYPTION_KEY` is set (see **Encryption**),
+4. writes `arcula-<ISO timestamp>-<6 hex>.json.gz` (or `.json.gz.enc`) to every target from `targetsFromEnv` (`backup-storage.ts`). Every target gets its copy even when another one fails; the run fails if any did,
+5. **the daily cron only**: prunes each target to the newest `BACKUP_RETENTION` snapshots (default 30; plain and encrypted count together). An on-demand run never prunes, so a manual trigger can only add a snapshot, never remove one.
 
-It uses `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, which the API already has —
-**nothing to configure**. If those are unset (e.g. locally) it logs a warning and
-skips. Only one snapshot runs at a time in an API process: a trigger that arrives
-while one is running is skipped.
+With no target set it logs a warning and skips (the admin route answers `{ "skipped": true }`, the CLI exits 1). Only one snapshot runs at a time in an API process: a trigger that arrives while one is running is skipped.
+
+### Targets (`backup-storage.ts`)
+
+| Target | Set by | Notes |
+|---|---|---|
+| `LocalDirTarget` | `BACKUP_DIR` (`compose.yml` sets `/backups`, a named volume) | Files are written with mode `0600` and never overwrite an existing name |
+| `S3Target` | `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` (all three); optional `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` (default `us-east-1`), `BACKUP_S3_PREFIX` | `@aws-sdk/client-s3`; path-style URLs when an endpoint is set (MinIO and most self-hosted services need them) |
+
+Both list only file names that look like snapshots (`isSnapshotName`), so pruning never touches anything else in the folder or bucket.
+
+> **Limitation — read this:** the local folder is on the same disk as the database. It protects against mistakes and bad migrations, but not against losing the disk or the server. Add an S3 target, or copy the volume somewhere else on a schedule.
 
 ### On-demand trigger (`POST /api/backup/run`)
 
-The endpoint is behind the normal auth guard **and** an allow-list:
-`BACKUP_ADMIN_USER_IDS` is a comma-separated list of Supabase user UUIDs. Anyone
-not on it gets **403**, and when the variable is unset or empty the endpoint is
-disabled for everyone. It returns only metadata (`path`, `sizeBytes`,
-`encrypted`, `tableCounts`) — never the data — or `{ "skipped": true }` when the
-Supabase variables are unset or another snapshot is running.
+`@AdminOnly()`: a member gets **403**. It returns only metadata (`paths`, `sizeBytes`, `encrypted`, `tableCounts`) — never the data — or `{ "skipped": true }` when no target is set or another snapshot is running.
+
+The same from inside the API container, without signing in:
 
 ```bash
-curl -X POST "$API_URL/api/backup/run" -H "Authorization: Bearer <your-supabase-jwt>"
+docker compose exec api node dist/cli/backup-now.js
 ```
 
-### Encryption at rest (optional)
+### Encryption
 
-Set `BACKUP_ENCRYPTION_KEY` to a **32-byte key**, encoded as 64 hex characters or
-base64 (`openssl rand -hex 32`). With it set, the gzip is encrypted with
-**AES-256-GCM** before upload and the object is named `*.json.gz.enc`. The file
-body is, concatenated:
+Set `BACKUP_ENCRYPTION_KEY` to a **32-byte key**, encoded as 64 hex characters or base64 (`openssl rand -hex 32`). With it set, the gzip is encrypted with **AES-256-GCM** before it is written and the file is named `*.json.gz.enc`. The file body is, concatenated:
 
 ```
 iv (12 bytes, random per snapshot) || GCM auth tag (16 bytes) || ciphertext
 ```
 
-Without the variable, snapshots are plain `*.json.gz`. A malformed key makes the
-API **refuse to boot** rather than silently fall back to plaintext. Keep the key
-somewhere other than the Supabase project (a password manager, the Railway
-variable itself) — a snapshot is useless without it. Rotating the key only
-affects new snapshots; old `.enc` files still need the key they were written
-with.
+Without the variable, snapshots are plain `*.json.gz` — and they hold every account's data and password hashes, so `.env.example` asks for a key. A malformed key makes the API **refuse to boot** rather than silently fall back to plaintext. Keep a copy of the key somewhere other than the server (a password manager): a snapshot is useless without it. Rotating the key only affects new snapshots; old `.enc` files still need the key they were written with.
 
-> **Limitation — read this:** the snapshot lives in the **same Supabase project**
-> as the database. It fully protects against the common disasters (a bad
-> migration, an app bug, accidental deletes — restore from a snapshot), but **not**
-> against losing the entire Supabase project/account. For that, add Layer 1 and/or
-> Layer 2 below.
+## Restore
 
-### Restore a snapshot
-
-Download a snapshot from the `db-backups` bucket (Supabase dashboard → Storage, or
-the Storage API with the service-role key), then restore into an **empty** database
-(ideally a fresh Supabase project, whose roles/extensions the schema expects):
+`restore-backup` (`apps/api/src/cli/restore-backup.ts`, core in `src/modules/backup/restore-snapshot.ts`) loads a snapshot into **a new, empty install**: it refuses when the database already has an account, because merging two sets of users would mix their data. Start the new install (the API migrates the schema on start), do not open the setup page, then:
 
 ```bash
-DATABASE_URL="<target-direct-url>" \
-  npx tsx apps/api/scripts/restore-snapshot.ts ./arcula-<timestamp>.json.gz
-
-# encrypted snapshot: also pass the key it was written with
-DATABASE_URL="<target-direct-url>" BACKUP_ENCRYPTION_KEY="<same key>" \
-  npx tsx apps/api/scripts/restore-snapshot.ts ./arcula-<timestamp>.json.gz.enc
+# with the same BACKUP_ENCRYPTION_KEY in .env as the install that wrote the snapshot
+docker compose cp ./arcula-<stamp>.json.gz.enc api:/backups/
+docker compose exec api node dist/cli/restore-backup.js /backups/arcula-<stamp>.json.gz.enc
 ```
 
-The script detects `.enc` by extension, decrypts, gunzips, then inserts tables in
-foreign-key order using `skipDuplicates`, so it's safe to re-run. It restores app data (`public` schema); Supabase **Auth** users are
-covered by Supabase itself / Layer 1.
+The command detects `.enc` by extension, decrypts with `BACKUP_ENCRYPTION_KEY`, gunzips, then inserts the tables in foreign-key order (`RESTORE_ORDER`) with `createMany({ skipDuplicates: true })`. All of it runs in one database transaction under the same advisory lock as first-run setup, so a setup can't slip in between the "no accounts" check and the restored users, and a failed restore leaves the install empty instead of half-filled. Everyone then signs in with their old password; sessions do not survive a restore. A table added to `BACKUP_TABLES` must also go in `RESTORE_ORDER` and `DELEGATE` — `restore-snapshot.ts` checks itself against the list.
 
-## Layer 1 — Supabase managed backups (recommended)
-
-In the Supabase dashboard → **Database → Backups**: enable **daily backups**
-(requires the **Pro** plan; Free has none) and ideally **Point-in-Time Recovery**.
-This is the highest-fidelity full-DB restore path.
-
-## Layer 2 — Off-site (optional, true DR)
-
-For protection against losing the whole Supabase project, copy backups somewhere
-independent (e.g. Cloudflare R2 / S3) — a scheduled encrypted `pg_dump`, or syncing
-the `db-backups` bucket out. This inherently needs a one-time external bucket +
-credentials. It is not set up; a scheduled GitHub Actions workflow is one way to
-add it.
+`apps/api/test/integration/backup-restore.int-spec.ts` proves the round trip on Postgres: every login and row comes back on an empty install, a restore into an install with accounts is refused, an encrypted snapshot needs its key, and the CLI writes a snapshot or says that no target is set.
 
 ## Testing restores (do this!)
 
-Periodically restore the latest snapshot into a throwaway database and sanity-check
-row counts — a backup you've never restored isn't a backup.
+Restore the latest snapshot into a throwaway install now and then and check that you can sign in and see your data — a backup you've never restored isn't a backup. A second compose project on the same machine works:
 
 ```bash
-docker run -d --name pg-restore-test -e POSTGRES_PASSWORD=pw -p 5433:5432 postgres:16
-# app data only needs a plain DB; a fresh Supabase project is closer to production
-DATABASE_URL="postgresql://postgres:pw@localhost:5433/postgres" \
-  npx tsx apps/api/scripts/restore-snapshot.ts ./arcula-<timestamp>.json.gz
-docker rm -f pg-restore-test
+mkdir restore-test && cd restore-test
+cp ../compose.yml ../.env .          # same BACKUP_ENCRYPTION_KEY
+docker compose -p arcula-restore-test up -d postgres api
+docker compose -p arcula-restore-test cp ../arcula-<stamp>.json.gz.enc api:/backups/
+docker compose -p arcula-restore-test exec api node dist/cli/restore-backup.js /backups/arcula-<stamp>.json.gz.enc
+docker compose -p arcula-restore-test down -v
 ```

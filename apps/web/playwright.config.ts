@@ -1,6 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { AUTH_STATE_PATH } from "./integration-tests/global-setup";
 
+/** E2E_PORT moves the app off 3000 when another dev server holds it. */
+const PORT = Number(process.env.E2E_PORT || 3000);
+const BASE_URL = process.env.E2E_BASE_URL || `http://localhost:${PORT}`;
+
 export default defineConfig({
   testDir: "./integration-tests",
   globalSetup: "./integration-tests/global-setup.ts",
@@ -15,7 +19,7 @@ export default defineConfig({
   timeout: 30000,
   expect: { timeout: 5000 },
   use: {
-    baseURL: process.env.E2E_BASE_URL || "http://localhost:3000",
+    baseURL: BASE_URL,
     actionTimeout: 10000,
     navigationTimeout: 10000,
     trace: "on-first-retry",
@@ -33,17 +37,34 @@ export default defineConfig({
     // Authenticated tests — use saved storage state
     {
       name: "authenticated",
-      testIgnore: /auth\/.*/,
+      testIgnore: [/auth\/.*/, /smoke\/.*/],
       use: {
         ...devices["Desktop Chrome"],
         storageState: AUTH_STATE_PATH,
       },
     },
+    // The smoke set CI runs: a desktop and a phone, signed in through the mock API.
+    {
+      name: "smoke-desktop",
+      testMatch: /smoke\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: AUTH_STATE_PATH, locale: "en-US" },
+    },
+    {
+      name: "smoke-phone",
+      testMatch: /smoke\/.*\.spec\.ts/,
+      // 375 px wide: the narrowest common phone (iPhone SE, mini).
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 375, height: 740 },
+        storageState: AUTH_STATE_PATH,
+        locale: "en-US",
+      },
+    },
   ],
 
   webServer: {
-    command: "pnpm run dev",
-    url: "http://localhost:3000",
+    command: `pnpm exec next dev --turbopack -p ${PORT}`,
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
     stdout: "pipe",

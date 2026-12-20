@@ -2,7 +2,7 @@ import { Prisma } from "@arcula/database";
 import { UserRole } from "@arcula/shared-types";
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
 import { EmailTakenError } from "../../domain/errors";
-import { PrismaUserRepository } from "./prisma-user.repository";
+import { ADMIN_LOCK_KEY, PrismaUserRepository, SETUP_LOCK_KEY } from "./prisma-user.repository";
 
 describe("PrismaUserRepository", () => {
   let db: any;
@@ -70,7 +70,7 @@ describe("PrismaUserRepository", () => {
       expect(db.$executeRaw).toHaveBeenCalledTimes(1);
       const [strings, key] = db.$executeRaw.mock.calls[0];
       expect(strings.join("?")).toBe("SELECT pg_advisory_xact_lock(?)");
-      expect(typeof key).toBe("number");
+      expect(key).toBe(SETUP_LOCK_KEY);
       expect(db.user.create).toHaveBeenCalledWith({
         data: {
           email: "ana@example.com",
@@ -146,6 +146,14 @@ describe("PrismaUserRepository", () => {
     });
   });
 
+  it("refuses access tokens issued before the given time, to the millisecond", async () => {
+    await repo.invalidateAccessTokens("user-1", new Date("2026-03-01T12:00:00.987Z"));
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { tokensValidAfter: new Date("2026-03-01T12:00:00.987Z") },
+    });
+  });
+
   it("lists users oldest first, falling back to the email for a missing profile", async () => {
     db.user.findMany.mockResolvedValue([
       { ...row, profile: { displayName: "Ana" } },
@@ -202,6 +210,15 @@ describe("PrismaUserRepository", () => {
       where: { id: "user-1" },
       data: { disabledAt: null },
     });
+  });
+
+  it("takes the administration lock, a different one from the setup lock", async () => {
+    await repo.lockAdministration();
+    expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, key] = db.$executeRaw.mock.calls[0];
+    expect(strings.join("?")).toBe("SELECT pg_advisory_xact_lock(?)");
+    expect(key).toBe(ADMIN_LOCK_KEY);
+    expect(ADMIN_LOCK_KEY).not.toBe(SETUP_LOCK_KEY);
   });
 
   it("counts the other enabled admins", async () => {

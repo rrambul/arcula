@@ -6,10 +6,12 @@ import { IS_ADMIN_ONLY_KEY } from "./admin-only.decorator";
 import type { AccessTokens } from "./access-tokens";
 import type { ActiveUsers } from "./active-users";
 
+const ISSUED_AT = Date.parse("2026-01-01T12:00:00Z");
+
 describe("JwtAuthGuard", () => {
   let reflector: { getAllAndOverride: jest.Mock };
   let tokens: { verify: jest.Mock };
-  let activeUsers: { roleOf: jest.Mock };
+  let activeUsers: { accessOf: jest.Mock };
   let guard: JwtAuthGuard;
   let metadata: Record<string, boolean>;
 
@@ -35,8 +37,10 @@ describe("JwtAuthGuard", () => {
     reflector = {
       getAllAndOverride: jest.fn((key: string) => metadata[key] ?? undefined),
     };
-    tokens = { verify: jest.fn().mockReturnValue("user-1") };
-    activeUsers = { roleOf: jest.fn().mockResolvedValue("MEMBER") };
+    tokens = { verify: jest.fn().mockReturnValue({ userId: "user-1", issuedAt: ISSUED_AT }) };
+    activeUsers = {
+      accessOf: jest.fn().mockResolvedValue({ role: "MEMBER", tokensValidAfter: 0 }),
+    };
     guard = new JwtAuthGuard(
       reflector as unknown as Reflector,
       tokens as unknown as AccessTokens,
@@ -75,15 +79,41 @@ describe("JwtAuthGuard", () => {
       new UnauthorizedException("Invalid or expired token"),
     );
     expect(tokens.verify).toHaveBeenCalledWith("bad");
-    expect(activeUsers.roleOf).not.toHaveBeenCalled();
+    expect(activeUsers.accessOf).not.toHaveBeenCalled();
   });
 
   it("answers 401 for a deleted or disabled user", async () => {
-    activeUsers.roleOf.mockResolvedValue(null);
+    activeUsers.accessOf.mockResolvedValue({ role: null, tokensValidAfter: 0 });
     await expect(guard.canActivate(contextWith("Bearer good").context)).rejects.toThrow(
       UnauthorizedException,
     );
-    expect(activeUsers.roleOf).toHaveBeenCalledWith("user-1");
+    expect(activeUsers.accessOf).toHaveBeenCalledWith("user-1");
+  });
+
+  it("answers 401 for a token issued before the user's cut-off", async () => {
+    activeUsers.accessOf.mockResolvedValue({ role: "MEMBER", tokensValidAfter: ISSUED_AT + 1000 });
+    const { context, request } = contextWith("Bearer old");
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      new UnauthorizedException("Invalid or expired token"),
+    );
+    expect(request.userId).toBeUndefined();
+  });
+
+  it.each([
+    ["at", ISSUED_AT],
+    ["after", ISSUED_AT - 1000],
+  ])("accepts a token issued %s the user's cut-off", async (_when, tokensValidAfter) => {
+    activeUsers.accessOf.mockResolvedValue({ role: "MEMBER", tokensValidAfter });
+    const { context, request } = contextWith("Bearer new");
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.userId).toBe("user-1");
+  });
+
+  it("accepts a lowercase bearer scheme", async () => {
+    const { context, request } = contextWith("bearer good");
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(tokens.verify).toHaveBeenCalledWith("good");
+    expect(request.userId).toBe("user-1");
   });
 
   it("sets request.userId for a valid token", async () => {
@@ -103,7 +133,7 @@ describe("JwtAuthGuard", () => {
 
   it("lets an admin through an admin-only route", async () => {
     metadata[IS_ADMIN_ONLY_KEY] = true;
-    activeUsers.roleOf.mockResolvedValue("ADMIN");
+    activeUsers.accessOf.mockResolvedValue({ role: "ADMIN", tokensValidAfter: 0 });
     const { context, request } = contextWith("Bearer good");
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(request.userId).toBe("user-1");

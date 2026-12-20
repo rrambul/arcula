@@ -1,5 +1,6 @@
 import { resetPassword } from "../../src/cli/reset-password-command";
-import { prisma, resetDatabase } from "./database";
+import { ADMIN_LOCK_KEY } from "../../src/modules/auth/infrastructure/repositories/prisma-user.repository";
+import { prisma, resetDatabase, waitForLockWaiters } from "./database";
 import { ADMIN, bootHttpApp, client, closeHttpApp, refreshCookie, setupAdmin } from "./http-app";
 
 /** The admin routes and the reset command, against the real app and database. */
@@ -192,6 +193,117 @@ describe("the admin routes", () => {
       .post("/auth/login")
       .send({ email: "bia@home.test", password: "a new password here" });
     expect(login.status).toBe(200);
+  });
+
+  it("a reset ends the user's other pending reset links", async () => {
+    const { admin, member } = await household();
+    const tokenOf = async () => {
+      const link = await client()
+        .post(`/admin/users/${member.id}/reset-link`)
+        .set(bearer(admin.accessToken));
+      expect(link.status).toBe(201);
+      return new URL(link.body.url).searchParams.get("token")!;
+    };
+    const first = await tokenOf();
+    const second = await tokenOf();
+
+    const confirm = await client()
+      .post("/auth/reset/confirm")
+      .send({ token: first, password: "a new password here" });
+    expect(confirm.status).toBe(204);
+    const stale = await client()
+      .post("/auth/reset/confirm")
+      .send({ token: second, password: "a password of mine" });
+    expect(stale.status).toBe(400);
+    const login = await client()
+      .post("/auth/login")
+      .send({ email: "bia@home.test", password: "a new password here" });
+    expect(login.status).toBe(200);
+  });
+
+  it("demoting an admin deletes the invites they made, and their links stop working", async () => {
+    const { admin, member } = await household();
+    await client()
+      .patch(`/admin/users/${member.id}`)
+      .set(bearer(admin.accessToken))
+      .send({ role: "ADMIN" });
+    const invite = await client().post("/admin/invites").set(bearer(member.accessToken)).send({});
+    expect(invite.status).toBe(201);
+    const kept = await client().post("/admin/invites").set(bearer(admin.accessToken)).send({});
+    expect(kept.status).toBe(201);
+    expect(await prisma.invite.count({ where: { usedAt: null } })).toBe(2);
+
+    const demote = await client()
+      .patch(`/admin/users/${member.id}`)
+      .set(bearer(admin.accessToken))
+      .send({ role: "MEMBER" });
+    expect(demote.status).toBe(200);
+
+    // Only the demoted admin's invite is gone; the used one that brought them in stays.
+    expect(await prisma.invite.count({ where: { usedAt: null, createdById: member.id } })).toBe(0);
+    expect(await prisma.invite.count({ where: { usedAt: null } })).toBe(1);
+    const signup = await client()
+      .post("/auth/signup")
+      .send({
+        email: "caio@home.test",
+        password: "long enough pw",
+        displayName: "Caio",
+        inviteToken: String(invite.body.url).split("/invite/")[1],
+      });
+    expect(signup.status).toBe(400);
+  });
+
+  it("refuses changes from an admin whom another admin demoted", async () => {
+    const { admin, member } = await household();
+    await client()
+      .patch(`/admin/users/${member.id}`)
+      .set(bearer(admin.accessToken))
+      .send({ role: "ADMIN" });
+    // Bia demotes Ana; Ana's next change must not go through.
+    const ana = await prisma.user.findFirstOrThrow({ where: { email: ADMIN.email } });
+    const demote = await client()
+      .patch(`/admin/users/${ana.id}`)
+      .set(bearer(member.accessToken))
+      .send({ role: "MEMBER" });
+    expect(demote.status).toBe(200);
+    const late = await client()
+      .patch(`/admin/users/${member.id}`)
+      .set(bearer(admin.accessToken))
+      .send({ role: "MEMBER" });
+    expect(late.status).toBe(403);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: member.id } })).role).toBe("ADMIN");
+  });
+
+  it("leaves one admin when two admins demote each other at the same moment", async () => {
+    const { admin, member } = await household();
+    await client()
+      .patch(`/admin/users/${member.id}`)
+      .set(bearer(admin.accessToken))
+      .send({ role: "ADMIN" });
+    const ana = await prisma.user.findFirstOrThrow({ where: { email: ADMIN.email } });
+
+    let results!: Promise<{ status: number }[]>;
+    // Both requests pass the guard (both are admins), then queue on the administration lock.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_LOCK_KEY})`;
+        results = Promise.all([
+          client()
+            .patch(`/admin/users/${member.id}`)
+            .set(bearer(admin.accessToken))
+            .send({ role: "MEMBER" }),
+          client()
+            .patch(`/admin/users/${ana.id}`)
+            .set(bearer(member.accessToken))
+            .send({ role: "MEMBER" }),
+        ]);
+        await waitForLockWaiters(2);
+      },
+      { timeout: 15_000 },
+    );
+
+    expect((await results).map((r) => r.status).sort()).toEqual([200, 403]);
+    expect(await prisma.user.count({ where: { role: "ADMIN" } })).toBe(1);
   });
 
   it("open and close sign-up", async () => {

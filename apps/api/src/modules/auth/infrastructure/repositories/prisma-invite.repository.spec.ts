@@ -34,6 +34,7 @@ describe("PrismaInviteRepository", () => {
         findUnique: jest.fn().mockResolvedValue(row),
         findMany: jest.fn().mockResolvedValue([row]),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        count: jest.fn().mockResolvedValue(1),
       },
       $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(db)),
     };
@@ -86,6 +87,23 @@ describe("PrismaInviteRepository", () => {
     expect(db.invite.deleteMany).toHaveBeenCalledWith({ where: { id: "inv-1" } });
     db.invite.deleteMany.mockResolvedValue({ count: 0 });
     await expect(repo.delete("inv-2")).resolves.toBe(false);
+  });
+
+  it("reports whether a token names an unused, unexpired invite, without changing it", async () => {
+    await expect(repo.isUsable("hash-1", now)).resolves.toBe(true);
+    expect(db.invite.count).toHaveBeenCalledWith({
+      where: { tokenHash: "hash-1", usedAt: null, expiresAt: { gt: now } },
+    });
+    db.invite.count.mockResolvedValue(0);
+    await expect(repo.isUsable("hash-2", now)).resolves.toBe(false);
+    expect(db.invite.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes only the pending invites the user made", async () => {
+    await expect(repo.deletePendingCreatedBy("admin-1")).resolves.toBeUndefined();
+    expect(db.invite.deleteMany).toHaveBeenCalledWith({
+      where: { createdById: "admin-1", usedAt: null },
+    });
   });
 
   it("purges invites that expired before the cutoff", async () => {

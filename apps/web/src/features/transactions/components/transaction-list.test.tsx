@@ -86,6 +86,11 @@ vi.mock("@arcula/shared-utils", async (importOriginal) => ({
 
 import { useTransactions } from "../api/use-transactions";
 import { useMonthlySummary, useTrendSummary } from "../api/use-summary";
+
+// Vision on, so the receipt scan button shows.
+vi.mock("@/features/ai-status", () => ({
+  useAiStatus: () => ({ data: { enabled: true, vision: true } }),
+}));
 const mockUseTransactions = vi.mocked(useTransactions);
 
 const mockTransactions = [

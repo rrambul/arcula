@@ -42,6 +42,7 @@ describe("ScanReceiptUseCase", () => {
       complete: jest.fn(),
       completeWithTools: jest.fn(),
       completeWithImage: jest.fn(),
+      info: jest.fn().mockReturnValue({ vision: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -67,6 +68,14 @@ describe("ScanReceiptUseCase", () => {
       suggestedCategoryId: null,
       suggestedCategoryName: null,
     });
+    expect(mockAi.completeWithImage).not.toHaveBeenCalled();
+  });
+
+  it("returns an empty extraction when the configured model cannot read images", async () => {
+    mockAi.isEnabled.mockReturnValue(true);
+    mockAi.info.mockReturnValue({ vision: false } as never);
+    const result = await useCase.execute(userId, input);
+    expect(result.amount).toBeNull();
     expect(mockAi.completeWithImage).not.toHaveBeenCalled();
   });
 

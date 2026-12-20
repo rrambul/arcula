@@ -3,6 +3,30 @@
 Purpose: fork Arcula into an open-source, private-first app that people run on their own server.
 Written 2026-11-14. Arcula (the hosted app) stays as it is. Phase 0 happens in Arcula. All other phases happen in the fork.
 
+## Status (2026-12-20)
+
+| Phase | State | Notes |
+|---|---|---|
+| 1. Fork setup | Done | Fresh history from Fortuna `6a6033d7`, MIT, packages `@arcula/*`, gitleaks clean |
+| 2. Remove hosted-only parts | Done | Mobile, PostHog, landing, legal, feedback form, Supabase folder gone; one baseline migration without RLS |
+| 3. Built-in auth (API) | Done | Integration tests for setup race, rotation, reuse detection, throttling. An independent security review found 1 high (X-Forwarded-For let clients pick their rate-limit bucket), 3 medium (throttler before auth, first-visitor setup, login CSRF by form) and 6 low issues; all fixed except sign-up's "email exists" answer, kept on purpose. A human review is still worth doing before 1.0 |
+| 4. Web auth | Done | One origin, in-memory access token, Web Locks single-flight refresh, cross-tab sign-out |
+| 5. Users and admin | Done | Users page, invites, sign-up mode, admin reset links, `reset-password` CLI, SMTP optional, ADMIN role replaces `BACKUP_ADMIN_USER_IDS` |
+| 6. Backups | Done | `BACKUP_DIR` + optional S3, retention, includes logins; `restore-backup` and `backup-now` CLIs; restore tested in CI |
+| 7. Private-first AI | Done, not field-tested | AI off until `AI_PROVIDER`; OpenAI-compatible provider; vision-gated receipts; data notice. Not yet run against a real Ollama model |
+| 8. Packaging | Done | `compose.yml` (Caddy always in front, the only published service; ollama profile), GHCR release workflow (amd64 + arm64), migrations stop the API on failure; full stack checked end to end locally |
+| 9. PWA | Done | Versioned service worker, offline read-only data, update prompt, iOS steps, shortcuts, safe areas; smoke set at 375 px in CI. Lighthouse replaced by manifest and service worker checks |
+| 10. Docs and 1.0 | In progress | README, SELF-HOSTING, CONTRIBUTING, SECURITY, templates, ADRs done; repository still private, no `1.0.0` tag |
+
+Phase 0 items done in the fork: A3 (file-size ratchet), A5 (knip for unused files and
+dependencies; unused exports not checked yet), A4 (module layout), A7 (commitlint), B1
+(`OwnedRefsService` on the unit of work), C1 + C2 (Playwright smoke with axe in CI), C3 (coverage
+gates at 85 for the API and shared-utils), C4 (Stryker on the money math, score 93, in CI; it
+also found that XIRR returned 4950% when every cash flow fell on one day), D2 (Dependabot), D3 (pnpm catalog), E1 (ADRs in `docs/adr`). Still open:
+B2 (split the 10 files on the size ratchet), B3, B4 (query fan-out), B5 (move rules into
+entities, ADR 0007), B6 (audit against ADR 0008), B7 (`?? 0` audit), B8 (semantic color tokens)
+and C5 (`user-event` migration).
+
 ## Decisions
 
 | Topic | Decision | Reason |

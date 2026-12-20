@@ -23,15 +23,19 @@ export interface Cashflow {
 
 /**
  * @returns the annualized rate as a decimal (0.162 = 16.2% p.a.), or null when it
- * can't be computed: fewer than two flows, all the same sign, a total loss, or
- * no convergence.
+ * can't be computed: fewer than two flows, all the same sign, all on one day, a
+ * total loss, or no convergence.
  */
 export function calculateXirr(cashflows: Cashflow[]): number | null {
   if (cashflows.length < 2) return null;
   if (!cashflows.some((c) => c.amount > 0)) return null;
   if (!cashflows.some((c) => c.amount < 0)) return null;
 
-  const t0 = Math.min(...cashflows.map((c) => c.date.getTime()));
+  const times = cashflows.map((c) => c.date.getTime());
+  const t0 = Math.min(...times);
+  // All on one day: every rate gives the same NPV, so there is no annual rate
+  // (without this, the bisection returned the middle of its bracket, 4950%).
+  if (Math.max(...times) === t0) return null;
   const years = (d: Date) => (d.getTime() - t0) / YEAR_MS;
 
   const npv = (rate: number) =>

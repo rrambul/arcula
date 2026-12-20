@@ -121,16 +121,19 @@ enum DriveConnectionStatus {
 /// A login. The API is the only client of this database, so there is no RLS:
 /// every query filters by the user id the access token carries.
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(uuid()) @db.Uuid
   /// Stored lowercase and trimmed.
-  email        String    @unique @db.VarChar(320)
+  email            String    @unique @db.VarChar(320)
   /// argon2id, in the PHC string format.
-  passwordHash String    @map("password_hash")
-  role         UserRole  @default(MEMBER)
+  passwordHash     String    @map("password_hash")
+  role             UserRole  @default(MEMBER)
   /// A disabled user cannot sign in or refresh a session.
-  disabledAt   DateTime? @map("disabled_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  disabledAt       DateTime? @map("disabled_at")
+  /// Access tokens issued before this are refused: set by a password change or
+  /// reset and by signing a session out, so they take effect at once.
+  tokensValidAfter DateTime? @map("tokens_valid_after")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   profile             Profile?
   refreshTokens       RefreshToken[]

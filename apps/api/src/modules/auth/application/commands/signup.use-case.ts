@@ -45,6 +45,9 @@ export class SignupUseCase {
   ) {}
 
   async execute(input: SignupInput, userAgent: string | null): Promise<IssuedSession> {
+    // Refuse a bad invite (or closed sign-up) before hashing: a request that
+    // cannot succeed must not cost the server an argon2 run.
+    await this.assertCanSignUp(input.inviteToken);
     // Hashing takes tens of milliseconds: keep it out of the transaction.
     const passwordHash = await this.hasher.hash(input.password);
 
@@ -79,5 +82,15 @@ export class SignupUseCase {
     });
 
     return this.sessions.issue(user, userAgent);
+  }
+
+  private async assertCanSignUp(inviteToken: string | undefined): Promise<void> {
+    if (inviteToken) {
+      if (!(await this.invites.isUsable(hashToken(inviteToken), new Date()))) {
+        throw new BadRequestException("This invite link is not valid or has expired.");
+      }
+    } else if ((await this.settings.get()).signupMode !== SignupMode.OPEN) {
+      throw new ForbiddenException("You need an invite link to sign up.");
+    }
   }
 }

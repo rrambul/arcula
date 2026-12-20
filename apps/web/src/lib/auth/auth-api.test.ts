@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { jsonResponse, makeAuthSession, makeAuthUser } from "@/test-utils";
+import {
+  jsonResponse,
+  makeAuthSession,
+  makeAuthUser,
+  restoreWebLocks,
+  stubWebLocks,
+} from "@/test-utils";
 import { ApiError } from "@/lib/api-error";
+import { clearDataCache } from "@/lib/pwa/data-cache";
 import {
   changePassword,
   confirmPasswordReset,
@@ -13,13 +20,21 @@ import {
 } from "./auth-api";
 import { getUser, isSessionKnown, setSession } from "./session";
 
-const mockFetch = vi.fn<typeof fetch>();
+vi.mock("@/lib/pwa/data-cache", () => ({ clearDataCache: vi.fn(() => Promise.resolve()) }));
 
-beforeEach(() => vi.stubGlobal("fetch", mockFetch));
+const mockFetch = vi.fn<typeof fetch>();
+let lockRequest: ReturnType<typeof stubWebLocks>;
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", mockFetch);
+  lockRequest = stubWebLocks();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
   mockFetch.mockReset();
+  vi.mocked(clearDataCache).mockClear();
+  restoreWebLocks();
 });
 
 const call = (n = 0) => {
@@ -53,9 +68,15 @@ describe("fetchAuthStatus", () => {
 describe.each([
   [
     "setupAdmin",
-    () => setupAdmin({ email: "a@b.co", password: "12345678", displayName: "Admin" }),
+    () =>
+      setupAdmin({
+        email: "a@b.co",
+        password: "12345678",
+        displayName: "Admin",
+        setupCode: "ABCD-EFGH-JKMN",
+      }),
     "/api/auth/setup",
-    { email: "a@b.co", password: "12345678", displayName: "Admin" },
+    { email: "a@b.co", password: "12345678", displayName: "Admin", setupCode: "ABCD-EFGH-JKMN" },
   ],
   [
     "signUp",
@@ -86,6 +107,20 @@ describe.each([
     expect(getUser()).toEqual(session.user);
   });
 
+  it("empties the last user's offline data before keeping the new session", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(makeAuthSession()));
+    let userWhenCleared: unknown = "not cleared";
+    vi.mocked(clearDataCache).mockImplementationOnce(() => {
+      userWhenCleared = getUser();
+      return Promise.resolve();
+    });
+
+    await run();
+
+    expect(clearDataCache).toHaveBeenCalledTimes(1);
+    expect(userWhenCleared).toBeNull();
+  });
+
   it("throws the API's refusal and keeps no session", async () => {
     mockFetch.mockResolvedValue(jsonResponse({ message: "No" }, 409));
 
@@ -94,6 +129,7 @@ describe.each([
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ statusCode: 409 });
     expect(getUser()).toBeNull();
+    expect(clearDataCache).not.toHaveBeenCalled();
   });
 });
 
@@ -107,15 +143,40 @@ describe("signOut", () => {
     expect(call()).toMatchObject({ url: "/api/auth/logout", method: "POST", body: undefined });
     expect(getUser()).toBeNull();
     expect(isSessionKnown()).toBe(true);
+    expect(clearDataCache).toHaveBeenCalledTimes(1);
   });
 
-  it("forgets the session here even when the server call fails", async () => {
+  it("posts under the refresh's Web Lock, so it never overlaps a refresh", async () => {
+    setSession(makeAuthSession());
+    let lockHeld = false;
+    lockRequest.mockImplementation(async (_name: string, callback: () => unknown) => {
+      lockHeld = true;
+      try {
+        return await callback();
+      } finally {
+        lockHeld = false;
+      }
+    });
+    let heldDuringPost: boolean | undefined;
+    mockFetch.mockImplementation(() => {
+      heldDuringPost = lockHeld;
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+
+    await signOut();
+
+    expect(lockRequest).toHaveBeenCalledWith("arcula-auth-refresh", expect.any(Function));
+    expect(heldDuringPost).toBe(true);
+  });
+
+  it("forgets the session and the offline data here even when the server call fails", async () => {
     setSession(makeAuthSession());
     mockFetch.mockRejectedValue(new TypeError("offline"));
 
     await expect(signOut()).rejects.toThrow("offline");
 
     expect(getUser()).toBeNull();
+    expect(clearDataCache).toHaveBeenCalledTimes(1);
   });
 
   it("forgets it too when the server refuses", async () => {
@@ -125,6 +186,7 @@ describe("signOut", () => {
     await expect(signOut()).rejects.toBeInstanceOf(ApiError);
 
     expect(getUser()).toBeNull();
+    expect(clearDataCache).toHaveBeenCalledTimes(1);
   });
 });
 

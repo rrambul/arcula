@@ -58,11 +58,14 @@ COPY --from=builder /generated-prisma/client ./node_modules/.prisma/client
 COPY --from=builder /app/packages/database/prisma ./prisma
 
 # Install Prisma CLI (only needed for migrations at startup)
-RUN mkdir -p /prisma-cli && cd /prisma-cli && npm init -y && npm install prisma@6
+RUN mkdir -p /prisma-cli && cd /prisma-cli && npm init -y && npm install prisma@6.19.3
 
 # Copy entrypoint script
 COPY apps/api/entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh
+
+# The backup folder (BACKUP_DIR in compose.yml); a volume is mounted over it.
+RUN mkdir -p /backups && chown appuser:nodejs /backups
 
 # Switch to non-root user
 USER appuser

@@ -17,13 +17,7 @@ async function bootstrap() {
   app.useLogger(app.get(Logger));
 
   const config = app.get(ConfigService);
-  const corsOrigin = config.get<string>("API_CORS_ORIGIN", "http://localhost:3000");
-  const origins = corsOrigin
-    .split(",")
-    .map((o) => o.trim())
-    .filter((o) => o !== "*");
-
-  applyGlobalMiddleware(app, origins, {
+  applyGlobalMiddleware(app, {
     trustProxyHops: parseTrustProxyHops(config.get<string>("TRUST_PROXY_HOPS")),
   });
 

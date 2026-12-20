@@ -13,6 +13,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Every commit of a pull request follows conventional commits (commitlint.config.mjs).
+  commitlint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check commit messages
+        run: pnpm exec commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
+
   test:
     runs-on: ubuntu-latest
 
@@ -44,11 +68,23 @@ jobs:
       - name: Check architecture rules (dependency-cruiser)
         run: pnpm depcruise
 
+      - name: Check file sizes (300 lines, recorded exceptions only)
+        run: pnpm check:size
+
+      - name: Check the API module layout
+        run: pnpm check:layout
+
+      - name: Find unused files and dependencies (knip)
+        run: pnpm knip
+
       - name: Run backend unit tests + coverage threshold (Jest)
         run: pnpm --filter @arcula/api test:cov
 
       - name: Run shared-utils unit tests + coverage threshold (Vitest)
         run: pnpm --filter @arcula/shared-utils test:coverage
+
+      - name: Mutation-test the money math (Stryker, score 80 or more)
+        run: pnpm --filter @arcula/shared-utils test:mutation
 
       - name: Run shared-validators unit tests + coverage threshold (Vitest)
         run: pnpm --filter @arcula/shared-validators test:coverage
@@ -150,3 +186,41 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm eslint
+
+  # The Playwright smoke set: sign-in, dashboard, transactions and settings at a
+  # desktop and a 375 px phone width, with axe accessibility checks and the PWA
+  # manifest and service worker. The API is the mock in integration-tests.
+  e2e-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        run: pnpm --filter "@arcula/shared-*" build
+
+      - name: Install the Playwright browser
+        run: pnpm --filter @arcula/web exec playwright install --with-deps chromium
+
+      - name: Run the smoke set (Playwright + axe)
+        run: pnpm --filter @arcula/web exec playwright test --project smoke-desktop --project smoke-phone
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

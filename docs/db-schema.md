@@ -2,12 +2,17 @@
 
 Entity-relationship diagram of the current database model.
 
-**Source of truth:** [`packages/database/prisma/schema.prisma`](../packages/database/prisma/schema.prisma) — PostgreSQL 16 via Supabase.
+**Source of truth:** [`packages/database/prisma/schema.prisma`](../packages/database/prisma/schema.prisma) — plain PostgreSQL 16, one baseline migration (`migrations/20261220000000_baseline`).
 
-20 models, 14 enums. Everything hangs off `PROFILE` (whose `id` is the Supabase auth user UUID); every child table cascade-deletes from it. GitHub renders the Mermaid diagram below; there is no committed image.
+24 models, 15 enums. Everything hangs off `USER` (the login): `PROFILE` shares its id and cascade-deletes from it, and every finance table cascade-deletes from `PROFILE`, so deleting the `users` row removes the account and all its data in one statement. GitHub renders the Mermaid diagram below; there is no committed image.
 
 ```mermaid
 erDiagram
+    USER ||--o| PROFILE : "is (Cascade, same id)"
+    USER ||--o{ REFRESH_TOKEN : "signs in with (Cascade)"
+    USER ||--o{ PASSWORD_RESET_TOKEN : "resets with (Cascade)"
+    USER ||--o{ INVITE : "created (Cascade)"
+
     PROFILE ||--o{ CATEGORY : owns
     PROFILE ||--o{ BUDGET_GROUP : owns
     PROFILE ||--o{ BUDGET_GROUP_MONTHLY_TARGET : owns
@@ -20,7 +25,6 @@ erDiagram
     PROFILE ||--o{ PURCHASE_WISHLIST_ITEM : owns
     PROFILE ||--o{ PURCHASE_LIST : owns
     PROFILE ||--o{ PURCHASE_LIST_ITEM : owns
-    PROFILE ||--o{ FEEDBACK : owns
     PROFILE ||--o{ CHAT_THREAD : owns
     PROFILE ||--o{ CHAT_MESSAGE : owns
     PROFILE ||--o{ ASSISTANT_MEMORY : owns
@@ -57,12 +61,53 @@ erDiagram
     CHAT_THREAD ||--o{ PROPOSED_ACTION : "proposed in (SetNull)"
     GOOGLE_DRIVE_CONNECTION ||--o{ DRIVE_MONTH_SHEET : "wrote (Cascade)"
 
+    USER {
+        uuid id PK
+        varchar_320 email "unique, stored lowercase and trimmed"
+        string password_hash "argon2id, PHC string"
+        enum role "ADMIN | MEMBER, MEMBER default"
+        datetime disabled_at "nullable, a disabled user can't sign in or refresh"
+        datetime tokens_valid_after "nullable, access tokens issued before it are refused"
+    }
+
+    REFRESH_TOKEN {
+        uuid id PK
+        uuid user_id FK
+        char_64 token_hash "unique, SHA-256 of the cookie value"
+        uuid family_id "every token rotated from one sign-in"
+        datetime expires_at
+        datetime revoked_at "nullable"
+        varchar_500 user_agent "nullable"
+    }
+
+    PASSWORD_RESET_TOKEN {
+        uuid id PK
+        uuid user_id FK
+        char_64 token_hash "unique, SHA-256 of the link token"
+        datetime expires_at
+        datetime used_at "nullable, one-time"
+    }
+
+    INVITE {
+        uuid id PK
+        varchar_320 email "nullable, only this email can use it"
+        char_64 token_hash "unique, SHA-256 of the link token"
+        enum role "ADMIN | MEMBER, MEMBER default"
+        datetime expires_at
+        datetime used_at "nullable, one-time"
+        uuid created_by_id FK
+    }
+
+    INSTANCE_SETTINGS {
+        int id PK "always 1"
+        enum signup_mode "INVITE_ONLY | OPEN, INVITE_ONLY default"
+    }
+
     PROFILE {
-        uuid id PK "= Supabase auth user id"
+        uuid id PK "= users.id (FK, Cascade)"
         string display_name
         varchar_3 currency "BRL default"
         datetime onboarded_at "nullable"
-        datetime deletion_requested_at "nullable, set while the account is being deleted"
     }
 
     CATEGORY {
@@ -232,16 +277,6 @@ erDiagram
         int position "0 default"
     }
 
-    FEEDBACK {
-        uuid id PK
-        uuid user_id FK
-        enum type "FEEDBACK | SUPPORT | BUG"
-        text message
-        varchar_500 page_url "nullable"
-        varchar_20 app_version "nullable"
-        varchar_500 user_agent "nullable"
-    }
-
     CHAT_THREAD {
         uuid id PK
         uuid user_id FK
@@ -318,7 +353,8 @@ erDiagram
 | `BenchmarkType` | CDI, IPCA, PREFIXED, IBOV |
 | `RecurrenceFrequency` | MONTHLY, YEARLY |
 | `BudgetGroupSource` | CATEGORIES, INVESTMENTS, FUND_DEPOSITS |
-| `FeedbackType` | FEEDBACK, SUPPORT, BUG |
+| `UserRole` | ADMIN, MEMBER |
+| `SignupMode` | INVITE_ONLY, OPEN |
 | `ChatRole` | USER, ASSISTANT |
 | `AssistantMemoryKind` | GOAL, PREFERENCE, FACT, CONSTRAINT |
 | `ProposedActionStatus` | PENDING, EXECUTING, CONFIRMED, REJECTED, EXPIRED, FAILED |
@@ -328,6 +364,7 @@ erDiagram
 
 ## Notes
 
+- **Accounts.** `USER` is the login; `PROFILE` holds the person's settings and shares the user's id. Setup and sign-up create both in one write. `REFRESH_TOKEN`, `PASSWORD_RESET_TOKEN` and `INVITE` store only the SHA-256 of their tokens, so a leaked table holds no usable token; revoked and used rows are kept 7 days (refresh-token reuse detection needs them), then the daily purge deletes them. `INSTANCE_SETTINGS` is a single row (`id` 1) with the sign-up mode; the instance treats a missing row as `INVITE_ONLY`.
 - **`TRANSACTION` is the hub.** It optionally links to a credit card, an installment purchase (Cascade: deleting the purchase removes its parcelas) and a goal it was spent from (`fund_id`, SetNull), and carries `recurring_group_id` + `recurrence_frequency` for recurring series. Its category link is required and has no `onDelete`, so Prisma's default `Restrict` applies: a category with transactions cannot be deleted.
 - **Linked ledger rows.** `investment_id`, `investment_movement_id` and `fund_contribution_id` (all Cascade) mark the transaction that an investment's opening amount, an APORTE/RESGATE movement, or a goal deposit (opening amount or contribution) wrote into the month. Deleting the owning row deletes its transaction. `fund_id` is a different link (money spent *from* a goal) and is never set on a deposit.
 - **Two self-referential trees:** `INVESTMENT` and `FUND` both use `parent_id` (the `contributions` relation), so a record can hold child contributions that cascade-delete with the parent.
@@ -340,22 +377,22 @@ erDiagram
 - **Chat:** `CHAT_THREAD` holds `CHAT_MESSAGE` rows (Cascade). `ASSISTANT_MEMORY` stores durable facts; its `source_thread_id` is a plain column with no foreign key. `PROPOSED_ACTION` is a write the assistant proposed and the user must confirm by id; its thread link is SetNull, so a proposal outlives a deleted thread.
 - **Google Drive sync:** `GOOGLE_DRIVE_CONNECTION` is one row per user (unique `user_id`). `DRIVE_MONTH_SHEET` is one row per synced month (unique `(user_id, month)`) and cascades from both Profile and its connection, so disconnecting or switching Google account drops it. See [`GOOGLE-DRIVE-SYNC.md`](./GOOGLE-DRIVE-SYNC.md).
 - **UI vs internal naming:** the UI says Goals / Cofrinhos / Income / Budgets while the schema uses `Fund` / `RECEIVABLE` / `BudgetGroup`.
-- **Delete behaviors:** `Cascade` from Profile to everything; from InstallmentPurchase, Investment, InvestmentMovement and Fund (contribution) to their linked transactions; from Investment → InvestmentMovement; from BudgetGroup → BudgetGroupMonthlyTarget; from PurchaseList → PurchaseListItem and → its PurchaseWishlistItem; from ChatThread → ChatMessage; from GoogleDriveConnection → DriveMonthSheet; and on the two self-relations. `SetNull` on the optional credit-card / fund / category / budget-group / wishlist-transaction links and on ProposedAction → ChatThread. `Restrict` on Transaction → Category.
+- **Delete behaviors:** `Cascade` from User to Profile, RefreshToken, PasswordResetToken and Invite (by creator); from Profile to everything it owns; from InstallmentPurchase, Investment, InvestmentMovement and Fund (contribution) to their linked transactions; from Investment → InvestmentMovement; from BudgetGroup → BudgetGroupMonthlyTarget; from PurchaseList → PurchaseListItem and → its PurchaseWishlistItem; from ChatThread → ChatMessage; from GoogleDriveConnection → DriveMonthSheet; and on the two self-relations. `SetNull` on the optional credit-card / fund / category / budget-group / wishlist-transaction links and on ProposedAction → ChatThread. `Restrict` on Transaction → Category.
 
 ## Mapping conventions
 
 - **Primary keys:** UUID everywhere — `@id @default(uuid()) @db.Uuid`.
-- **Naming:** camelCase fields `@map` to snake_case columns; models `@@map` to snake_case table names: `profiles`, `categories`, `budget_groups`, `budget_group_monthly_targets`, `transactions`, `credit_cards`, `installment_purchases`, `investments`, `investment_movements`, `funds`, `purchase_wishlist` (note: not `purchase_wishlist_items`), `purchase_lists`, `purchase_list_items`, `feedback`, `chat_threads`, `chat_messages`, `assistant_memories`, `proposed_actions`, `google_drive_connections`, `drive_month_sheets`.
+- **Naming:** camelCase fields `@map` to snake_case columns; models `@@map` to snake_case table names: `users`, `refresh_tokens`, `password_reset_tokens`, `invites`, `instance_settings`, `profiles`, `categories`, `budget_groups`, `budget_group_monthly_targets`, `transactions`, `credit_cards`, `installment_purchases`, `investments`, `investment_movements`, `funds`, `purchase_wishlist` (note: not `purchase_wishlist_items`), `purchase_lists`, `purchase_list_items`, `chat_threads`, `chat_messages`, `assistant_memories`, `proposed_actions`, `google_drive_connections`, `drive_month_sheets`.
 - **Money:** `Decimal(12,2)`. Exceptions: `Investment.quantity` and `Investment.unitPrice` are `Decimal(18,8)`; `Investment.benchmarkValue` is `Decimal(7,4)`; `PurchaseListItem.unitPrice` is the usual `Decimal(12,2)` and its `quantity` an `Int`; `BudgetGroup.incomePct` is `Decimal(5,2)`.
-- **Dates:** business dates use `@db.Date` (date-only, no time) — `date`, `deadline`, `plannedDate`, `maturityDate`, `firstInstallmentDate`. Month keys (`BudgetGroupMonthlyTarget.month`, `DriveMonthSheet.month`) are `YYYY-MM` strings so lookups are exact matches. Other timestamps (`onboardedAt`, `valueUpdatedAt`, `purchasedAt`, `expiresAt`, `syncLockedUntil`, …) are full `DateTime`.
-- **Timestamps:** every model has `createdAt` (`@default(now())`) and `updatedAt` (`@updatedAt`), except `Feedback` and `ChatMessage`, which only have `createdAt`. `PurchaseWishlistItem.purchasedAt` is stamped when the item is marked purchased — `updatedAt` can't stand in for it, since a reorder rewrites every row. Omitted from the diagram for brevity.
+- **Dates:** business dates use `@db.Date` (date-only, no time) — `date`, `deadline`, `plannedDate`, `maturityDate`, `firstInstallmentDate`. Month keys (`BudgetGroupMonthlyTarget.month`, `DriveMonthSheet.month`) are `YYYY-MM` strings so lookups are exact matches. Other timestamps (`onboardedAt`, `valueUpdatedAt`, `purchasedAt`, `expiresAt`, `revokedAt`, `disabledAt`, `syncLockedUntil`, …) are full `DateTime`.
+- **Timestamps:** every model has `createdAt` (`@default(now())`) and `updatedAt` (`@updatedAt`), except `ChatMessage`, `PasswordResetToken` and `Invite`, which only have `createdAt`, and `InstanceSettings`, which only has `updatedAt`. `PurchaseWishlistItem.purchasedAt` is stamped when the item is marked purchased — `updatedAt` can't stand in for it, since a reorder rewrites every row. Omitted from the diagram for brevity.
 
-## Row-Level Security
+## User isolation (no RLS)
 
-Every table has Postgres RLS enabled — Supabase exposes tables via PostgREST with the anon key, so a table without RLS is publicly readable and gets flagged by Supabase. Prisma connects as the owner and bypasses RLS, so the API is unaffected.
+The database has no row-level security. Only the API reaches it, over the compose network, and it connects as the table owner; the browser never talks to Postgres. So the API's own filters are the only wall between the users of one install:
 
-The pattern (see `migrations/20260408000000_enable_rls`): `ALTER TABLE "<table>" ENABLE ROW LEVEL SECURITY;` plus four per-operation policies named `<table>_select_own` / `_insert_own` / `_update_own` / `_delete_own`, each checking `user_id = auth.uid()` (for `profiles`, `id = auth.uid()`). `_prisma_migrations` has RLS enabled with **no** policies (`20260408100000_rls_prisma_migrations`), leaving it accessible to the service role only.
+- every repository and DAO query on user data filters by `user_id` (including `updateMany`, `deleteMany`, counts and raw SQL);
+- every id a client sends for another row (category, card, goal, transaction, installment purchase) is checked by `OwnedRefsService` before a write stores it;
+- `apps/api/test/integration/cross-user-access.int-spec.ts` proves, for every route that takes an id, that another user's id answers 404 and changes nothing.
 
-**Exceptions:** `proposed_actions` is SELECT-only, with INSERT/UPDATE/DELETE revoked from `anon` and `authenticated` (`20260731100000_enable_rls_proposed_actions`). `google_drive_connections` / `drive_month_sheets` have RLS enabled with **no** policies and every grant revoked from `anon` and `authenticated` (`20261029100000_enable_rls_google_drive_sync`): they hold a Google credential and sync state the browser never needs. Both are deliberate; see the comments in those migrations.
-
-**Convention: every new table ships with its RLS in the same change** — either inline in the migration that creates it (`add_funds`, `add_feedback`, `add_investment_movements`) or in a dedicated `enable_rls_<table>` migration next to it (`enable_rls_budget_group_monthly_targets`, `enable_rls_chat_and_assistant_memory`, `enable_rls_proposed_actions`, `enable_rls_google_drive_sync`, `enable_rls_purchase_lists`). `purchase_wishlist` and `budget_groups` shipped without RLS and needed late follow-ups (`enable_rls_purchase_wishlist`, `enable_rls_budget_groups`); don't repeat that.
+**Convention:** a new user-owned table has a `user_id` relation to `Profile` with `onDelete: Cascade`, and every route that touches it by id gets a case in the cross-user-access suite. A table that must survive a restore also goes in `BACKUP_TABLES` and `RESTORE_ORDER` (`apps/api/src/modules/backup/`); tables of short-lived or secret data (sessions, reset links, invites, `proposed_actions`, the Google Drive tables) stay out.

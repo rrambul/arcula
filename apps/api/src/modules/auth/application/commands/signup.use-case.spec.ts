@@ -8,7 +8,7 @@ import { SignupUseCase } from "./signup.use-case";
 
 describe("SignupUseCase", () => {
   let users: { create: jest.Mock };
-  let invites: { consume: jest.Mock };
+  let invites: { consume: jest.Mock; isUsable: jest.Mock };
   let settings: { get: jest.Mock; setSignupMode: jest.Mock };
   let hasher: { hash: jest.Mock; verify: jest.Mock };
   let uow: { run: jest.Mock };
@@ -38,7 +38,10 @@ describe("SignupUseCase", () => {
 
   beforeEach(() => {
     users = { create: jest.fn().mockResolvedValue(created) };
-    invites = { consume: jest.fn().mockResolvedValue(invite()) };
+    invites = {
+      consume: jest.fn().mockResolvedValue(invite()),
+      isUsable: jest.fn().mockResolvedValue(true),
+    };
     settings = {
       get: jest.fn().mockResolvedValue({ signupMode: SignupMode.INVITE_ONLY }),
       setSignupMode: jest.fn(),
@@ -85,7 +88,18 @@ describe("SignupUseCase", () => {
       await expect(useCase.execute(withInvite, null)).resolves.toBe(issued);
     });
 
-    it("answers 400 for an invalid or used invite", async () => {
+    it("answers 400 for an invite that is not usable, before hashing or writing", async () => {
+      invites.isUsable.mockResolvedValue(false);
+      await expect(useCase.execute(withInvite, null)).rejects.toThrow(
+        new BadRequestException("This invite link is not valid or has expired."),
+      );
+      expect(invites.isUsable).toHaveBeenCalledWith(hashToken("invite-raw"), expect.any(Date));
+      expect(hasher.hash).not.toHaveBeenCalled();
+      expect(uow.run).not.toHaveBeenCalled();
+      expect(settings.get).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 when the invite was used between the check and the unit of work", async () => {
       invites.consume.mockResolvedValue(null);
       await expect(useCase.execute(withInvite, null)).rejects.toThrow(
         new BadRequestException("This invite link is not valid or has expired."),
@@ -103,9 +117,21 @@ describe("SignupUseCase", () => {
   });
 
   describe("without an invite", () => {
-    it("answers 403 while sign-up is invite-only", async () => {
+    it("answers 403 while sign-up is invite-only, before hashing or writing", async () => {
       await expect(useCase.execute(input, null)).rejects.toThrow(ForbiddenException);
+      expect(invites.isUsable).not.toHaveBeenCalled();
       expect(invites.consume).not.toHaveBeenCalled();
+      expect(hasher.hash).not.toHaveBeenCalled();
+      expect(uow.run).not.toHaveBeenCalled();
+      expect(users.create).not.toHaveBeenCalled();
+    });
+
+    it("answers 403 when sign-up closed between the check and the unit of work", async () => {
+      settings.get
+        .mockResolvedValueOnce({ signupMode: SignupMode.OPEN })
+        .mockResolvedValueOnce({ signupMode: SignupMode.INVITE_ONLY });
+      await expect(useCase.execute(input, null)).rejects.toThrow(ForbiddenException);
+      expect(hasher.hash).toHaveBeenCalled();
       expect(users.create).not.toHaveBeenCalled();
     });
 

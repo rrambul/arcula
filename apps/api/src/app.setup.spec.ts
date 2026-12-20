@@ -1,4 +1,4 @@
-import { Controller, Get, Module, Req } from "@nestjs/common";
+import { Body, Controller, Get, Module, Post, Req } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Request } from "express";
 import { Test } from "@nestjs/testing";
@@ -19,6 +19,11 @@ class ProbeController {
   ip(@Req() req: Request) {
     return { ip: req.ip };
   }
+
+  @Post("echo")
+  echo(@Body() body: unknown) {
+    return { body: body ?? null };
+  }
 }
 
 @Module({ controllers: [ProbeController] })
@@ -34,7 +39,7 @@ describe("applyGlobalMiddleware", () => {
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options bag as a class but takes a plain object
     app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
-    applyGlobalMiddleware(app, ["http://localhost:3000"]);
+    applyGlobalMiddleware(app);
     await app.init();
   });
 
@@ -58,6 +63,24 @@ describe("applyGlobalMiddleware", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-encoding"]).toBeUndefined();
+  });
+
+  it("parses JSON bodies but never form-encoded ones (no login CSRF by HTML form)", async () => {
+    const json = await request(app.getHttpServer()).post("/api/probe/echo").send({ a: 1 });
+    expect(json.body).toEqual({ body: { a: 1 } });
+    const form = await request(app.getHttpServer())
+      .post("/api/probe/echo")
+      .type("form")
+      .send("email=a%40b.co&password=x");
+    expect(form.body.body ?? {}).toEqual({});
+  });
+
+  it("sends no CORS headers: only the app's own origin calls the API", async () => {
+    const res = await request(app.getHttpServer())
+      .options("/api/probe")
+      .set("Origin", "https://evil.example")
+      .set("Access-Control-Request-Method", "POST");
+    expect(res.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
   it("applies helmet security headers", async () => {
@@ -93,7 +116,7 @@ describe("applyGlobalMiddleware with trustProxyHops", () => {
     const moduleRef = await Test.createTestingModule({ imports: [ProbeModule] }).compile();
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options bag as a class but takes a plain object
     app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
-    applyGlobalMiddleware(app, ["http://localhost:3000"], { trustProxyHops: 1 });
+    applyGlobalMiddleware(app, { trustProxyHops: 1 });
     await app.init();
   });
 

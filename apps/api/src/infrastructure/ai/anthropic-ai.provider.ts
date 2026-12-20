@@ -8,37 +8,43 @@ import {
   type AiCompleteWithToolsOptions,
   type AiCompleteWithImageOptions,
   type AiModelRole,
+  type AiProviderInfo,
   type AiUsage,
 } from "./ai-provider.interface";
-
-/** Default model IDs per role. Overridable via env (AI_MODEL_FAST/SMART/VISION). */
-const DEFAULT_MODELS: Record<AiModelRole, string> = {
-  fast: "claude-haiku-4-5",
-  smart: "claude-sonnet-4-6",
-  vision: "claude-sonnet-4-6",
-};
+import {
+  ANTHROPIC_DEFAULT_MODELS,
+  describeAi,
+  readAiSettings,
+  type AiSettings,
+} from "./ai-settings";
 
 @Injectable()
 export class AnthropicAiProvider implements IAiProvider {
   private readonly logger = new Logger(AnthropicAiProvider.name);
   private readonly client: Anthropic | null;
   private readonly models: Record<AiModelRole, string>;
+  private readonly settings: AiSettings;
 
   constructor(config: ConfigService) {
-    const apiKey = config.get<string>("ANTHROPIC_API_KEY");
+    this.settings = readAiSettings((key) => config.get<string>(key));
+    const apiKey = this.settings.provider === "anthropic" ? this.settings.apiKey : null;
     this.client = apiKey ? new Anthropic({ apiKey }) : null;
     this.models = {
-      fast: config.get<string>("AI_MODEL_FAST") ?? DEFAULT_MODELS.fast,
-      smart: config.get<string>("AI_MODEL_SMART") ?? DEFAULT_MODELS.smart,
-      vision: config.get<string>("AI_MODEL_VISION") ?? DEFAULT_MODELS.vision,
+      fast: this.settings.models.fast ?? ANTHROPIC_DEFAULT_MODELS.fast,
+      smart: this.settings.models.smart ?? ANTHROPIC_DEFAULT_MODELS.smart,
+      vision: this.settings.models.vision ?? ANTHROPIC_DEFAULT_MODELS.vision,
     };
     if (!this.client) {
-      this.logger.warn("ANTHROPIC_API_KEY not set — AI features are disabled");
+      this.logger.log("AI is off: set AI_PROVIDER (and its settings) to turn it on");
     }
   }
 
   isEnabled(): boolean {
     return this.client !== null;
+  }
+
+  info(): AiProviderInfo {
+    return describeAi(this.client ? this.settings : { ...this.settings, provider: null });
   }
 
   async complete(options: AiCompleteOptions): Promise<AiCompletionResult> {

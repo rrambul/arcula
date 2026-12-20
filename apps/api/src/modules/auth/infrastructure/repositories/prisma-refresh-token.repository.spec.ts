@@ -33,6 +33,7 @@ describe("PrismaRefreshTokenRepository", () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         deleteMany: jest.fn().mockResolvedValue({ count: 4 }),
       },
+      $executeRaw: jest.fn().mockResolvedValue(1),
     };
     repo = new PrismaRefreshTokenRepository(new PrismaUnitOfWork(db));
   });
@@ -70,6 +71,14 @@ describe("PrismaRefreshTokenRepository", () => {
       where: { familyId: "fam-1", revokedAt: null },
       data: { revokedAt: now },
     });
+  });
+
+  it("locks the family with a transaction-scoped advisory lock on its id", async () => {
+    await expect(repo.lockFamily("fam-1")).resolves.toBeUndefined();
+    expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, familyId] = db.$executeRaw.mock.calls[0];
+    expect(strings.join("?")).toBe("SELECT pg_advisory_xact_lock(hashtext(?))");
+    expect(familyId).toBe("fam-1");
   });
 
   it("revokes one of the user's sessions and reports whether it had one", async () => {

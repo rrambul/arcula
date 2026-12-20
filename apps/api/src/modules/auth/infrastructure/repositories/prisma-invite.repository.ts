@@ -37,6 +37,13 @@ export class PrismaInviteRepository implements IInviteRepository {
     });
   }
 
+  async isUsable(tokenHash: string, now: Date): Promise<boolean> {
+    const count = await this.uow.client.invite.count({
+      where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+    });
+    return count > 0;
+  }
+
   async listPending(now: Date): Promise<InviteRecord[]> {
     const rows = await this.uow.client.invite.findMany({
       where: { usedAt: null, expiresAt: { gt: now } },
@@ -48,6 +55,10 @@ export class PrismaInviteRepository implements IInviteRepository {
   async delete(id: string): Promise<boolean> {
     const { count } = await this.uow.client.invite.deleteMany({ where: { id } });
     return count === 1;
+  }
+
+  async deletePendingCreatedBy(userId: string): Promise<void> {
+    await this.uow.client.invite.deleteMany({ where: { createdById: userId, usedAt: null } });
   }
 
   async purge(before: Date): Promise<number> {

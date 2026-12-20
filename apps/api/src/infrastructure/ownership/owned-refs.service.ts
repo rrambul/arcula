@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import type { CategoryType } from "@arcula/shared-types";
-import { PrismaService } from "../prisma/prisma.service";
+import { PrismaUnitOfWork } from "../unit-of-work/prisma-unit-of-work";
 
 /**
  * Proves that a reference id a client sent (categoryId, creditCardId, fundId, …)
@@ -14,7 +14,8 @@ import { PrismaService } from "../prisma/prisma.service";
  */
 @Injectable()
 export class OwnedRefsService {
-  constructor(private readonly prisma: PrismaService) {}
+  /** Through the unit of work, so a check inside `uow.run` reads the open transaction. */
+  constructor(private readonly uow: PrismaUnitOfWork) {}
 
   async assertCategory(
     userId: string,
@@ -22,7 +23,7 @@ export class OwnedRefsService {
     type?: CategoryType,
   ): Promise<void> {
     if (!id) return;
-    const count = await this.prisma.category.count({
+    const count = await this.uow.client.category.count({
       where: { id, userId, ...(type ? { type } : {}) },
     });
     if (count === 0) throw new NotFoundException("Category not found");
@@ -30,25 +31,25 @@ export class OwnedRefsService {
 
   async assertCreditCard(userId: string, id: string | null | undefined): Promise<void> {
     if (!id) return;
-    const count = await this.prisma.creditCard.count({ where: { id, userId } });
+    const count = await this.uow.client.creditCard.count({ where: { id, userId } });
     if (count === 0) throw new NotFoundException("Credit card not found");
   }
 
   async assertFund(userId: string, id: string | null | undefined): Promise<void> {
     if (!id) return;
-    const count = await this.prisma.fund.count({ where: { id, userId } });
+    const count = await this.uow.client.fund.count({ where: { id, userId } });
     if (count === 0) throw new NotFoundException("Fund not found");
   }
 
   async assertTransaction(userId: string, id: string | null | undefined): Promise<void> {
     if (!id) return;
-    const count = await this.prisma.transaction.count({ where: { id, userId } });
+    const count = await this.uow.client.transaction.count({ where: { id, userId } });
     if (count === 0) throw new NotFoundException("Transaction not found");
   }
 
   async assertInstallmentPurchase(userId: string, id: string | null | undefined): Promise<void> {
     if (!id) return;
-    const count = await this.prisma.installmentPurchase.count({ where: { id, userId } });
+    const count = await this.uow.client.installmentPurchase.count({ where: { id, userId } });
     if (count === 0) throw new NotFoundException("Installment purchase not found");
   }
 
@@ -56,7 +57,7 @@ export class OwnedRefsService {
   async assertCategories(userId: string, ids: readonly string[]): Promise<void> {
     const unique = dedupe(ids);
     if (unique.length === 0) return;
-    const count = await this.prisma.category.count({
+    const count = await this.uow.client.category.count({
       where: { userId, id: { in: unique } },
     });
     if (count !== unique.length) throw new NotFoundException("Category not found");
@@ -66,7 +67,7 @@ export class OwnedRefsService {
   async assertInvestments(userId: string, ids: readonly string[]): Promise<void> {
     const unique = dedupe(ids);
     if (unique.length === 0) return;
-    const count = await this.prisma.investment.count({
+    const count = await this.uow.client.investment.count({
       where: { userId, id: { in: unique } },
     });
     if (count !== unique.length) throw new NotFoundException("Investment not found");
@@ -76,7 +77,7 @@ export class OwnedRefsService {
   async assertFunds(userId: string, ids: readonly string[]): Promise<void> {
     const unique = dedupe(ids);
     if (unique.length === 0) return;
-    const count = await this.prisma.fund.count({
+    const count = await this.uow.client.fund.count({
       where: { userId, id: { in: unique } },
     });
     if (count !== unique.length) throw new NotFoundException("Fund not found");
@@ -86,7 +87,7 @@ export class OwnedRefsService {
   async assertTransactions(userId: string, ids: readonly string[]): Promise<void> {
     const unique = dedupe(ids);
     if (unique.length === 0) return;
-    const count = await this.prisma.transaction.count({
+    const count = await this.uow.client.transaction.count({
       where: { userId, id: { in: unique } },
     });
     if (count !== unique.length) throw new NotFoundException("Transaction not found");
@@ -96,7 +97,7 @@ export class OwnedRefsService {
   async assertWishlistItems(userId: string, ids: readonly string[]): Promise<void> {
     const unique = dedupe(ids);
     if (unique.length === 0) return;
-    const count = await this.prisma.purchaseWishlistItem.count({
+    const count = await this.uow.client.purchaseWishlistItem.count({
       where: { userId, id: { in: unique } },
     });
     if (count !== unique.length) throw new NotFoundException("Wishlist item not found");

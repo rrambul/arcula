@@ -9,7 +9,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock("@/lib/auth/auth-api", () => ({ setupAdmin: vi.fn() }));
 const mockSetupAdmin = vi.mocked(setupAdmin);
 
-function fill() {
+function fill(code = "ABCD-EFGH-JKMN") {
+  fireEvent.change(screen.getByLabelText("Setup code"), { target: { value: code } });
   fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Admin" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "admin@b.co" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "12345678" } });
@@ -38,11 +39,33 @@ describe("SetupPage", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
     expect(mockSetupAdmin).toHaveBeenCalledWith({
+      setupCode: "ABCD-EFGH-JKMN",
       displayName: "Admin",
       email: "admin@b.co",
       password: "12345678",
     });
     expect(screen.getByRole("button", { name: "Setting up..." })).toBeDisabled();
+  });
+
+  it("needs the setup code before it calls the API", async () => {
+    render(<SetupPage />);
+
+    fill("");
+
+    expect(await screen.findByText("Enter the setup code.")).toBeInTheDocument();
+    expect(mockSetupAdmin).not.toHaveBeenCalled();
+  });
+
+  it("says when the setup code is wrong", async () => {
+    mockSetupAdmin.mockRejectedValue(apiError(403));
+    render(<SetupPage />);
+
+    fill("ABCD-EFGH-JKMX");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That setup code is not right. Copy it again from the server's log.",
+    );
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("says when another visitor set the install up first", async () => {

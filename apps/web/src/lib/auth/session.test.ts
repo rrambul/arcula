@@ -7,6 +7,7 @@ import {
   stubWebLocks,
 } from "@/test-utils";
 import { ApiError } from "@/lib/api-error";
+import { DATA_CACHE } from "@/lib/pwa/service-worker-source";
 import {
   clearSession,
   getAccessToken,
@@ -16,6 +17,7 @@ import {
   resetSessionForTests,
   setSession,
   subscribe,
+  withRefreshLock,
 } from "./session";
 
 /** A BroadcastChannel that records what it posts and lets a test play another tab. */
@@ -41,15 +43,20 @@ class FakeChannel {
 
 const mockFetch = vi.fn<typeof fetch>();
 let lockRequest: ReturnType<typeof stubWebLocks>;
+// The service worker's data cache (session.ts is loaded by vitest.setup.ts, so
+// its import of data-cache cannot be mocked here; the Cache API can).
+const deleteCache = vi.fn<(name: string) => Promise<boolean>>(() => Promise.resolve(true));
 
 beforeEach(() => {
   FakeChannel.instances = [];
   vi.stubGlobal("fetch", mockFetch);
+  vi.stubGlobal("caches", { delete: deleteCache });
   vi.stubGlobal("BroadcastChannel", FakeChannel);
   lockRequest = stubWebLocks();
 });
 
 afterEach(() => {
+  deleteCache.mockClear();
   resetSessionForTests();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -139,6 +146,25 @@ describe("refreshSession", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it("on 401, empties the offline copy of the ended session's data", async () => {
+    setSession(makeAuthSession());
+    mockFetch.mockResolvedValue(jsonResponse({ message: "Unauthorized" }, 401));
+
+    await refreshSession();
+
+    expect(deleteCache).toHaveBeenCalledTimes(1);
+    expect(deleteCache).toHaveBeenCalledWith(DATA_CACHE);
+  });
+
+  it("keeps the offline data on a refresh that works or fails for another reason", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession()));
+    await refreshSession();
+    mockFetch.mockResolvedValueOnce(jsonResponse({ message: "Boom" }, 503));
+    await refreshSession().catch(() => undefined);
+
+    expect(deleteCache).not.toHaveBeenCalled();
+  });
+
   it("on the first 401 of a page load, marks the session known without a notice", async () => {
     const listener = vi.fn();
     subscribe(listener);
@@ -163,6 +189,51 @@ describe("refreshSession", () => {
 
     mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession()));
     await expect(refreshSession()).resolves.not.toBeNull();
+  });
+});
+
+describe("withRefreshLock", () => {
+  it("runs the work under the refresh's Web Lock and returns its result", async () => {
+    const work = vi.fn(() => Promise.resolve("done"));
+
+    await expect(withRefreshLock(work)).resolves.toBe("done");
+
+    expect(lockRequest).toHaveBeenCalledWith("arcula-auth-refresh", work);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for a refresh in flight before it runs", async () => {
+    // A lock that queues requests one after the other, as the browser does.
+    let tail = Promise.resolve<unknown>(undefined);
+    lockRequest.mockImplementation((_name: string, callback: () => unknown) => {
+      const run = tail.then(callback);
+      tail = run.catch(() => undefined);
+      return run;
+    });
+    let answer: (response: Response) => void = () => {};
+    mockFetch.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+    let userWhenRun: unknown = "not run";
+
+    const refreshing = refreshSession();
+    const signingOut = withRefreshLock(() => {
+      userWhenRun = getUser();
+      return Promise.resolve();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(userWhenRun).toBe("not run");
+
+    answer(jsonResponse(makeAuthSession({ user: makeAuthUser({ id: "refreshed" }) })));
+    await Promise.all([refreshing, signingOut]);
+
+    // It ran only once the refresh had stored its session.
+    expect(userWhenRun).toMatchObject({ id: "refreshed" });
+  });
+
+  it("runs the work at once in a browser without Web Locks", async () => {
+    vi.stubGlobal("navigator", {});
+
+    await expect(withRefreshLock(() => Promise.resolve(7))).resolves.toBe(7);
+    expect(lockRequest).not.toHaveBeenCalled();
   });
 });
 

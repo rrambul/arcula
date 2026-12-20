@@ -84,9 +84,24 @@ export interface AiCompleteWithImageOptions {
   cacheSystem?: boolean;
 }
 
+/** What the admin configured, for the status page and the data notice. */
+export interface AiProviderInfo {
+  enabled: boolean;
+  provider: "anthropic" | "openai-compatible" | null;
+  /** The host the data goes to, such as "api.anthropic.com" or "ollama:11434". */
+  endpoint: string | null;
+  /** True when that host is this machine or the local network: no data leaves it. */
+  local: boolean;
+  /** The model per role; vision is null when no vision model is set. */
+  models: Record<AiModelRole, string | null>;
+  /** Receipt scanning needs a model that reads images. */
+  vision: boolean;
+}
+
 export interface IAiProvider {
-  /** True when the provider is configured (e.g. API key present). */
+  /** True when the admin turned AI on and the provider is configured. */
   isEnabled(): boolean;
+  info(): AiProviderInfo;
   /** Single-shot completion (classification, summarization, insights). */
   complete(options: AiCompleteOptions): Promise<AiCompletionResult>;
   /** Agentic completion: runs the tool-use loop until a final answer. */

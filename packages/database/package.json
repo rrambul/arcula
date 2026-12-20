@@ -14,10 +14,10 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3"
+    "@prisma/client": "catalog:"
   },
   "devDependencies": {
     "prisma": "^6.19.3",
-    "typescript": "^5.9.3"
+    "typescript": "catalog:"
   }
 }

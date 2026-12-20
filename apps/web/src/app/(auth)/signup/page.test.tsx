@@ -86,6 +86,9 @@ describe("SignupPage", () => {
       password: "12345678",
       inviteToken: undefined,
     });
+    // The setup code belongs to first-run setup only: sign-up never sends one.
+    expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("setupCode");
+    expect(screen.queryByLabelText("Setup code")).not.toBeInTheDocument();
   });
 
   it("sends the invite token from the link and says the visitor was invited", async () => {

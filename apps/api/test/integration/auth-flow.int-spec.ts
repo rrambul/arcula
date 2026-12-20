@@ -1,5 +1,17 @@
 import { prisma, resetDatabase } from "./database";
-import { ADMIN, bootHttpApp, client, closeHttpApp, refreshCookie, setupAdmin } from "./http-app";
+import {
+  ADMIN,
+  bootHttpApp,
+  client,
+  closeHttpApp,
+  refreshCookie,
+  setupAdmin,
+  setupCode,
+} from "./http-app";
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+/** Access tokens carry their issue time in whole seconds: wait for the next one. */
+const nextSecond = () => new Promise((resolve) => setTimeout(resolve, 1_100));
 
 /**
  * The built-in auth against the real AppModule, guard and database: first-run
@@ -23,7 +35,9 @@ describe("first-run setup", () => {
   });
 
   it("makes the first account an admin and signs it in", async () => {
-    const res = await client().post("/auth/setup").send(ADMIN);
+    const res = await client()
+      .post("/auth/setup")
+      .send({ ...ADMIN, setupCode: setupCode() });
     expect(res.status).toBe(201);
     expect(res.body.user).toMatchObject({ email: "admin@home.test", role: "ADMIN" });
     expect(res.body.expiresIn).toBe(900);
@@ -42,22 +56,55 @@ describe("first-run setup", () => {
   });
 
   it("gives exactly one admin when two setups race", async () => {
+    const code = setupCode();
     const results = await Promise.all([
-      client().post("/auth/setup").send(ADMIN),
       client()
         .post("/auth/setup")
-        .send({ ...ADMIN, email: "other@home.test" }),
+        .send({ ...ADMIN, setupCode: code }),
+      client()
+        .post("/auth/setup")
+        .send({ ...ADMIN, email: "other@home.test", setupCode: code }),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await prisma.user.count()).toBe(1);
+  });
+
+  it("refuses a wrong setup code and creates no account", async () => {
+    const code = setupCode();
+    const wrong = code.replace(/^./, (c) => (c === "A" ? "B" : "A"));
+    const res = await client()
+      .post("/auth/setup")
+      .send({ ...ADMIN, setupCode: wrong });
+    expect(res.status).toBe(403);
+    expect(await prisma.user.count()).toBe(0);
+    const missing = await client().post("/auth/setup").send(ADMIN);
+    expect(missing.status).toBe(400);
+    expect(await prisma.user.count()).toBe(0);
+    // The right code still works after the failures, in any case and without dashes.
+    const right = await client()
+      .post("/auth/setup")
+      .send({ ...ADMIN, setupCode: code.toLowerCase().replace(/-/g, "") });
+    expect(right.status).toBe(201);
   });
 
   it("refuses setup once an account exists", async () => {
     await setupAdmin();
     const res = await client()
       .post("/auth/setup")
-      .send({ ...ADMIN, email: "late@home.test" });
+      .send({ ...ADMIN, email: "late@home.test", setupCode: setupCode() });
     expect(res.status).toBe(409);
+  });
+
+  it("spends the code: the one used for setup does not work again", async () => {
+    const code = setupCode();
+    await client()
+      .post("/auth/setup")
+      .send({ ...ADMIN, setupCode: code });
+    await prisma.user.deleteMany();
+    const res = await client()
+      .post("/auth/setup")
+      .send({ ...ADMIN, setupCode: code });
+    expect(res.status).toBe(403);
   });
 });
 
@@ -96,6 +143,48 @@ describe("sign-in", () => {
     }
     expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
   }, 20_000);
+
+  it("locks an account after 10 failures from different addresses, even for the right password", async () => {
+    await client()
+      .post("/auth/setup")
+      .send({ ...ADMIN, email: "locked@home.test", setupCode: setupCode() });
+    for (let i = 0; i < 10; i++) {
+      const res = await client()
+        .post("/auth/login")
+        .send({ email: "locked@home.test", password: "a wrong guess" });
+      expect(res.status).toBe(401);
+    }
+    const right = await client()
+      .post("/auth/login")
+      .send({ email: "locked@home.test", password: ADMIN.password });
+    expect(right.status).toBe(429);
+    expect(refreshCookie(right)).toBeUndefined();
+  });
+
+  it("refuses a sign-in another site starts", async () => {
+    await setupAdmin();
+    const res = await client()
+      .post("/auth/login")
+      .set("Sec-Fetch-Site", "cross-site")
+      .send({ email: ADMIN.email, password: ADMIN.password });
+    expect(res.status).toBe(403);
+    expect(refreshCookie(res)).toBeUndefined();
+    const sameOrigin = await client()
+      .post("/auth/login")
+      .set("Sec-Fetch-Site", "same-origin")
+      .send({ email: ADMIN.email, password: ADMIN.password });
+    expect(sameOrigin.status).toBe(200);
+  });
+
+  it("refuses a form-encoded sign-in (no form on another site can post one)", async () => {
+    await setupAdmin();
+    const res = await client()
+      .post("/auth/login")
+      .type("form")
+      .send({ email: ADMIN.email, password: ADMIN.password });
+    expect(res.status).toBe(400);
+    expect(refreshCookie(res)).toBeUndefined();
+  });
 
   it("refuses a disabled account, and its existing access token", async () => {
     const { accessToken } = await setupAdmin();
@@ -143,6 +232,35 @@ describe("the guard", () => {
     const res = await client().get("/profile").set("Authorization", `Bearer ${accessToken}`);
     expect(res.status).toBe(401);
   });
+});
+
+describe("rate limits", () => {
+  it("gives two signed-in users behind one address their own buckets", async () => {
+    const ana = await setupAdmin();
+    await prisma.instanceSettings.create({ data: { id: 1, signupMode: "OPEN" } });
+    const bia = await client()
+      .post("/auth/signup")
+      .send({ email: "bia@home.test", password: "long enough pw", displayName: "Bia" });
+    expect(bia.status).toBe(201);
+
+    const household = client("192.0.2.200");
+    const statuses: number[] = [];
+    // 101 requests in batches of 10 a second apart: only the 100-a-minute limit applies.
+    for (let sent = 0; sent < 101; sent += 10) {
+      if (sent > 0) await nextSecond();
+      const batch = await Promise.all(
+        Array.from({ length: Math.min(10, 101 - sent) }, () =>
+          household.get("/auth/me").set(bearer(ana.accessToken)),
+        ),
+      );
+      statuses.push(...batch.map((r) => r.status));
+    }
+    expect(statuses.filter((s) => s === 200)).toHaveLength(100);
+    expect(statuses.at(-1)).toBe(429);
+
+    const other = await household.get("/auth/me").set(bearer(bia.body.accessToken as string));
+    expect(other.status).toBe(200);
+  }, 40_000);
 });
 
 describe("refresh", () => {
@@ -262,6 +380,60 @@ describe("sign-out and sessions", () => {
       .post("/auth/login")
       .send({ email: ADMIN.email, password: "a brand new passphrase" });
     expect(login.status).toBe(200);
+  });
+
+  it("changing the password ends every access token issued before it", async () => {
+    const { accessToken, refresh } = await setupAdmin();
+    const phone = await client().post("/auth/login").send(ADMIN);
+    expect((await client().get("/profile").set(bearer(accessToken))).status).toBe(200);
+    await nextSecond();
+
+    const res = await client()
+      .post("/auth/password")
+      .set(bearer(accessToken))
+      .set("Cookie", `arcula_refresh=${refresh}`)
+      .send({ currentPassword: ADMIN.password, newPassword: "a brand new passphrase" });
+    expect(res.status).toBe(204);
+
+    expect((await client().get("/profile").set(bearer(accessToken))).status).toBe(401);
+    const phoneToken = phone.body.accessToken as string;
+    expect((await client().get("/profile").set(bearer(phoneToken))).status).toBe(401);
+    // This tab refreshes once, and its new token works.
+    const refreshed = await client()
+      .post("/auth/refresh")
+      .set("Cookie", `arcula_refresh=${refresh}`);
+    expect(refreshed.status).toBe(200);
+    const fresh = refreshed.body.accessToken as string;
+    expect((await client().get("/profile").set(bearer(fresh))).status).toBe(200);
+  });
+
+  it("signing another device out ends its access token at once", async () => {
+    const { accessToken, refresh } = await setupAdmin();
+    const phone = await client().post("/auth/login").set("User-Agent", "Phone").send(ADMIN);
+    const phoneToken = phone.body.accessToken as string;
+    expect((await client().get("/profile").set(bearer(phoneToken))).status).toBe(200);
+    await nextSecond();
+
+    const list = await client()
+      .get("/auth/sessions")
+      .set(bearer(accessToken))
+      .set("Cookie", `arcula_refresh=${refresh}`);
+    const other = (list.body as { id: string; current: boolean }[]).find((s) => !s.current)!;
+    const revoke = await client().delete(`/auth/sessions/${other.id}`).set(bearer(accessToken));
+    expect(revoke.status).toBe(204);
+
+    expect((await client().get("/profile").set(bearer(phoneToken))).status).toBe(401);
+    const phoneRefresh = await client()
+      .post("/auth/refresh")
+      .set("Cookie", `arcula_refresh=${refreshCookie(phone)!}`);
+    expect(phoneRefresh.status).toBe(401);
+    // This device keeps its session: one refresh and it is back in.
+    const refreshed = await client()
+      .post("/auth/refresh")
+      .set("Cookie", `arcula_refresh=${refresh}`);
+    expect(refreshed.status).toBe(200);
+    const fresh = refreshed.body.accessToken as string;
+    expect((await client().get("/profile").set(bearer(fresh))).status).toBe(200);
   });
 });
 

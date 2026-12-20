@@ -18,6 +18,7 @@ import {
 } from "../../domain/repositories/password-reset-token.repository.interface";
 import { PASSWORD_HASHER, type IPasswordHasher } from "../ports/password-hasher.interface";
 import { hashToken } from "../tokens";
+import { ActiveUsers } from "../../../../infrastructure/auth/active-users";
 
 /** Sets the password from a reset link and signs the user out everywhere. */
 @Injectable()
@@ -29,18 +30,30 @@ export class ConfirmPasswordResetUseCase {
     private readonly resetTokens: IPasswordResetTokenRepository,
     @Inject(PASSWORD_HASHER) private readonly hasher: IPasswordHasher,
     @Inject(UNIT_OF_WORK) private readonly uow: IUnitOfWork,
+    private readonly activeUsers: ActiveUsers,
   ) {}
 
   async execute(input: ConfirmPasswordResetInput): Promise<void> {
+    const tokenHash = hashToken(input.token);
+    // A bad link is refused before hashing (no argon2 run for a guess).
+    if (!(await this.resetTokens.isUsable(tokenHash, new Date()))) {
+      throw new BadRequestException("This reset link is not valid or has expired.");
+    }
     const passwordHash = await this.hasher.hash(input.password);
-    await this.uow.run(async () => {
+    const userId = await this.uow.run(async () => {
       const now = new Date();
-      const userId = await this.resetTokens.consume(hashToken(input.token), now);
+      const userId = await this.resetTokens.consume(tokenHash, now);
       if (!userId) {
         throw new BadRequestException("This reset link is not valid or has expired.");
       }
       await this.users.updatePasswordHash(userId, passwordHash);
       await this.refreshTokens.revokeAllForUser(userId, now);
+      // Any other link (an admin's, an older email) dies with this reset.
+      await this.resetTokens.revokeAllForUser(userId, now);
+      // Every access token already handed out stops working too.
+      await this.users.invalidateAccessTokens(userId, now);
+      return userId;
     });
+    this.activeUsers.forget(userId);
   }
 }

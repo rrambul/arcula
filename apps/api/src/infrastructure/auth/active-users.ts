@@ -7,8 +7,14 @@ import { BoundedTtlMap } from "./bounded-ttl-map";
 export const ACTIVE_USER_TTL_MS = 30_000;
 export const MAX_CACHED_USERS = 5_000;
 
-interface CachedUser {
+/** What the guard needs about a user: their role (null when they may not sign in) and the token cut-off. */
+export interface UserAccess {
   role: UserRole | null;
+  /** Access tokens issued before this (ms) are refused; 0 when none are. */
+  tokensValidAfter: number;
+}
+
+interface CachedUser extends UserAccess {
   expiresAt: number;
 }
 
@@ -24,18 +30,21 @@ export class ActiveUsers {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The user's role when the account exists and is enabled, else null. */
-  async roleOf(userId: string): Promise<UserRole | null> {
+  /** The user's role (null when the account is gone or disabled) and token cut-off. */
+  async accessOf(userId: string): Promise<UserAccess> {
     const cached = this.cache.get(userId);
-    if (cached) return cached.role;
+    if (cached) return cached;
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, disabledAt: true },
+      select: { role: true, disabledAt: true, tokensValidAfter: true },
     });
-    const role = user && !user.disabledAt ? user.role : null;
-    this.cache.set(userId, { role, expiresAt: Date.now() + ACTIVE_USER_TTL_MS });
-    return role;
+    const access: UserAccess = {
+      role: user && !user.disabledAt ? user.role : null,
+      tokensValidAfter: user?.tokensValidAfter?.getTime() ?? 0,
+    };
+    this.cache.set(userId, { ...access, expiresAt: Date.now() + ACTIVE_USER_TTL_MS });
+    return access;
   }
 
   /** Drops the cached state, so the next request reads the account again. */

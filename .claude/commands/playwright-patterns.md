@@ -58,49 +58,61 @@ pnpm test:e2e:headed    # headed browser
 pnpm test:e2e:debug     # inspector
 ```
 
-- E2E is **not** part of the CI pipeline — it runs locally only.
-- No real Supabase is required: global setup starts a mock Supabase server
-  when the configured URL is unreachable (see below).
+- CI runs only the **smoke set** (`smoke/`, job `e2e-smoke`:
+  `playwright test --project smoke-desktop --project smoke-phone`). Every
+  other spec runs locally only.
+- No database or real API is required: global setup starts a mock API server
+  on the port the Next dev server forwards `/api` to (see below).
 - Config: `apps/web/playwright.config.ts` — 30s test timeout, 5s expect
-  timeout, `fullyParallel`, `webServer: pnpm run dev` with
-  `reuseExistingServer` outside CI.
+  timeout, `fullyParallel`, `webServer: next dev --turbopack -p <E2E_PORT or 3000>`
+  with `reuseExistingServer` outside CI.
 - Because of `reuseExistingServer`, a stale web dev server already on port
   3000 is reused as-is. Kill it before a run, or the suite tests old code.
+- A real API already listening on 3001 keeps the mock from starting, and every
+  authenticated spec is skipped. Stop it (or point `API_INTERNAL_URL` at a
+  free port for the dev server and the setup alike).
 
 ### Playwright Config Projects
 
 - `no-auth` — `testMatch: /auth\/.*/`, no storage state (login, signup,
   reset-password, protected-routes specs)
-- `authenticated` — everything else, uses `storageState: AUTH_STATE_PATH`
+- `authenticated` — everything else except `smoke/`, uses
+  `storageState: AUTH_STATE_PATH`
+- `smoke-desktop` / `smoke-phone` — `smoke/*.spec.ts` at Desktop Chrome and
+  at a 375 px Pixel 7 viewport, `locale: 'en-US'`, signed in. Each smoke page
+  must render, pass axe (`@axe-core/playwright`, no serious or critical WCAG
+  2 A/AA violation) and never scroll sideways on the phone
 
 ---
 
-## Mock Supabase Auth Flow
+## Mock API Auth Flow
 
-Authentication is bootstrapped once per run by `global-setup.ts`:
+The browser calls `/api/*` on the Next dev server, which rewrites it to
+`API_INTERNAL_URL` (default `http://localhost:3001`). Authentication is
+bootstrapped once per run by `global-setup.ts`:
 
-1. Reads `NEXT_PUBLIC_SUPABASE_URL` from env or `apps/web/.env.local`.
-2. Probes `<url>/auth/v1/settings`; if unreachable, starts
-   `mock-supabase-server.ts` on the **port parsed from that URL** (default
-   54321). The mock implements `/auth/v1/signup`, `/auth/v1/token`
-   (password + refresh grants), `/auth/v1/user` (GET/PUT), `/auth/v1/logout`,
-   `/auth/v1/settings`, and returns `[]` for `/rest/v1/*`. Test credentials:
-   `test@example.com` / `testpassword123` (fixed user UUID
-   `00000000-0000-0000-0000-000000000001`) — hardcoded in
-   `mock-supabase-server.ts`. `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` only
-   change what global-setup types into the form (useful against real
-   Supabase); the mock server still accepts only the hardcoded pair.
-3. Launches Chromium with a `{ locale: 'en-US' }` context (see hard-won rule
+1. Starts `mock-api-server.ts` on the port of `API_INTERNAL_URL` (default
+   3001). It answers the API's auth routes: `GET /api/auth/setup` (setup
+   done, sign-up open, email on), `POST /api/auth/login`, `/signup`,
+   `/refresh`, `/logout`, `/reset/request`, `/reset/confirm` (token
+   `valid-token` passes) and `GET /api/auth/me`, and sets or clears the
+   `arcula_refresh` cookie like the real API. Anything else that reaches it
+   gets a 500, as a dead API would: every data route must be mocked in the
+   browser. Test credentials: `test@example.com` / `testpassword123` (an
+   ADMIN with the fixed UUID `00000000-0000-0000-0000-000000000001`) —
+   hardcoded in `mock-api-server.ts` as `TEST_USER`.
+   `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` only change what
+   `auth/login.spec.ts` types; the mock still accepts only the fixed pair.
+2. Launches Chromium with a `{ locale: 'en-US' }` context (see hard-won rule
    1), signs in through the real `/login` page, waits for the dashboard.
-4. Pre-accepts the cookie banner
-   (`localStorage.setItem('arcula-cookie-consent', '1')`) so its fixed bottom
-   banner never overlays buttons under test.
-5. Saves cookies to `integration-tests/.auth/user.json` (`AUTH_STATE_PATH`).
-   On any failure it writes an **empty** auth state and authenticated specs
-   are effectively skipped — check setup warnings if everything "passes"
-   suspiciously fast.
+3. Saves the cookies (the refresh cookie) to `integration-tests/.auth/user.json`
+   (`AUTH_STATE_PATH`). Each page load then refreshes against the mock and gets
+   an access token. If the mock can't start or the sign-in fails, it writes an
+   **empty** auth state and authenticated specs are effectively skipped —
+   check setup warnings if everything "passes" suspiciously fast.
 
-`global-teardown.ts` stops the mock server if one was started.
+There is no cookie banner to dismiss. `global-teardown.ts` stops the mock
+server if one was started.
 
 ---
 
@@ -119,21 +131,19 @@ integration-tests/
 ├── chat/                      # chat.spec.ts
 ├── credit-cards/              # list-credit-cards.spec.ts
 ├── dashboard/                 # dashboard-overview.spec.ts
-├── feedback/                  # feedback.spec.ts
 ├── funds/                     # list-funds.spec.ts
 ├── health-score/              # health-score-card.spec.ts
 ├── import/                    # import.spec.ts
 ├── insights/                  # insights-card.spec.ts
 ├── installments/              # list-installments.spec.ts
 ├── investments/               # list-investments.spec.ts
-├── legal/                     # legal.spec.ts
-├── marketing/                 # landing.spec.ts
 ├── notifications/             # notification-bell.spec.ts
 ├── onboarding/                # onboarding.spec.ts
 ├── purchase-wishlist/         # list- + reorder-purchase-wishlist.spec.ts
 ├── pwa/                       # offline.spec.ts
 ├── search/                    # global-search.spec.ts
 ├── settings/                  # settings-page + google-drive-sync
+├── smoke/                     # smoke.spec.ts (CI) + empty-account.ts
 ├── transactions/              # list, create, edit, delete, filter,
 │                              #   categorize, scan-receipt
 ├── fixtures/
@@ -148,9 +158,9 @@ integration-tests/
 │   ├── dashboard.ts           # DashboardPO — dashboard landmarks
 │   ├── sidebar.ts             # SidebarPO — nav links + mobile drawer
 │   └── index.ts               # Barrel exports
-├── global-setup.ts            # mock Supabase + login + saved auth state
-├── global-teardown.ts         # stops the mock Supabase server
-└── mock-supabase-server.ts    # in-process GoTrue stand-in (node http)
+├── global-setup.ts            # mock API + login + saved auth state
+├── global-teardown.ts         # stops the mock API server
+└── mock-api-server.ts         # in-process stand-in for /api/auth/* (node http)
 ```
 
 ### Naming Convention
@@ -339,7 +349,7 @@ const current = await monthSelector.getCurrentMonth(); // label text, e.g. "nove
 
 ### Login
 
-Auth flow (works against real or mock Supabase):
+Auth flow (against the mock API):
 
 ```typescript
 const login = new Login(page);
@@ -524,8 +534,8 @@ await page.getByRole('button', { name: /add/i }).click(); // hits sidebar "Quick
 
 A spec that opens one `page` in `beforeAll` and lets later tests build on its
 state must run in serial mode (most specs do). Short stateless specs that use
-the built-in `page` fixture per test (`marketing/landing`, `legal/legal`,
-`pwa/offline`, `auth/reset-password`) don't need it:
+the built-in `page` fixture per test (`pwa/offline`, `auth/reset-password`,
+`smoke/smoke`) don't need it:
 
 ```typescript
 test.describe.configure({ mode: 'serial' });
@@ -870,7 +880,7 @@ sidebar).
 1. **`{ locale: 'en-US' }`** on any manual `browser.newContext()` in setup code
 2. **Exact button names** — never `/add|new|create/i`; the sidebar's "Quick add"/"Add" match first
 3. **Serial mode** — specs that share one page through `beforeAll` use `test.describe.configure({ mode: 'serial' })`
-4. **Storage state** — authenticated tests reuse `AUTH_STATE_PATH` from global setup (mock Supabase, no real backend needed)
+4. **Storage state** — authenticated tests reuse `AUTH_STATE_PATH` from global setup (mock API on :3001, no real backend needed)
 5. **Mock before navigate** — set up `ApiMock` routes before `page.goto()`, broad patterns first (the last-registered match wins); make mocks **stateful** when the spec mutates data
 6. **Actions in beforeAll, assertions in test** — clean separation
 7. **Semantic selectors** — `getByRole`, `getByLabel`, `getByText` over CSS selectors

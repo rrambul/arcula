@@ -6,6 +6,7 @@ import {
   authFormError,
   changePasswordSchema,
   fieldA11y,
+  newAccountSchema,
   newPasswordSchema,
   resetRequestSchema,
   signInSchema,
@@ -64,6 +65,41 @@ describe("signUpSchema", () => {
     expect(issues(signUpSchema.safeParse({ ...valid, displayName: "x".repeat(101) }))).toEqual([
       ["displayName", "displayNameTooLong"],
     ]);
+  });
+});
+
+describe("newAccountSchema", () => {
+  const valid = {
+    displayName: "Ana",
+    email: "a@b.co",
+    password: "12345678",
+    confirmPassword: "12345678",
+  };
+
+  it("asks the setup form for the one-time code", () => {
+    const setup = newAccountSchema(true);
+    expect(issues(setup.safeParse(valid))).toEqual([["setupCode", "setupCodeRequired"]]);
+    expect(issues(setup.safeParse({ ...valid, setupCode: "   " }))).toEqual([
+      ["setupCode", "setupCodeRequired"],
+    ]);
+    expect(setup.safeParse({ ...valid, setupCode: "ABCD-EFGH-JKMN" }).success).toBe(true);
+  });
+
+  it("needs no code on sign-up", () => {
+    expect(newAccountSchema(false).safeParse(valid).success).toBe(true);
+    expect(signUpSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("still checks the password on setup", () => {
+    expect(
+      issues(
+        newAccountSchema(true).safeParse({
+          ...valid,
+          setupCode: "ABCD-EFGH-JKMN",
+          confirmPassword: "x2345678",
+        }),
+      ),
+    ).toEqual([["confirmPassword", "passwordsDoNotMatch"]]);
   });
 });
 
@@ -189,6 +225,7 @@ describe("authErrorKey", () => {
     ["signup", 400, "errors.inviteInvalid"],
     ["signup", 403, "errors.inviteRequired"],
     ["signup", 409, "errors.userAlreadyExists"],
+    ["setup", 403, "errors.setupCodeWrong"],
     ["setup", 409, "errors.alreadySetUp"],
     ["resetConfirm", 400, "errors.resetLinkInvalid"],
     ["changePassword", 401, "errors.sessionExpired"],

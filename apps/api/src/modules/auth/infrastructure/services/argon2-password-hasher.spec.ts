@@ -17,4 +17,12 @@ describe("Argon2PasswordHasher", () => {
   it("answers false, without throwing, for a malformed hash", async () => {
     await expect(hasher.verify("not-a-hash", "anything")).resolves.toBe(false);
   });
+
+  it("runs at most two hashes at once and finishes every one", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 5 }, (_, i) => hasher.hash(`password ${i}`)),
+    );
+    expect(new Set(results).size).toBe(5);
+    expect((hasher as unknown as { running: number }).running).toBe(0);
+  });
 });

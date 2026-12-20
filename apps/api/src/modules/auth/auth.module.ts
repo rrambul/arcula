@@ -25,6 +25,8 @@ import { Argon2PasswordHasher } from "./infrastructure/services/argon2-password-
 import { SmtpMailer } from "./infrastructure/services/smtp-mailer";
 import { SessionIssuer } from "./application/session-issuer";
 import { ResetLinks } from "./application/reset-links";
+import { LoginAttempts } from "./application/login-attempts";
+import { SetupCode } from "./application/setup-code";
 import { GetAuthStatusUseCase } from "./application/queries/get-auth-status.use-case";
 import { GetMeUseCase } from "./application/queries/get-me.use-case";
 import { ListSessionsUseCase } from "./application/queries/list-sessions.use-case";
@@ -57,6 +59,8 @@ import { PurgeExpiredTokensUseCase } from "./application/commands/purge-expired-
     { provide: MAILER, useClass: SmtpMailer },
     SessionIssuer,
     ResetLinks,
+    LoginAttempts,
+    SetupCode,
     GetAuthStatusUseCase,
     GetMeUseCase,
     ListSessionsUseCase,

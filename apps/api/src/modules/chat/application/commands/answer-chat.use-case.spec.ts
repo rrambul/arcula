@@ -81,6 +81,7 @@ describe("AnswerChatUseCase", () => {
         .fn()
         .mockResolvedValue({ text: "You spent R$1.000.", usage: {} as any }),
       completeWithImage: jest.fn(),
+      info: jest.fn().mockReturnValue({ vision: true }),
     };
     mockThreads = {
       findAllByUserId: jest.fn(),

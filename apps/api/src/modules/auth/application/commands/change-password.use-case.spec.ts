@@ -2,10 +2,17 @@ import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { UserRole } from "@arcula/shared-types";
 import { UserEntity } from "../../domain/entities/user.entity";
 import { hashToken } from "../tokens";
+import type { ActiveUsers } from "../../../../infrastructure/auth/active-users";
 import { ChangePasswordUseCase } from "./change-password.use-case";
 
 describe("ChangePasswordUseCase", () => {
-  let users: { findById: jest.Mock; updatePasswordHash: jest.Mock };
+  let users: {
+    findById: jest.Mock;
+    updatePasswordHash: jest.Mock;
+    invalidateAccessTokens: jest.Mock;
+  };
+  let resetTokens: { revokeAllForUser: jest.Mock };
+  let activeUsers: { forget: jest.Mock };
   let refreshTokens: { findByHash: jest.Mock; revokeAllForUser: jest.Mock };
   let hasher: { hash: jest.Mock; verify: jest.Mock };
   let useCase: ChangePasswordUseCase;
@@ -21,7 +28,13 @@ describe("ChangePasswordUseCase", () => {
   });
 
   beforeEach(() => {
-    users = { findById: jest.fn().mockResolvedValue(user), updatePasswordHash: jest.fn() };
+    users = {
+      findById: jest.fn().mockResolvedValue(user),
+      updatePasswordHash: jest.fn(),
+      invalidateAccessTokens: jest.fn().mockResolvedValue(undefined),
+    };
+    resetTokens = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
+    activeUsers = { forget: jest.fn() };
     refreshTokens = {
       findByHash: jest.fn().mockResolvedValue({ userId: "user-1", familyId: "fam-1" }),
       revokeAllForUser: jest.fn(),
@@ -30,7 +43,13 @@ describe("ChangePasswordUseCase", () => {
       hash: jest.fn().mockResolvedValue("new-hash"),
       verify: jest.fn().mockResolvedValue(true),
     };
-    useCase = new ChangePasswordUseCase(users as any, refreshTokens as any, hasher);
+    useCase = new ChangePasswordUseCase(
+      users as any,
+      refreshTokens as any,
+      hasher,
+      resetTokens as any,
+      activeUsers as unknown as ActiveUsers,
+    );
   });
 
   it("sets the new hash and signs out every session but the current one", async () => {
@@ -44,6 +63,18 @@ describe("ChangePasswordUseCase", () => {
       "user-1",
       expect.any(Date),
       "fam-1",
+    );
+  });
+
+  it("refuses every access token issued so far, kills pending reset links, then forgets the cache", async () => {
+    await useCase.execute("user-1", input, "raw");
+
+    const now = refreshTokens.revokeAllForUser.mock.calls[0][1];
+    expect(users.invalidateAccessTokens).toHaveBeenCalledWith("user-1", now);
+    expect(resetTokens.revokeAllForUser).toHaveBeenCalledWith("user-1", now);
+    expect(activeUsers.forget).toHaveBeenCalledWith("user-1");
+    expect(activeUsers.forget.mock.invocationCallOrder[0]).toBeGreaterThan(
+      users.invalidateAccessTokens.mock.invocationCallOrder[0]!,
     );
   });
 
@@ -82,6 +113,9 @@ describe("ChangePasswordUseCase", () => {
     await expect(useCase.execute("user-1", input, "raw")).rejects.toThrow(ForbiddenException);
     expect(users.updatePasswordHash).not.toHaveBeenCalled();
     expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
+    expect(users.invalidateAccessTokens).not.toHaveBeenCalled();
+    expect(resetTokens.revokeAllForUser).not.toHaveBeenCalled();
+    expect(activeUsers.forget).not.toHaveBeenCalled();
   });
 
   it("answers 404 for a missing user", async () => {

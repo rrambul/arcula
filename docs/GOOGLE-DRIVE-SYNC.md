@@ -70,9 +70,9 @@ When no month changed, a run takes no lock, makes no Google call and writes noth
 - **Scope:** `drive.file` gives access only to the files that the app creates. Google classes it as non-sensitive, so the app does not need a security review.
 - **Refresh tokens** are stored AES-256-GCM encrypted with `GOOGLE_TOKEN_ENCRYPTION_KEY`. The entity does not carry the token. Only a sync, a disconnect and an account switch read it, through `findRefreshToken`.
 - **OAuth state** is the user id and an expiry time (15 minutes), encrypted and authenticated with the same key. The API rejects a state that was made for another user. This stops a link that would finish another person's consent and connect their Google account to this user.
-- **RLS:** both tables have RLS on, no policies, and all grants revoked from `anon` and `authenticated`. The browser never reads them.
+- **No browser access:** the browser never reads either table. The API reports the status itself (`GET /api/google-drive`), and no route returns the token.
 - **Backups:** snapshots leave out both tables, so a backup never holds a Google credential.
-- **Account deletion** revokes the Google access before the rows cascade away. The hourly sweep that finishes a stopped deletion does the same. Both are best effort.
+- **Account deletion** revokes the Google access before the `users` row is deleted and the rows cascade away. This is best effort: the cascade removes the token either way.
 - **Formula injection:** cells are written as `stringValue`, so a title that starts with `=` stays text.
 
 ## Setup (Google Cloud Console)
@@ -84,7 +84,7 @@ When no month changed, a run takes no lock, makes no Google call and writes noth
 5. Go to **Audience**. While the app is in "Testing", add each Google account that will connect (up to 100). To open it to everyone, publish the app. Because `drive.file` is non-sensitive, Google checks only the branding.
 6. Go to **Clients → Create client**. Set type **Web application**. Under **Authorized redirect URIs**, add:
    - `http://localhost:3000/settings/google-drive/callback`
-   - `https://<production web domain>/settings/google-drive/callback`
+   - `https://<your Arcula address>/settings/google-drive/callback` (the same origin as `APP_URL`)
 7. Copy the client id and the secret.
 
 ## Environment variables (API)

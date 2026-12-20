@@ -53,6 +53,7 @@ CREATE TABLE "users" (
     "password_hash" TEXT NOT NULL,
     "role" "UserRole" NOT NULL DEFAULT 'MEMBER',
     "disabled_at" TIMESTAMP(3),
+    "tokens_valid_after" TIMESTAMP(3),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 

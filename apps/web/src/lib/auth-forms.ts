@@ -31,14 +31,26 @@ const MISMATCH = { message: "passwordsDoNotMatch", path: ["confirmPassword"] };
 /** A new password typed twice. Forms list `password` first, so "too short" shows before a mismatch. */
 export const newPasswordSchema = z.object(newPasswordFields).refine(passwordsMatch, MISMATCH);
 
-/** Sign-up and first-run setup: a name, an email and a new password typed twice. */
-export const signUpSchema = z
-  .object({
-    displayName: z.string().trim().min(1, "displayNameRequired").max(100, "displayNameTooLong"),
-    email: emailField,
-    ...newPasswordFields,
-  })
-  .refine(passwordsMatch, MISMATCH);
+/**
+ * Sign-up and first-run setup: a name, an email and a new password typed
+ * twice; setup also needs the one-time code from the server's log.
+ */
+export function newAccountSchema(requireSetupCode: boolean) {
+  return z
+    .object({
+      setupCode: z.string().optional(),
+      displayName: z.string().trim().min(1, "displayNameRequired").max(100, "displayNameTooLong"),
+      email: emailField,
+      ...newPasswordFields,
+    })
+    .refine(passwordsMatch, MISMATCH)
+    .refine((v) => !requireSetupCode || (v.setupCode ?? "").trim().length > 0, {
+      message: "setupCodeRequired",
+      path: ["setupCode"],
+    });
+}
+
+export const signUpSchema = newAccountSchema(false);
 
 /** Settings' change-password form: the current password, then a new one typed twice. */
 export const changePasswordSchema = z
@@ -101,7 +113,7 @@ export type AuthForm =
 const STATUS_KEYS: Record<AuthForm, Partial<Record<number, string>>> = {
   login: { 401: "invalidCredentials", 403: "accountDisabled" },
   signup: { 400: "inviteInvalid", 403: "inviteRequired", 409: "userAlreadyExists" },
-  setup: { 409: "alreadySetUp" },
+  setup: { 403: "setupCodeWrong", 409: "alreadySetUp" },
   resetRequest: {},
   resetConfirm: { 400: "resetLinkInvalid" },
   changePassword: { 401: "sessionExpired", 403: "currentPasswordWrong" },

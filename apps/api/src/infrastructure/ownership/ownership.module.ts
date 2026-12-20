@@ -1,4 +1,5 @@
 import { Global, Module } from "@nestjs/common";
+import { UnitOfWorkModule } from "../unit-of-work/unit-of-work.module";
 import { OwnedRefsService } from "./owned-refs.service";
 
 /**
@@ -8,6 +9,7 @@ import { OwnedRefsService } from "./owned-refs.service";
  */
 @Global()
 @Module({
+  imports: [UnitOfWorkModule],
   providers: [OwnedRefsService],
   exports: [OwnedRefsService],
 })

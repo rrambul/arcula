@@ -14,10 +14,44 @@ describe("AccessTokens", () => {
 
   afterEach(() => jest.useRealTimers());
 
-  it("signs a token that verifies back to the user id", () => {
+  it("signs a token that verifies back to the user id and its issue time in ms", () => {
+    jest.useFakeTimers({ now: new Date("2026-01-01T00:00:00.750Z") });
     const signed = tokens.sign("user-1");
     expect(signed.expiresIn).toBe(900);
-    expect(tokens.verify(signed.token)).toBe("user-1");
+    // To the millisecond, not the second the standard iat carries.
+    expect(tokens.verify(signed.token)).toEqual({
+      userId: "user-1",
+      issuedAt: Date.parse("2026-01-01T00:00:00.750Z"),
+    });
+  });
+
+  it("falls back to iat (whole seconds) for a token without the ms claim", () => {
+    jest.useFakeTimers({ now: new Date("2026-01-01T00:00:00.750Z") });
+    const token = craft(
+      {},
+      { subject: "user-1", issuer: "arcula", audience: "arcula", expiresIn: 900 },
+    );
+    expect(tokens.verify(token)).toEqual({
+      userId: "user-1",
+      issuedAt: Date.parse("2026-01-01T00:00:00Z"),
+    });
+  });
+
+  it("returns null for a token without an issue time", () => {
+    const token = craft(
+      {},
+      { subject: "user-1", issuer: "arcula", audience: "arcula", noTimestamp: true },
+    );
+    expect(jwt.decode(token)).not.toHaveProperty("iat");
+    expect(tokens.verify(token)).toBeNull();
+  });
+
+  it("returns null for a non-numeric issue time", () => {
+    const spy = jest
+      .spyOn(jwt, "verify")
+      .mockImplementation(() => ({ sub: "user-1", iat: "yesterday" }) as never);
+    expect(tokens.verify("whatever")).toBeNull();
+    spy.mockRestore();
   });
 
   it("signs HS256 with the subject, issuer, audience and lifetime", () => {

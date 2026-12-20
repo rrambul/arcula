@@ -23,6 +23,12 @@ vi.mock("../api/use-profile", () => ({
   useExportData: () => exportStub,
 }));
 
+// The devices card has its own tests; here it only needs an empty list.
+vi.mock("../api/use-sessions", () => ({
+  useSessions: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useRevokeSession: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
 // The Drive card has its own hooks and tests; here it only has to be on the page.
 vi.mock("@/features/google-drive", () => ({
   GoogleDriveSection: () => <div>Google Drive card</div>,
@@ -39,6 +45,7 @@ import { useAuthStatus } from "@/lib/auth/use-auth-status";
 import { setSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api-error";
 import { makeAuthSession, makeAuthUser } from "@/test-utils";
+import { UserRole } from "@arcula/shared-types";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -46,6 +53,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { toast } from "sonner";
 
 import { useProfile } from "../api/use-profile";
+
+vi.mock("@/features/ai-status", () => ({
+  SettingsAiSection: () => <div>AI settings</div>,
+}));
 const mockUseProfile = vi.mocked(useProfile);
 
 const mockProfile = {
@@ -177,6 +188,34 @@ describe("SettingsPage", () => {
     });
     fireEvent.click(toggle);
     expect(window.localStorage.getItem("arcula:guides:nudges")).toBe("false");
+  });
+
+  it("lists the signed-in devices for everyone, linked from the jump nav", () => {
+    render(<SettingsPage />);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Signed-in devices" }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Settings" });
+    expect(within(nav).getByRole("link", { name: "Devices" })).toHaveAttribute("href", "#devices");
+  });
+
+  it("hides the Users section and its nav link from a member", () => {
+    render(<SettingsPage />);
+    expect(screen.queryByRole("heading", { level: 2, name: "Users" })).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Settings" });
+    expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
+  });
+
+  it("shows an admin the Users section, linking to the users page", () => {
+    setSession(makeAuthSession({ user: makeAuthUser({ role: UserRole.ADMIN }) }));
+    render(<SettingsPage />);
+    expect(screen.getByRole("heading", { level: 2, name: "Users" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Manage users" })).toHaveAttribute(
+      "href",
+      "/settings/users",
+    );
+    const nav = screen.getByRole("navigation", { name: "Settings" });
+    expect(within(nav).getByRole("link", { name: "Users" })).toHaveAttribute("href", "#users");
   });
 
   it("renders the Google Drive section", () => {

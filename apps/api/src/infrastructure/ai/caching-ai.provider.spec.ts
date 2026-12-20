@@ -21,18 +21,20 @@ describe("CachingAiProvider", () => {
     complete: jest.Mock;
     completeWithTools: jest.Mock;
     completeWithImage: jest.Mock;
+    info: jest.Mock;
   };
   let provider: CachingAiProvider;
 
   beforeEach(() => {
     delegate = {
       isEnabled: jest.fn(() => true),
+      info: jest.fn(() => ({ enabled: true })),
       complete: jest.fn(async () => makeResult("insight")),
       completeWithTools: jest.fn(async () => makeResult("answer")),
       completeWithImage: jest.fn(async () => makeResult("extraction")),
     };
     // The wrapper only depends on the delegate's IAiProvider surface.
-    provider = new CachingAiProvider(delegate as unknown as never);
+    provider = new CachingAiProvider(delegate);
   });
 
   it("delegates isEnabled", () => {
@@ -182,5 +184,9 @@ describe("CachingAiProvider", () => {
         jest.useRealTimers();
       }
     });
+  });
+
+  it("passes info through to the provider", () => {
+    expect(provider.info()).toEqual({ enabled: true });
   });
 });

@@ -11,6 +11,7 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
@@ -32,6 +33,7 @@ import {
 import { Public } from "../../../../infrastructure/auth/public.decorator";
 import { CurrentUserId } from "../../../../infrastructure/auth/current-user.decorator";
 import { AuthConfig } from "../../../../infrastructure/auth/auth-config";
+import { SameOriginGuard } from "../../../../infrastructure/auth/same-origin.guard";
 import { ZodValidationPipe } from "../../../../infrastructure/pipes/zod-validation.pipe";
 import { normalizeLocale } from "../../../../infrastructure/i18n/locale";
 import type { IssuedSession } from "../../application/session-issuer";
@@ -57,6 +59,8 @@ const CREDENTIAL_LIMIT = { short: { limit: 5, ttl: 1000 }, medium: { limit: 5, t
 /** A page load refreshes once per tab; this leaves room for a household behind one address. */
 const REFRESH_LIMIT = { short: { limit: 10, ttl: 1000 }, medium: { limit: 60, ttl: 60_000 } };
 
+/** Every route here can read or set the refresh cookie, so other sites are refused. */
+@UseGuards(SameOriginGuard)
 @Controller("auth")
 export class AuthController {
   constructor(

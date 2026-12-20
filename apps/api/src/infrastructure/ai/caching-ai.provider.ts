@@ -1,13 +1,16 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import {
   type AiCompleteOptions,
   type AiCompleteWithImageOptions,
   type AiCompleteWithToolsOptions,
   type AiCompletionResult,
+  type AiProviderInfo,
   type IAiProvider,
 } from "./ai-provider.interface";
-import { AnthropicAiProvider } from "./anthropic-ai.provider";
+
+/** The real provider the cache wraps: Anthropic or OpenAI-compatible, per AI_PROVIDER. */
+export const AI_BACKEND = Symbol("AiBackend");
 
 /**
  * Safety bounds for the in-memory completion cache. The cache KEY already
@@ -36,10 +39,14 @@ const ZERO_USAGE = {
 export class CachingAiProvider implements IAiProvider {
   private readonly cache = new Map<string, { value: AiCompletionResult; expires: number }>();
 
-  constructor(private readonly delegate: AnthropicAiProvider) {}
+  constructor(@Inject(AI_BACKEND) private readonly delegate: IAiProvider) {}
 
   isEnabled(): boolean {
     return this.delegate.isEnabled();
+  }
+
+  info(): AiProviderInfo {
+    return this.delegate.info();
   }
 
   async complete(options: AiCompleteOptions): Promise<AiCompletionResult> {

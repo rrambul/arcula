@@ -5,11 +5,18 @@ import { PROFILE_REPOSITORY } from "../../domain/repositories/profile.repository
 import { AUTH_USERS } from "../../domain/repositories/auth-users.interface";
 import { DisconnectDriveUseCase } from "../../../google-drive/application/commands/disconnect-drive.use-case";
 import { ActiveUsers } from "../../../../infrastructure/auth/active-users";
+import { UNIT_OF_WORK } from "../../../../infrastructure/unit-of-work/unit-of-work";
 
 describe("DeleteAccountUseCase", () => {
   let useCase: DeleteAccountUseCase;
   let mockProfiles: { findById: jest.Mock; update: jest.Mock };
-  let mockAuthUsers: { isLastAdminWithOthers: jest.Mock; delete: jest.Mock };
+  let mockAuthUsers: {
+    isLastAdminWithOthers: jest.Mock;
+    lockAdministration: jest.Mock;
+    delete: jest.Mock;
+  };
+  let mockUow: { run: jest.Mock };
+  let inside: boolean;
   let mockDisconnectDrive: { execute: jest.Mock };
   let mockActiveUsers: { forget: jest.Mock };
 
@@ -19,7 +26,19 @@ describe("DeleteAccountUseCase", () => {
     mockProfiles = { findById: jest.fn().mockResolvedValue({ id: userId }), update: jest.fn() };
     mockAuthUsers = {
       isLastAdminWithOthers: jest.fn().mockResolvedValue(false),
+      lockAdministration: jest.fn().mockResolvedValue(undefined),
       delete: jest.fn().mockResolvedValue(undefined),
+    };
+    inside = false;
+    mockUow = {
+      run: jest.fn(async (work: () => Promise<unknown>) => {
+        inside = true;
+        try {
+          return await work();
+        } finally {
+          inside = false;
+        }
+      }),
     };
     mockDisconnectDrive = { execute: jest.fn().mockResolvedValue(undefined) };
     mockActiveUsers = { forget: jest.fn() };
@@ -31,6 +50,7 @@ describe("DeleteAccountUseCase", () => {
         { provide: AUTH_USERS, useValue: mockAuthUsers },
         { provide: DisconnectDriveUseCase, useValue: mockDisconnectDrive },
         { provide: ActiveUsers, useValue: mockActiveUsers },
+        { provide: UNIT_OF_WORK, useValue: mockUow },
       ],
     }).compile();
 
@@ -51,6 +71,39 @@ describe("DeleteAccountUseCase", () => {
     expect(mockActiveUsers.forget).toHaveBeenCalledWith(userId);
   });
 
+  it("locks administration, re-checks the last admin and deletes, in one unit of work", async () => {
+    const seen: string[] = [];
+    mockAuthUsers.lockAdministration.mockImplementation(() => seen.push(`lock:${inside}`));
+    mockAuthUsers.isLastAdminWithOthers.mockImplementation(() => {
+      seen.push(`check:${inside}`);
+      return Promise.resolve(false);
+    });
+    mockAuthUsers.delete.mockImplementation(() => seen.push(`delete:${inside}`));
+    mockDisconnectDrive.execute.mockImplementation(() => seen.push(`drive:${inside}`));
+    mockActiveUsers.forget.mockImplementation(() => seen.push(`forget:${inside}`));
+
+    await useCase.execute(userId);
+
+    // The quick check runs before calling Google; the real one runs under the lock.
+    expect(seen).toEqual([
+      "check:false",
+      "drive:false",
+      "lock:true",
+      "check:true",
+      "delete:true",
+      "forget:false",
+    ]);
+    expect(mockUow.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses when another admin left between the quick check and the lock", async () => {
+    mockAuthUsers.isLastAdminWithOthers.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(useCase.execute(userId)).rejects.toThrow(ConflictException);
+    expect(mockAuthUsers.lockAdministration).toHaveBeenCalled();
+    expect(mockAuthUsers.delete).not.toHaveBeenCalled();
+    expect(mockActiveUsers.forget).not.toHaveBeenCalled();
+  });
+
   it("still deletes the account when the Drive disconnect fails", async () => {
     mockDisconnectDrive.execute.mockRejectedValue(new Error("Google is down"));
     await useCase.execute(userId);
@@ -67,6 +120,7 @@ describe("DeleteAccountUseCase", () => {
     mockAuthUsers.isLastAdminWithOthers.mockResolvedValue(true);
     await expect(useCase.execute(userId)).rejects.toThrow(ConflictException);
     expect(mockDisconnectDrive.execute).not.toHaveBeenCalled();
+    expect(mockUow.run).not.toHaveBeenCalled();
     expect(mockAuthUsers.delete).not.toHaveBeenCalled();
   });
 

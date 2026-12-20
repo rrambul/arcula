@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Logger, NotFoundException } from "@nestjs/common";
 import { SignupMode, UserRole } from "@arcula/shared-types";
 import { UserEntity } from "../../domain/entities/user.entity";
 import type { AuthConfig } from "../../../../infrastructure/auth/auth-config";
@@ -22,13 +22,13 @@ const row = (id: string, disabledAt: Date | null = null) => ({
   disabledAt,
   createdAt: created,
 });
-const entity = (id: string) =>
+const entity = (id: string, role = UserRole.MEMBER, disabledAt: Date | null = null) =>
   new UserEntity({
     id,
     email: `${id}@home.test`,
     passwordHash: "h",
-    role: UserRole.MEMBER,
-    disabledAt: null,
+    role,
+    disabledAt,
     createdAt: created,
   });
 
@@ -38,6 +38,7 @@ function makeUsers() {
     list: jest.fn().mockResolvedValue([row("ana"), row("bia")]),
     setRole: jest.fn().mockResolvedValue(undefined),
     setDisabledAt: jest.fn().mockResolvedValue(undefined),
+    lockAdministration: jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -62,18 +63,47 @@ describe("ListUsersUseCase", () => {
 describe("UpdateUserUseCase", () => {
   let users: ReturnType<typeof makeUsers>;
   let refreshTokens: { revokeAllForUser: jest.Mock };
+  let resetTokens: { revokeAllForUser: jest.Mock };
+  let invites: { deletePendingCreatedBy: jest.Mock };
+  let uow: { run: jest.Mock };
   let activeUsers: { forget: jest.Mock };
   let useCase: UpdateUserUseCase;
+  let order: string[];
+
+  /** The actor "ana" is an enabled admin and the target "bia" a member, unless a test says otherwise. */
+  const usersById = (byId: Record<string, UserEntity | null>) =>
+    users.findById.mockImplementation((id: string) => {
+      order.push(`findById:${id}`);
+      return Promise.resolve(id in byId ? byId[id] : null);
+    });
 
   beforeEach(() => {
+    order = [];
     users = makeUsers();
+    usersById({ ana: entity("ana", UserRole.ADMIN), bia: entity("bia") });
+    users.lockAdministration.mockImplementation(() => {
+      order.push("lock");
+      return Promise.resolve();
+    });
     refreshTokens = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
+    resetTokens = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
+    invites = { deletePendingCreatedBy: jest.fn().mockResolvedValue(undefined) };
+    uow = {
+      run: jest.fn(async (work: () => Promise<unknown>) => {
+        order.push("run:start");
+        const result = await work();
+        order.push("run:end");
+        return result;
+      }),
+    };
     activeUsers = { forget: jest.fn() };
     useCase = new UpdateUserUseCase(
       users as any,
       refreshTokens as any,
-      { run: jest.fn((work: () => Promise<unknown>) => work()) } as any,
+      uow,
       activeUsers as unknown as ActiveUsers,
+      invites as any,
+      resetTokens as any,
     );
   });
 
@@ -82,33 +112,69 @@ describe("UpdateUserUseCase", () => {
       BadRequestException,
     );
     expect(users.setRole).not.toHaveBeenCalled();
+    expect(uow.run).not.toHaveBeenCalled();
+  });
+
+  it("takes the administration lock first, then checks the actor and the target", async () => {
+    await useCase.execute("ana", "bia", { role: UserRole.ADMIN });
+    expect(order.slice(0, 4)).toEqual(["run:start", "lock", "findById:ana", "findById:bia"]);
   });
 
   it("answers 404 for an unknown user", async () => {
-    users.findById.mockResolvedValue(null);
+    usersById({ ana: entity("ana", UserRole.ADMIN) });
     await expect(useCase.execute("ana", "ghost", { disabled: true })).rejects.toThrow(
       NotFoundException,
     );
+    expect(users.setDisabledAt).not.toHaveBeenCalled();
+    expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["was demoted", entity("ana", UserRole.MEMBER)],
+    ["was disabled", entity("ana", UserRole.ADMIN, created)],
+    ["was deleted", null],
+  ])("answers 403 when the actor %s before their turn", async (_why, actor) => {
+    usersById({ ana: actor, bia: entity("bia", UserRole.ADMIN) });
+    await expect(useCase.execute("ana", "bia", { role: UserRole.MEMBER })).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(users.setRole).not.toHaveBeenCalled();
+    expect(invites.deletePendingCreatedBy).not.toHaveBeenCalled();
+    expect(activeUsers.forget).not.toHaveBeenCalled();
   });
 
   it("changes the role and forgets the cached one", async () => {
     const result = await useCase.execute("ana", "bia", { role: UserRole.ADMIN });
     expect(users.setRole).toHaveBeenCalledWith("bia", UserRole.ADMIN);
     expect(users.setDisabledAt).not.toHaveBeenCalled();
+    expect(invites.deletePendingCreatedBy).not.toHaveBeenCalled();
     expect(activeUsers.forget).toHaveBeenCalledWith("bia");
     expect(result.id).toBe("bia");
   });
 
-  it("disables the account and signs it out everywhere", async () => {
-    await useCase.execute("ana", "bia", { disabled: true });
-    expect(users.setDisabledAt).toHaveBeenCalledWith("bia", expect.any(Date));
-    expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith("bia", expect.any(Date));
+  it("deletes the pending invites of an admin it demotes", async () => {
+    usersById({ ana: entity("ana", UserRole.ADMIN), bia: entity("bia", UserRole.ADMIN) });
+    await useCase.execute("ana", "bia", { role: UserRole.MEMBER });
+    expect(users.setRole).toHaveBeenCalledWith("bia", UserRole.MEMBER);
+    expect(invites.deletePendingCreatedBy).toHaveBeenCalledWith("bia");
+    expect(order.indexOf("run:end")).toBe(order.length - 1);
   });
 
-  it("enables the account without touching sessions", async () => {
+  it("disables the account, signs it out everywhere, kills its reset links and invites", async () => {
+    await useCase.execute("ana", "bia", { disabled: true });
+    expect(users.setDisabledAt).toHaveBeenCalledWith("bia", expect.any(Date));
+    const at = users.setDisabledAt.mock.calls[0][1];
+    expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith("bia", at);
+    expect(resetTokens.revokeAllForUser).toHaveBeenCalledWith("bia", at);
+    expect(invites.deletePendingCreatedBy).toHaveBeenCalledWith("bia");
+  });
+
+  it("enables the account without touching sessions, reset links or invites", async () => {
     await useCase.execute("ana", "bia", { disabled: false });
     expect(users.setDisabledAt).toHaveBeenCalledWith("bia", null);
     expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
+    expect(resetTokens.revokeAllForUser).not.toHaveBeenCalled();
+    expect(invites.deletePendingCreatedBy).not.toHaveBeenCalled();
   });
 
   it("answers 404 when the user vanished during the change", async () => {
@@ -145,15 +211,22 @@ describe("DeleteUserUseCase", () => {
 });
 
 describe("CreateResetLinkUseCase", () => {
-  it("makes a 24-hour link for an existing user", async () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("makes a 24-hour link for an existing user and logs who made it", async () => {
+    const log = jest.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
     const users = makeUsers();
-    const links = { create: jest.fn().mockResolvedValue({ url: "u", expiresAt: "e" }) };
+    const link = { url: "https://money.home.test/update-password?token=secret", expiresAt: "e" };
+    const links = { create: jest.fn().mockResolvedValue(link) };
     const result = await new CreateResetLinkUseCase(
       users as any,
       links as unknown as ResetLinks,
-    ).execute("bia");
+    ).execute("ana", "bia");
     expect(links.create).toHaveBeenCalledWith("bia", ADMIN_RESET_TTL_MS);
-    expect(result).toEqual({ url: "u", expiresAt: "e" });
+    expect(result).toEqual(link);
+    expect(log).toHaveBeenCalledWith("Admin ana made a password reset link for user bia");
+    // The link itself lets its holder in: it never goes to the log.
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
   });
 
   it("answers 404 for an unknown user", async () => {
@@ -161,8 +234,9 @@ describe("CreateResetLinkUseCase", () => {
     users.findById.mockResolvedValue(null);
     const links = { create: jest.fn() };
     await expect(
-      new CreateResetLinkUseCase(users as any, links as unknown as ResetLinks).execute("x"),
+      new CreateResetLinkUseCase(users as any, links as unknown as ResetLinks).execute("ana", "x"),
     ).rejects.toThrow(NotFoundException);
+    expect(links.create).not.toHaveBeenCalled();
   });
 });
 

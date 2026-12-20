@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import {
   authErrorKey,
   fieldA11y,
-  signUpSchema,
+  newAccountSchema,
   translatedFieldError,
   type AuthForm,
 } from "@/lib/auth-forms";
@@ -17,12 +17,14 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { AuthSubmitButton } from "./auth-submit-button";
 
 export interface NewAccountValues {
+  /** Only on setup: the one-time code from the server's log. */
+  setupCode: string;
   displayName: string;
   email: string;
   password: string;
 }
 
-const EMPTY = { displayName: "", email: "", password: "", confirmPassword: "" };
+const EMPTY = { setupCode: "", displayName: "", email: "", password: "", confirmPassword: "" };
 
 /**
  * A name, an email and a new password typed twice: the sign-up form, and the
@@ -47,14 +49,14 @@ export function NewAccountForm({
     handleSubmit,
     setError,
     formState: { errors, isSubmitting, isSubmitSuccessful },
-  } = useForm({ resolver: zodResolver(signUpSchema), defaultValues: EMPTY });
+  } = useForm({ resolver: zodResolver(newAccountSchema(form === "setup")), defaultValues: EMPTY });
   const loading = isSubmitting || isSubmitSuccessful;
   const rootError = errors.root;
   const errorId = `${form}-error`;
 
-  const onSubmit = handleSubmit(async ({ displayName, email, password }) => {
+  const onSubmit = handleSubmit(async ({ setupCode, displayName, email, password }) => {
     try {
-      await onCreate({ displayName, email, password });
+      await onCreate({ setupCode: (setupCode ?? "").trim(), displayName, email, password });
     } catch (error) {
       const key = authErrorKey(error, form);
       setError("root", { type: key, message: t(key) });
@@ -68,6 +70,29 @@ export function NewAccountForm({
       className="space-y-4"
       aria-describedby={rootError ? errorId : undefined}
     >
+      {form === "setup" && (
+        <div className="space-y-2">
+          <Label htmlFor="setupCode">{t("setupCode")}</Label>
+          <Input
+            id="setupCode"
+            placeholder="XXXX-XXXX-XXXX"
+            {...register("setupCode")}
+            required
+            autoComplete="one-time-code"
+            spellCheck={false}
+            {...fieldA11y(
+              "setupCode",
+              errors.setupCode,
+              rootError?.type === "errors.setupCodeWrong",
+            )}
+            aria-describedby={errors.setupCode ? "setupCode-error" : "setupCode-hint"}
+          />
+          <p id="setupCode-hint" className="text-xs text-muted-foreground">
+            {t("setupCodeHint")}
+          </p>
+          <FieldError id="setupCode-error" error={translatedFieldError(errors.setupCode, t)} />
+        </div>
+      )}
       <div className="space-y-2">
         <Label htmlFor="displayName">{t("displayName")}</Label>
         <Input

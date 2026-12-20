@@ -1146,8 +1146,15 @@ export const GUIDES: Record<string, GuideEntry> = {
         "Export all your data as a JSON file.",
         "Delete your account — permanent, and asks you to type DELETE to confirm.",
       ],
-      tips: ["Export your data before deleting if you want to keep a copy."],
+      tips: [
+        "Export your data before deleting if you want to keep a copy.",
+        "Signed-in devices lists every device on your account; sign out any you don’t recognize.",
+      ],
       faqs: [
+        {
+          q: "Who can manage users and invites?",
+          a: "Only an admin of this app. An admin sees a Users section in Settings, where they invite people, make password reset links, disable or delete accounts, and choose whether sign-up needs an invite.",
+        },
         {
           q: "What does deleting my account do?",
           a: "It permanently removes your profile and all your financial data, and signs you out. It can’t be undone, so you’re asked to type DELETE to confirm — the Export my data first button in the same window keeps a copy.",
@@ -1175,8 +1182,15 @@ export const GUIDES: Record<string, GuideEntry> = {
         "Exporte todos os seus dados como um arquivo JSON.",
         "Exclua sua conta — permanente, e pede que você digite EXCLUIR para confirmar.",
       ],
-      tips: ["Exporte seus dados antes de excluir se quiser guardar uma cópia."],
+      tips: [
+        "Exporte seus dados antes de excluir se quiser guardar uma cópia.",
+        "Dispositivos conectados lista todos os dispositivos da sua conta; desconecte os que você não reconhecer.",
+      ],
       faqs: [
+        {
+          q: "Quem pode gerenciar usuários e convites?",
+          a: "Só um administrador deste app. O administrador vê a seção Usuários em Configurações, onde convida pessoas, gera links de redefinição de senha, desativa ou exclui contas e escolhe se o cadastro precisa de convite.",
+        },
         {
           q: "O que acontece ao excluir minha conta?",
           a: "Remove permanentemente seu perfil e todos os seus dados financeiros, e encerra sua sessão. Não dá para desfazer, por isso você precisa digitar EXCLUIR para confirmar — o botão Exportar meus dados antes, na mesma janela, guarda uma cópia.",

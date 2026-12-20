@@ -17,9 +17,9 @@ The conventions live in `CLAUDE.md` and the nearest `AGENTS.md`. This file does 
 
 Sweep every changed file against these `CLAUDE.md` sections by name. Do not skip one because the diff "looks small":
 
-- Architecture Patterns: Backend, AI Provider, Frontend, Mobile, Shared Packages
+- Architecture Patterns: Backend, Auth, AI Provider, Frontend, Shared Packages
 - File and component organization (incl. "Refactors change no behavior")
-- Database Schema conventions (incl. the RLS rule and its deliberate exceptions)
+- Database Schema conventions (incl. the no-RLS rule: `userId` filters and a cross-user-access case for every id route)
 - Shipping user-facing web changes (version bump, changelog, `nextVersion()`)
 - Common Pitfalls (every bullet)
 - Testing and Frontend Test Conventions
@@ -35,7 +35,7 @@ Sweep every changed file against these `CLAUDE.md` sections by name. Do not skip
 
 ## 2. Duplication and reuse
 
-- Search before you accept new code: `packages/shared-utils`, `components/ui`, `src/lib`, the feature's `lib/`, the mobile `lib/`. Most "new" math and formatting exists already.
+- Search before you accept new code: `packages/shared-utils`, `components/ui`, `src/lib`, the feature's `lib/`. Most "new" math and formatting exists already.
 - Count repeats in the diff and say the number ("this block is repeated 4 times"). Three or more becomes a component, a helper or an array (`CLAUDE.md`).
 - Near-identical siblings become one abstraction with the varying part passed in.
 - Counter-rule: no shared abstraction for one consumer.
@@ -66,12 +66,15 @@ Sweep every changed file against these `CLAUDE.md` sections by name. Do not skip
 - The right exception gives the right status: not found → `NotFoundException` (404), not a 500.
 - Do not mutate function arguments or entities passed in.
 - Query fan-out: sequential `await`s that are independent (use `Promise.all`), a repository call inside a loop, a list endpoint that loads relations the view never shows.
-- Fix inconsistent data at the source, not with a normalization workaround in web or mobile.
+- Fix inconsistent data at the source, not with a normalization workaround in the web app.
 
 ## 6. Security
 
-- User isolation in every query, including `updateMany`, `deleteMany`, counts and raw SQL. Every client-sent id of another row (category, card, fund, investment) goes through `OwnedRefsService` or a `userId`-scoped lookup.
-- Each new endpoint that takes an id has a test where the id belongs to another user (expect 404).
+- User isolation in every query, including `updateMany`, `deleteMany`, counts and raw SQL. There is no RLS behind it: a missing `userId` filter leaks another household member's data. Every client-sent id of another row (category, card, fund, investment) goes through `OwnedRefsService` or a `userId`-scoped lookup.
+- Each new endpoint that takes an id has a case in `apps/api/test/integration/cross-user-access.int-spec.ts` (expect 404, nothing changed).
+- `@AdminOnly()` on every route that acts on other users or the install. A change to a user's role, disabled state or existence calls `activeUsers.forget(userId)`.
+- Tokens: never in localStorage, a readable cookie, a log line or a URL other than the one-time invite/reset links; only hashes in the database. A new route that checks a secret gets the credential `@Throttle`.
+- Nothing new leaves the server by default: an outside call (a new API, telemetry, a CDN font) is off until the admin configures it.
 - No mass assignment: no spread of the request body into a Prisma `data`.
 - Raw SQL only through `Prisma.sql` tagged templates.
 - `@Public()` only where the endpoint must work without login. Say why in the PR.
@@ -142,7 +145,9 @@ pnpm build && pnpm lint                  # lint depends on ^build
 pnpm test
 cd apps/api && pnpm test:cov             # coverage gates (plain pnpm test does not enforce them)
 cd apps/web && pnpm test:coverage
-cd apps/mobile && pnpm test:coverage   # mobile types are checked by pnpm lint
+pnpm check:size && pnpm check:layout && pnpm depcruise && pnpm knip
+cd packages/shared-utils && pnpm test:mutation   # when the change touches the money math
+cd apps/api && pnpm test:integration     # when the change touches routes, raw SQL or auth (needs INTEGRATION_DATABASE_URL)
 git status                               # only files that belong to this change
 ```
 

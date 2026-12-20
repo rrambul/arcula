@@ -20,3 +20,7 @@ integration-tests/.auth/
 .playwright-mcp/
 .sisyphus/
 apps/web/integration-tests/.auth/
+
+# Stryker mutation testing
+.stryker-tmp/
+reports/mutation/

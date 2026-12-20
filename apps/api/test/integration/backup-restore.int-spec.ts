@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { PrismaClient } from "@arcula/database";
 import { BackupService } from "../../src/modules/backup/backup.service";
 import { restoreBackup } from "../../src/cli/restore-backup-command";
+import { backupNow } from "../../src/cli/backup-now-command";
 import type { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
-import { createCategory, createUser, prisma, resetDatabase } from "./database";
+import { SETUP_LOCK_KEY } from "../../src/modules/auth/infrastructure/repositories/prisma-user.repository";
+import { createCategory, createUser, prisma, resetDatabase, waitForLockWaiters } from "./database";
 
 /**
  * A backup made on one install restores on a new one: write an encrypted
@@ -87,6 +89,43 @@ describe("backup and restore on Postgres", () => {
     expect(errors[0]).toMatch(/already has accounts/);
   });
 
+  it("waits for a setup in flight under the setup lock, then refuses and restores nothing", async () => {
+    await createUser();
+    const config = { get: (k: string) => ({ BACKUP_DIR: dir })[k] };
+    await new BackupService(config as any, prisma as unknown as PrismaService).createSnapshot();
+    const [file] = await readdir(dir);
+    await resetDatabase();
+
+    const errors: string[] = [];
+    let restoring!: Promise<number>;
+    // A first-run setup holds the lock: the restore must wait for it, then see its account.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SETUP_LOCK_KEY})`;
+        restoring = restoreBackup(
+          join(dir, file!),
+          { log: () => undefined, error: (l) => errors.push(l) },
+          freshClient(),
+        );
+        await waitForLockWaiters(1);
+        await tx.user.create({
+          data: {
+            email: "setup@home.test",
+            passwordHash: "unused",
+            role: "ADMIN",
+            profile: { create: { displayName: "Setup" } },
+          },
+        });
+      },
+      { timeout: 15_000 },
+    );
+
+    expect(await restoring).toBe(1);
+    expect(errors[0]).toMatch(/already has accounts/);
+    expect(await prisma.user.count()).toBe(1);
+    expect(await prisma.category.count()).toBe(0);
+  });
+
   it("needs the key for an encrypted snapshot, and a file name", async () => {
     await createUser();
     const config = { get: (k: string) => ({ BACKUP_DIR: dir, BACKUP_ENCRYPTION_KEY: key })[k] };
@@ -97,5 +136,28 @@ describe("backup and restore on Postgres", () => {
       /BACKUP_ENCRYPTION_KEY/,
     );
     expect(await restoreBackup(undefined, quiet, freshClient())).toBe(2);
+  });
+
+  it("writes a snapshot from the command line, and says when no target is set", async () => {
+    await createUser();
+    const lines: string[] = [];
+    const out = { log: (l: string) => lines.push(l), error: (l: string) => lines.push(l) };
+    const saved = { dir: process.env.BACKUP_DIR, url: process.env.DATABASE_URL };
+    // The command boots its own Nest context, which reads the database URL from the environment.
+    process.env.DATABASE_URL = process.env.INTEGRATION_DATABASE_URL;
+    try {
+      process.env.BACKUP_DIR = "";
+      expect(await backupNow(out)).toBe(1);
+      process.env.BACKUP_DIR = dir;
+      expect(await backupNow(out)).toBe(0);
+    } finally {
+      // Assigning undefined would store the string "undefined".
+      if (saved.dir === undefined) delete process.env.BACKUP_DIR;
+      else process.env.BACKUP_DIR = saved.dir;
+      if (saved.url === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = saved.url;
+    }
+    expect(await readdir(dir)).toHaveLength(1);
+    expect(lines.some((l) => l.startsWith("Snapshot written:"))).toBe(true);
   });
 });

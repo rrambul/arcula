@@ -3,12 +3,14 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "env": ["API_INTERNAL_URL", "NEXT_PUBLIC_*"]
     },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "env": ["API_INTERNAL_URL", "NEXT_PUBLIC_*"]
     },
     "lint": {
       "dependsOn": ["^build"]

@@ -44,6 +44,7 @@ describe("GetHealthScoreUseCase", () => {
       complete: jest.fn().mockResolvedValue(aiOk("Looking healthy.")),
       completeWithTools: jest.fn(),
       completeWithImage: jest.fn(),
+      info: jest.fn().mockReturnValue({ vision: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

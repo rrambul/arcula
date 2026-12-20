@@ -39,6 +39,14 @@ export function QueryProvider({ children }: { children: ReactNode }) {
             refetchOnWindowFocus: false,
             retry: 2,
             retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000),
+            // Offline, still send the request: the service worker answers it
+            // with the last data it kept (read-only offline reading).
+            networkMode: "offlineFirst",
+          },
+          mutations: {
+            // Offline, fail at once instead of pausing: a paused mutation would
+            // replay later, and writes are never queued.
+            networkMode: "always",
           },
         },
         mutationCache: new MutationCache({

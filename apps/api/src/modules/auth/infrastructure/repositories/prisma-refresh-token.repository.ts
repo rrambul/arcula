@@ -43,6 +43,10 @@ export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
     });
   }
 
+  async lockFamily(familyId: string): Promise<void> {
+    await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
+  }
+
   async revokeUserFamily(userId: string, familyId: string, at: Date): Promise<boolean> {
     const { count } = await this.uow.client.refreshToken.updateMany({
       where: { userId, familyId, revokedAt: null },

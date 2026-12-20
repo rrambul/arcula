@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
-import { json, urlencoded } from "express";
+import { json } from "express";
 
 /**
  * Applies the global HTTP middleware stack. Kept out of `main.ts` so it can be
@@ -11,7 +11,7 @@ import { json, urlencoded } from "express";
  */
 export interface GlobalMiddlewareOptions {
   /**
-   * How many reverse-proxy hops sit in front of the API (Railway's edge = 1).
+   * How many reverse-proxy hops sit in front of the API (the web container, behind Caddy, in compose.yml = 1).
    * Express then takes `req.ip` from that many entries back in
    * X-Forwarded-For, so throttling and logs see the real client while a client
    * can't pick its own address by sending the header itself. `0` disables.
@@ -28,7 +28,6 @@ export function parseTrustProxyHops(raw: string | undefined, fallback = 1): numb
 
 export function applyGlobalMiddleware(
   app: NestExpressApplication,
-  corsOrigins: string[],
   options: GlobalMiddlewareOptions = {},
 ): void {
   const trustProxyHops = options.trustProxyHops ?? 0;
@@ -37,24 +36,20 @@ export function applyGlobalMiddleware(
   }
 
   // Raise the JSON limit — receipt scans post a base64-encoded image (a few MB)
-  // to /api/receipts/scan.
+  // to /api/receipts/scan. JSON only: a form-encoded body is never parsed, so a
+  // plain HTML form on another site cannot post to the API (login CSRF), and a
+  // cross-site JSON request needs a CORS preflight, which nothing allows.
   app.use(json({ limit: "8mb" }));
-  app.use(urlencoded({ extended: true, limit: "8mb" }));
   // The refresh token arrives in an httpOnly cookie (modules/auth).
   app.use(cookieParser());
 
-  // gzip responses — list/summary payloads compress well and Railway's edge
-  // does not compress origin responses for us.
+  // gzip responses — list/summary payloads compress well.
   app.use(compression());
 
   app.use(helmet());
 
-  app.enableCors({
-    origin: corsOrigins,
-    credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization"],
-    exposedHeaders: ["x-request-id"],
-  });
+  // No CORS: the browser calls the API on its own origin (the web app rewrites
+  // /api/* to it), so no other origin ever needs access.
 
   app.setGlobalPrefix("api");
 }

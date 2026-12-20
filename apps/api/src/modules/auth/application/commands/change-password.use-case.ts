@@ -8,6 +8,11 @@ import {
   REFRESH_TOKEN_REPOSITORY,
   type IRefreshTokenRepository,
 } from "../../domain/repositories/refresh-token.repository.interface";
+import {
+  PASSWORD_RESET_TOKEN_REPOSITORY,
+  type IPasswordResetTokenRepository,
+} from "../../domain/repositories/password-reset-token.repository.interface";
+import { ActiveUsers } from "../../../../infrastructure/auth/active-users";
 import { PASSWORD_HASHER, type IPasswordHasher } from "../ports/password-hasher.interface";
 import { hashToken } from "../tokens";
 
@@ -18,6 +23,9 @@ export class ChangePasswordUseCase {
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
     @Inject(REFRESH_TOKEN_REPOSITORY) private readonly refreshTokens: IRefreshTokenRepository,
     @Inject(PASSWORD_HASHER) private readonly hasher: IPasswordHasher,
+    @Inject(PASSWORD_RESET_TOKEN_REPOSITORY)
+    private readonly resetTokens: IPasswordResetTokenRepository,
+    private readonly activeUsers: ActiveUsers,
   ) {}
 
   async execute(
@@ -38,6 +46,12 @@ export class ChangePasswordUseCase {
       ? await this.refreshTokens.findByHash(hashToken(currentRefreshToken))
       : null;
     const keepFamily = current?.userId === userId ? current.familyId : undefined;
-    await this.refreshTokens.revokeAllForUser(userId, new Date(), keepFamily);
+    const now = new Date();
+    await this.refreshTokens.revokeAllForUser(userId, now, keepFamily);
+    // Every other device loses its access token now, not in 15 minutes (this
+    // tab refreshes once), and any pending reset link stops working.
+    await this.users.invalidateAccessTokens(userId, now);
+    await this.resetTokens.revokeAllForUser(userId, now);
+    this.activeUsers.forget(userId);
   }
 }

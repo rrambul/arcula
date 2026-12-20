@@ -3,6 +3,11 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { TransactionFormDialog } from "./transaction-form-dialog";
 
+// Vision on, so the receipt scan button shows.
+vi.mock("@/features/ai-status", () => ({
+  useAiStatus: () => ({ data: { enabled: true, vision: true } }),
+}));
+
 vi.mock("../api/use-transactions", () => ({
   useCreateTransaction: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useUpdateTransaction: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),

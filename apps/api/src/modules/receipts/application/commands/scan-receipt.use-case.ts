@@ -43,7 +43,8 @@ export class ScanReceiptUseCase {
   ) {}
 
   async execute(userId: string, input: ScanReceiptInput): Promise<ReceiptExtractionResult> {
-    if (!this.ai.isEnabled()) return EMPTY;
+    // A text-only model (most local ones) cannot read the photo.
+    if (!this.ai.isEnabled() || !this.ai.info().vision) return EMPTY;
 
     const categories = await this.categoryRepo.findByUserIdAndType(userId, CategoryType.EXPENSE);
 

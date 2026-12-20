@@ -22,6 +22,7 @@ import {
   TransactionFormCategoryField,
   useCategorySuggestion,
 } from "./transaction-form-category-field";
+import { useAiStatus } from "@/features/ai-status";
 import { TransactionFormReceiptScan, useReceiptScan } from "./transaction-form-receipt-scan";
 import { TransactionFormRecurrence } from "./transaction-form-recurrence";
 import { TransactionFormCardField } from "./transaction-form-card-field";
@@ -99,6 +100,7 @@ export function TransactionFormDialog({
   const { suggestion, setSuggestion, maybeSuggestCategory, applySuggestion, resetSuggestion } =
     useCategorySuggestion({ isEditing, form });
   const { isScanning, handleReceiptFile } = useReceiptScan({ form, onSuggestion: setSuggestion });
+  const { data: aiStatus } = useAiStatus();
 
   const selectedType = watch("type");
 
@@ -165,7 +167,8 @@ export function TransactionFormDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {transaction && <TransactionLinkedNotice transaction={transaction} />}
 
-          {!isEditing && (
+          {/* Only with a model that reads images: most local models cannot. */}
+          {!isEditing && aiStatus?.vision && (
             <TransactionFormReceiptScan isScanning={isScanning} onFile={handleReceiptFile} />
           )}
 

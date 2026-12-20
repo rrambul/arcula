@@ -18,7 +18,11 @@ function fill({
   email = "a@b.co",
   password = "12345678",
   confirm = "12345678",
+  code = undefined as string | undefined,
 } = {}) {
+  if (code !== undefined) {
+    fireEvent.change(screen.getByLabelText("Setup code"), { target: { value: code } });
+  }
   fireEvent.change(screen.getByLabelText("Your name"), { target: { value: name } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
@@ -34,6 +38,7 @@ describe("NewAccountForm", () => {
 
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith({
+        setupCode: "",
         displayName: "Sam",
         email: "a@b.co",
         password: "12345678",
@@ -88,12 +93,71 @@ describe("NewAccountForm", () => {
     // 409 means "already set up" on the setup form, not "email taken".
     renderForm(vi.fn().mockRejectedValue(new ApiError("Conflict", 409, null)), "setup");
 
-    fill();
+    fill({ code: "ABCD-EFGH-JKMN" });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This install is already set up. Sign in instead.",
     );
     expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("asks for no setup code on sign-up", () => {
+    renderForm();
+
+    expect(screen.queryByLabelText("Setup code")).not.toBeInTheDocument();
+  });
+
+  it("on setup, asks for the code from the server's log, with a hint", () => {
+    renderForm(undefined, "setup");
+
+    const code = screen.getByLabelText("Setup code");
+    expect(code).toBeRequired();
+    expect(code).toHaveAttribute("autocomplete", "one-time-code");
+    expect(code).toHaveAttribute("aria-describedby", "setupCode-hint");
+    expect(document.getElementById("setupCode-hint")).toHaveTextContent(/docker compose logs api/);
+  });
+
+  it("on setup, refuses to send the form without the code", async () => {
+    const onCreate = renderForm(undefined, "setup");
+
+    fill({ code: "   " });
+
+    expect(await screen.findByText("Enter the setup code.")).toHaveAttribute(
+      "id",
+      "setupCode-error",
+    );
+    const code = screen.getByLabelText("Setup code");
+    expect(code).toHaveAttribute("aria-invalid", "true");
+    expect(code).toHaveAttribute("aria-describedby", "setupCode-error");
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it("on setup, sends the trimmed code with the account", async () => {
+    const onCreate = renderForm(undefined, "setup");
+
+    fill({ name: "Ana", code: "  abcd-efgh-jkmn " });
+
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith({
+        setupCode: "abcd-efgh-jkmn",
+        displayName: "Ana",
+        email: "a@b.co",
+        password: "12345678",
+      }),
+    );
+  });
+
+  it("on setup, reads a 403 as a wrong code and marks the code field", async () => {
+    renderForm(vi.fn().mockRejectedValue(new ApiError("Wrong code", 403, null)), "setup");
+
+    fill({ code: "ABCD-EFGH-JKMX" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That setup code is not right. Copy it again from the server's log.",
+    );
+    expect(screen.getByLabelText("Setup code")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("button", { name: "Go" })).toBeEnabled();
   });
 
   it("says when the server cannot be reached", async () => {

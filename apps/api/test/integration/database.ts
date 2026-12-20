@@ -94,7 +94,7 @@ export async function raceOnLockedRow<T>(
   return results;
 }
 
-async function waitForLockWaiters(count: number): Promise<void> {
+export async function waitForLockWaiters(count: number): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt++) {
     const [row] = await prisma.$queryRaw<[{ waiting: number }]>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity

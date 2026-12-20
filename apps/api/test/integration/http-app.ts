@@ -18,6 +18,7 @@ Object.assign(process.env, {
   AUTH_SECRET: "integration-test-secret-that-is-long-enough",
   APP_URL: "http://localhost:3000",
   SMTP_URL: "",
+  AI_PROVIDER: "",
   ANTHROPIC_API_KEY: "",
   GOOGLE_CLIENT_ID: "",
   GOOGLE_CLIENT_SECRET: "",
@@ -28,19 +29,22 @@ Object.assign(process.env, {
 });
 
 let app: INestApplication | undefined;
+let readSetupCode: (() => string) | undefined;
 let ipCounter = 0;
 
 export async function bootHttpApp(): Promise<void> {
   const { AppModule } = await import("../../src/app.module");
   const { applyGlobalMiddleware } = await import("../../src/app.setup");
+  const { SetupCode } = await import("../../src/modules/auth/application/setup-code");
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options bag as a class but takes a plain object
   const nestApp = moduleRef.createNestApplication<NestExpressApplication>({
     logger: false,
     bodyParser: false,
   });
-  applyGlobalMiddleware(nestApp, [], { trustProxyHops: 1 });
+  applyGlobalMiddleware(nestApp, { trustProxyHops: 1 });
   app = nestApp;
+  readSetupCode = () => nestApp.get(SetupCode).current();
   await nestApp.init();
   for (const job of nestApp.get(SchedulerRegistry).getCronJobs().values()) void job.stop();
 }
@@ -79,9 +83,20 @@ export const ADMIN = {
   displayName: "Ana",
 };
 
+/**
+ * The one-time code first-run setup asks for, read from the booted app (a real
+ * install prints it to the log). A new one is made after each setup.
+ */
+export function setupCode(): string {
+  if (!readSetupCode) throw new Error("The app did not boot");
+  return readSetupCode();
+}
+
 /** Runs first-run setup; returns the admin's access token and refresh cookie. */
 export async function setupAdmin() {
-  const res = await client().post("/auth/setup").send(ADMIN);
+  const res = await client()
+    .post("/auth/setup")
+    .send({ ...ADMIN, setupCode: setupCode() });
   if (res.status !== 201) throw new Error(`Setup answered ${res.status}`);
   return { accessToken: res.body.accessToken as string, refresh: refreshCookie(res)! };
 }

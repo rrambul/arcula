@@ -35,12 +35,12 @@ Object.assign(process.env, {
   AUTH_SECRET: "integration-test-secret-that-is-long-enough",
   APP_URL: "http://localhost:3000",
   SMTP_URL: "",
+  AI_PROVIDER: "",
   ANTHROPIC_API_KEY: "",
   GOOGLE_CLIENT_ID: "",
   GOOGLE_CLIENT_SECRET: "",
   GOOGLE_REDIRECT_URI: "",
   GOOGLE_TOKEN_ENCRYPTION_KEY: "",
-  BACKUP_ADMIN_USER_IDS: "",
   BACKUP_ENCRYPTION_KEY: "",
   SENTRY_DSN: "",
 });

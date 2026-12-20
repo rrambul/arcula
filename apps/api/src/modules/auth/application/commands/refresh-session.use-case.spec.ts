@@ -14,7 +14,10 @@ describe("RefreshSessionUseCase", () => {
     findByHash: jest.Mock;
     revokeFamily: jest.Mock;
     revokeIfActive: jest.Mock;
+    lockFamily: jest.Mock;
   };
+  let uow: { run: jest.Mock };
+  let inside: boolean;
   let users: { findById: jest.Mock };
   let sessions: { issue: jest.Mock };
   let useCase: RefreshSessionUseCase;
@@ -48,6 +51,18 @@ describe("RefreshSessionUseCase", () => {
       findByHash: jest.fn().mockResolvedValue(token()),
       revokeFamily: jest.fn(),
       revokeIfActive: jest.fn().mockResolvedValue(true),
+      lockFamily: jest.fn().mockResolvedValue(undefined),
+    };
+    inside = false;
+    uow = {
+      run: jest.fn(async (work: () => Promise<unknown>) => {
+        inside = true;
+        try {
+          return await work();
+        } finally {
+          inside = false;
+        }
+      }),
     };
     users = { findById: jest.fn().mockResolvedValue(makeUser()) };
     sessions = { issue: jest.fn().mockResolvedValue(issued) };
@@ -55,6 +70,7 @@ describe("RefreshSessionUseCase", () => {
       refreshTokens as any,
       users as any,
       sessions as unknown as SessionIssuer,
+      uow,
     );
   });
 
@@ -79,6 +95,25 @@ describe("RefreshSessionUseCase", () => {
       "fam-1",
     );
     expect(refreshTokens.revokeFamily).not.toHaveBeenCalled();
+  });
+
+  it("rotates under the family's lock, inside one unit of work", async () => {
+    const seen: string[] = [];
+    refreshTokens.lockFamily.mockImplementation(() => seen.push(`lock:${inside}`));
+    refreshTokens.revokeIfActive.mockImplementation(() => {
+      seen.push(`revoke:${inside}`);
+      return Promise.resolve(true);
+    });
+    sessions.issue.mockImplementation(() => {
+      seen.push(`issue:${inside}`);
+      return Promise.resolve(issued);
+    });
+
+    await useCase.execute("raw", null);
+
+    expect(uow.run).toHaveBeenCalledTimes(1);
+    expect(refreshTokens.lockFamily).toHaveBeenCalledWith("fam-1");
+    expect(seen).toEqual(["lock:true", "revoke:true", "issue:true"]);
   });
 
   it("answers 401 without a cookie", async () => {
@@ -136,7 +171,18 @@ describe("RefreshSessionUseCase", () => {
   it("answers 401 to the request that lost a rotation race", async () => {
     refreshTokens.revokeIfActive.mockResolvedValue(false);
     await expect(useCase.execute("raw", null)).rejects.toBeInstanceOf(RefreshRaceException);
+    // The loser waited on the lock first, then found the token already rotated.
+    expect(refreshTokens.lockFamily.mock.invocationCallOrder[0]).toBeLessThan(
+      refreshTokens.revokeIfActive.mock.invocationCallOrder[0]!,
+    );
     expect(sessions.issue).not.toHaveBeenCalled();
     expect(refreshTokens.revokeFamily).not.toHaveBeenCalled();
+  });
+
+  it("takes no lock when it refuses the token before rotating", async () => {
+    refreshTokens.findByHash.mockResolvedValue(token({ expiresAt: now }));
+    await expectSignedOut(useCase.execute("raw", null));
+    expect(uow.run).not.toHaveBeenCalled();
+    expect(refreshTokens.lockFamily).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { clearDataCache } from "@/lib/pwa/data-cache";
 
 /**
  * Prefix of the persisted on-demand AI results from `use-persisted-ai.ts`.
@@ -28,6 +29,7 @@ const USER_DATA_PREFIXES = [AI_CACHE_PREFIX, USER_DATA_PREFIX];
  */
 export function clearLocalUserData(queryClient: QueryClient): void {
   queryClient.clear();
+  void clearDataCache();
   removeStoredUserData();
 }
 

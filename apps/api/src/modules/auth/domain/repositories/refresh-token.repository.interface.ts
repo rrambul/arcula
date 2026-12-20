@@ -22,6 +22,11 @@ export interface IRefreshTokenRepository {
   /** Revokes the token if it is still active. False when another request revoked it first. */
   revokeIfActive(id: string, at: Date): Promise<boolean>;
   revokeFamily(familyId: string, at: Date): Promise<void>;
+  /**
+   * Holds a lock on one session family until the open unit of work ends, so a
+   * rotation and a sign-out of the same session happen one after the other.
+   */
+  lockFamily(familyId: string): Promise<void>;
   /** Revokes one of the user's sessions. False when the user has no active session with that id. */
   revokeUserFamily(userId: string, familyId: string, at: Date): Promise<boolean>;
   /** Signs the user out everywhere, except the session `exceptFamilyId` when given. */

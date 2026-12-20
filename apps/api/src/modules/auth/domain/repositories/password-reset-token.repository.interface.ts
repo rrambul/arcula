@@ -6,6 +6,10 @@ export interface IPasswordResetTokenRepository {
    * used or expired token.
    */
   consume(tokenHash: string, now: Date): Promise<string | null>;
+  /** True when the token is neither used nor expired. Changes nothing. */
+  isUsable(tokenHash: string, now: Date): Promise<boolean>;
+  /** Marks every unused token of the user as used: one reset (or password change) ends all links. */
+  revokeAllForUser(userId: string, at: Date): Promise<void>;
   /** Removes tokens that expired before `before`. Returns how many. */
   purge(before: Date): Promise<number>;
 }

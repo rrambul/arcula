@@ -31,9 +31,16 @@ export interface IUserRepository {
   /** Creates the login and its profile. Throws EmailTakenError when the email is in use. */
   create(data: NewUser): Promise<UserEntity>;
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
+  /** Refuses the user's access tokens issued before `at`. */
+  invalidateAccessTokens(id: string, at: Date): Promise<void>;
   list(): Promise<UserListRow[]>;
   setRole(id: string, role: UserRole): Promise<void>;
   setDisabledAt(id: string, at: Date | null): Promise<void>;
+  /**
+   * Holds the install-wide administration lock until the open unit of work
+   * ends, so admin changes (roles, disabling, deleting) happen one at a time.
+   */
+  lockAdministration(): Promise<void>;
   /** Enabled admins other than `exceptId`. */
   countActiveAdmins(exceptId: string): Promise<number>;
   /** Deletes the login and, by cascade, everything the user owns. */

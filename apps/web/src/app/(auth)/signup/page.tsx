@@ -47,7 +47,12 @@ export default function SignupPage() {
         submitLabel={t("createAccount")}
         loadingLabel={t("creatingAccount")}
         onCreate={async (values) => {
-          await signUp({ ...values, inviteToken });
+          await signUp({
+            displayName: values.displayName,
+            email: values.email,
+            password: values.password,
+            inviteToken,
+          });
           router.push("/");
           router.refresh();
         }}

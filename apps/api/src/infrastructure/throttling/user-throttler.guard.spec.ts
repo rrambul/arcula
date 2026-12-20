@@ -59,6 +59,28 @@ describe("UserThrottlerGuard", () => {
     ).toBe("ip:1.2.3.4");
   });
 
+  it.each(["bearer secret-token", "BEARER secret-token", "Bearer  secret-token "])(
+    "reads the token whatever the scheme's case or spacing (%p)",
+    async (authorization) => {
+      const guard = makeGuard();
+      const expected = createHash("sha256").update("secret-token").digest("hex");
+      expect(await guard.tracker({ ip: "1.2.3.4", userId: "u1", headers: { authorization } })).toBe(
+        `u:${expected}`,
+      );
+    },
+  );
+
+  it("falls back to the ip for a header with more than one token", async () => {
+    const guard = makeGuard();
+    expect(
+      await guard.tracker({
+        ip: "1.2.3.4",
+        userId: "u1",
+        headers: { authorization: "Bearer a b" },
+      }),
+    ).toBe("ip:1.2.3.4");
+  });
+
   it("never returns an empty tracker when the ip is unknown", async () => {
     const guard = makeGuard();
     expect(await guard.tracker({ headers: {} })).toBe("ip:unknown");

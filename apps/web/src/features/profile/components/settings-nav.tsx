@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { SETTINGS_SECTIONS } from "../lib/settings-sections";
+import type { SettingsSection } from "../lib/settings-sections";
 
 /**
  * Jump nav: links to each section and highlights the one being read. A list in
  * the left column on desktop; below lg a row of chips that sticks to the top
  * of the page, like the dashboard's month bar, and scrolls sideways.
  */
-export function SettingsNav() {
+export function SettingsNav({ sections }: { sections: SettingsSection[] }) {
   const t = useTranslations("settings");
   const [active, setActive] = useState("profile");
   const listRef = useRef<HTMLUListElement>(null);
@@ -23,17 +23,17 @@ export function SettingsNav() {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) inView.set(entry.target.id, entry.isIntersecting);
-        const topMost = SETTINGS_SECTIONS.find((section) => inView.get(section.id));
+        const topMost = sections.find((section) => inView.get(section.id));
         if (topMost) setActive(topMost.id);
       },
       { rootMargin: "0px 0px -60% 0px" },
     );
-    for (const section of SETTINGS_SECTIONS) {
+    for (const section of sections) {
       const el = document.getElementById(section.id);
       if (el) observer.observe(el);
     }
     return () => observer.disconnect();
-  }, []);
+  }, [sections]);
 
   useEffect(() => {
     // Keep the current chip in view in the sideways row; a no-op on the desktop list.
@@ -54,7 +54,7 @@ export function SettingsNav() {
         ref={listRef}
         className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:px-6 lg:sticky lg:top-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0"
       >
-        {SETTINGS_SECTIONS.map(({ id, labelKey, icon: SectionIcon }) => (
+        {sections.map(({ id, labelKey, icon: SectionIcon }) => (
           <li key={id} className="shrink-0">
             <a
               href={`#${id}`}

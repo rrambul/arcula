@@ -41,6 +41,7 @@ describe("ExtractAssistantMemoriesUseCase", () => {
       complete: jest.fn(),
       completeWithTools: jest.fn(),
       completeWithImage: jest.fn(),
+      info: jest.fn().mockReturnValue({ vision: true }),
     };
     mockMemories = {
       findAllByUserId: jest.fn().mockResolvedValue([]),

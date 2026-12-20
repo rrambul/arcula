@@ -7,6 +7,10 @@ import {
   REFRESH_TOKEN_REPOSITORY,
   type IRefreshTokenRepository,
 } from "../../domain/repositories/refresh-token.repository.interface";
+import {
+  UNIT_OF_WORK,
+  type IUnitOfWork,
+} from "../../../../infrastructure/unit-of-work/unit-of-work";
 import { SessionIssuer, type IssuedSession } from "../session-issuer";
 import { hashToken } from "../tokens";
 
@@ -42,6 +46,7 @@ export class RefreshSessionUseCase {
     @Inject(REFRESH_TOKEN_REPOSITORY) private readonly refreshTokens: IRefreshTokenRepository,
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
     private readonly sessions: SessionIssuer,
+    @Inject(UNIT_OF_WORK) private readonly uow: IUnitOfWork,
   ) {}
 
   async execute(rawToken: string | undefined, userAgent: string | null): Promise<IssuedSession> {
@@ -68,10 +73,15 @@ export class RefreshSessionUseCase {
       throw new UnauthorizedException(SIGNED_OUT);
     }
 
-    // Conditional: when two requests race on one token, only one rotates it.
-    if (!(await this.refreshTokens.revokeIfActive(token.id, now))) {
-      throw new RefreshRaceException();
-    }
-    return this.sessions.issue(user, userAgent, token.familyId);
+    // Under the family's lock, so a sign-out of this session cannot fall between
+    // revoking the old token and storing the new one (which would leave the new
+    // one alive). Conditional: when two requests race on one token, only one rotates it.
+    return this.uow.run(async () => {
+      await this.refreshTokens.lockFamily(token.familyId);
+      if (!(await this.refreshTokens.revokeIfActive(token.id, now))) {
+        throw new RefreshRaceException();
+      }
+      return this.sessions.issue(user, userAgent, token.familyId);
+    });
   }
 }

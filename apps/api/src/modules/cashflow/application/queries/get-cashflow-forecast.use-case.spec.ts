@@ -43,6 +43,7 @@ describe("GetCashflowForecastUseCase", () => {
       complete: jest.fn().mockResolvedValue(aiOk("You are on track.")),
       completeWithTools: jest.fn(),
       completeWithImage: jest.fn(),
+      info: jest.fn().mockReturnValue({ vision: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

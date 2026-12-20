@@ -6,6 +6,7 @@ import { OnboardingGate } from "@/features/onboarding";
 import { GuideDeepLink, TourProvider } from "@/features/guides";
 import { BetaNotice } from "@/components/beta-notice";
 import { Pwa } from "@/components/pwa/pwa";
+import { AiDataNotice } from "@/features/ai-status";
 import { NewTransactionDialog } from "@/features/transactions";
 import { useTranslations } from "next-intl";
 
@@ -41,6 +42,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </CurrencyProvider>
         </main>
         <Pwa />
+        <AiDataNotice />
         <GuideDeepLink />
       </div>
     </TourProvider>

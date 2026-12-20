@@ -32,8 +32,8 @@ function authorizationHeader(headers: unknown): unknown {
     : undefined;
 }
 
+/** Same rule as the auth guard: the scheme is case-insensitive (RFC 7235). */
 function extractBearer(header: unknown): string | null {
   if (typeof header !== "string") return null;
-  const [type, token] = header.split(" ");
-  return type === "Bearer" && token ? token : null;
+  return /^Bearer +(\S+) *$/i.exec(header)?.[1] ?? null;
 }

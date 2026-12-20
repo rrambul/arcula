@@ -13,7 +13,9 @@ import type {
 import { UserMapper } from "../mappers/user.mapper";
 
 /** Any fixed number works: it only has to be the same for every setup request. */
-const SETUP_LOCK_KEY = 7_241_901;
+export const SETUP_LOCK_KEY = 7_241_901;
+/** The same lock for every change to who administers the install. */
+export const ADMIN_LOCK_KEY = 7_241_902;
 
 @Injectable()
 export class PrismaUserRepository implements IUserRepository {
@@ -74,6 +76,10 @@ export class PrismaUserRepository implements IUserRepository {
     await this.uow.client.user.update({ where: { id }, data: { passwordHash } });
   }
 
+  async invalidateAccessTokens(id: string, at: Date): Promise<void> {
+    await this.uow.client.user.update({ where: { id }, data: { tokensValidAfter: at } });
+  }
+
   async list(): Promise<UserListRow[]> {
     const rows = await this.uow.client.user.findMany({
       orderBy: { createdAt: "asc" },
@@ -102,6 +108,10 @@ export class PrismaUserRepository implements IUserRepository {
 
   async setDisabledAt(id: string, at: Date | null): Promise<void> {
     await this.uow.client.user.update({ where: { id }, data: { disabledAt: at } });
+  }
+
+  async lockAdministration(): Promise<void> {
+    await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_LOCK_KEY})`;
   }
 
   countActiveAdmins(exceptId: string): Promise<number> {

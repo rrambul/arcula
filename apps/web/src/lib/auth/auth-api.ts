@@ -1,6 +1,7 @@
 import type { AuthSession, AuthStatus } from "@arcula/shared-types";
 import { toApiError } from "@/lib/api-error";
-import { clearSession, getAccessToken, setSession } from "./session";
+import { clearDataCache } from "@/lib/pwa/data-cache";
+import { clearSession, getAccessToken, setSession, withRefreshLock } from "./session";
 
 /** The public auth calls. They need no access token, and they set the session they get back. */
 
@@ -20,6 +21,8 @@ async function post(path: string, body?: unknown, token?: string | null): Promis
 
 async function startSession(path: string, body: unknown): Promise<AuthSession> {
   const session = (await (await post(path, body)).json()) as AuthSession;
+  // Whoever used this browser before must not show up in this user's offline data.
+  await clearDataCache();
   setSession(session);
   return session;
 }
@@ -30,8 +33,12 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
   return (await response.json()) as AuthStatus;
 }
 
-export const setupAdmin = (input: { email: string; password: string; displayName: string }) =>
-  startSession("/setup", input);
+export const setupAdmin = (input: {
+  email: string;
+  password: string;
+  displayName: string;
+  setupCode: string;
+}) => startSession("/setup", input);
 
 export const signUp = (input: {
   email: string;
@@ -45,9 +52,10 @@ export const signIn = (input: { email: string; password: string }) => startSessi
 /** Ends the session on the server, then everywhere in this browser. */
 export async function signOut(): Promise<void> {
   try {
-    await post("/logout");
+    await withRefreshLock(() => post("/logout"));
   } finally {
     clearSession();
+    await clearDataCache();
   }
 }
 

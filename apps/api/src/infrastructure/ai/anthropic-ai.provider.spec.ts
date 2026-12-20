@@ -13,8 +13,10 @@ beforeEach(() => {
   MockAnthropic.mockImplementation(() => ({ messages: { create: mockCreate } }));
 });
 
+/** The admin picked Anthropic; each test adds the rest. */
 function providerWith(values: Record<string, string | undefined>): AnthropicAiProvider {
-  const config = { get: (k: string) => values[k] } as unknown as ConfigService;
+  const all: Record<string, string | undefined> = { AI_PROVIDER: "anthropic", ...values };
+  const config = { get: (k: string) => all[k] } as unknown as ConfigService;
   return new AnthropicAiProvider(config);
 }
 
@@ -41,6 +43,28 @@ describe("AnthropicAiProvider", () => {
 
     it("is enabled when an API key is present", () => {
       expect(providerWith({ ANTHROPIC_API_KEY: "sk-test" }).isEnabled()).toBe(true);
+    });
+
+    it("stays off with a key but no AI_PROVIDER: nothing is sent until the admin chooses", () => {
+      expect(
+        providerWith({ AI_PROVIDER: undefined, ANTHROPIC_API_KEY: "sk-test" }).isEnabled(),
+      ).toBe(false);
+    });
+
+    it("reports the provider, its host and models, and that data leaves the server", () => {
+      expect(providerWith({ ANTHROPIC_API_KEY: "sk-test" }).info()).toEqual({
+        enabled: true,
+        provider: "anthropic",
+        endpoint: "api.anthropic.com",
+        local: false,
+        models: {
+          fast: "claude-haiku-5-5",
+          smart: "claude-sonnet-5-5",
+          vision: "claude-sonnet-5-5",
+        },
+        vision: true,
+      });
+      expect(providerWith({}).info().enabled).toBe(false);
     });
 
     it("throws ServiceUnavailable when completing while disabled", async () => {
@@ -74,7 +98,7 @@ describe("AnthropicAiProvider", () => {
         messages: [{ role: "user", content: "hi" }],
       });
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: "claude-sonnet-4-6" }),
+        expect.objectContaining({ model: "claude-sonnet-5-5" }),
       );
     });
 
@@ -85,7 +109,7 @@ describe("AnthropicAiProvider", () => {
         messages: [{ role: "user", content: "hi" }],
       });
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: "claude-haiku-4-5" }),
+        expect.objectContaining({ model: "claude-haiku-5-5" }),
       );
     });
 
@@ -308,7 +332,7 @@ describe("AnthropicAiProvider", () => {
 
       expect(result.text).toBe('{"amount":42}');
       const arg = mockCreate.mock.calls[0]![0];
-      expect(arg.model).toBe("claude-sonnet-4-6"); // vision default
+      expect(arg.model).toBe("claude-sonnet-5-5"); // vision default
       expect(arg.messages[0].content).toEqual([
         { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "BASE64DATA" } },
         { type: "text", text: "Extract the total." },

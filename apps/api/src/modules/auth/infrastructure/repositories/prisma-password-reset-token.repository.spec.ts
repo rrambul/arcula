@@ -13,6 +13,7 @@ describe("PrismaPasswordResetTokenRepository", () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUnique: jest.fn().mockResolvedValue({ userId: "user-1" }),
         deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
+        count: jest.fn().mockResolvedValue(1),
       },
       $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(db)),
     };
@@ -47,6 +48,24 @@ describe("PrismaPasswordResetTokenRepository", () => {
   it("returns null when the row vanished after the update", async () => {
     db.passwordResetToken.findUnique.mockResolvedValue(null);
     await expect(repo.consume("h", now)).resolves.toBeNull();
+  });
+
+  it("reports whether a token is unused and unexpired, without changing it", async () => {
+    await expect(repo.isUsable("h", now)).resolves.toBe(true);
+    expect(db.passwordResetToken.count).toHaveBeenCalledWith({
+      where: { tokenHash: "h", usedAt: null, expiresAt: { gt: now } },
+    });
+    db.passwordResetToken.count.mockResolvedValue(0);
+    await expect(repo.isUsable("h", now)).resolves.toBe(false);
+    expect(db.passwordResetToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("marks every unused token of the user as used", async () => {
+    await expect(repo.revokeAllForUser("user-1", now)).resolves.toBeUndefined();
+    expect(db.passwordResetToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", usedAt: null },
+      data: { usedAt: now },
+    });
   });
 
   it("purges tokens that expired before the cutoff", async () => {

@@ -31,6 +31,8 @@ export default tseslint.config(
       "**/vitest.setup.ts",
       ".dependency-cruiser.cjs",
       "eslint.config.mjs",
+      // Plain Node scripts for CI checks, like the config files above.
+      "scripts/**",
     ],
   },
   js.configs.recommended,

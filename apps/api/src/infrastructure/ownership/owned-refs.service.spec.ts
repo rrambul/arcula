@@ -1,7 +1,7 @@
 import { NotFoundException } from "@nestjs/common";
 import { CategoryType } from "@arcula/shared-types";
 import { OwnedRefsService } from "./owned-refs.service";
-import type { PrismaService } from "../prisma/prisma.service";
+import { PrismaUnitOfWork } from "../unit-of-work/prisma-unit-of-work";
 
 describe("OwnedRefsService", () => {
   let service: OwnedRefsService;
@@ -27,7 +27,7 @@ describe("OwnedRefsService", () => {
       investment: { count: jest.fn() },
       purchaseWishlistItem: { count: jest.fn() },
     };
-    service = new OwnedRefsService(prisma as unknown as PrismaService);
+    service = new OwnedRefsService(new PrismaUnitOfWork(prisma as any));
   });
 
   afterEach(() => jest.clearAllMocks());

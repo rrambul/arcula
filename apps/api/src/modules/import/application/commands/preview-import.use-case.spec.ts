@@ -49,6 +49,7 @@ describe("PreviewImportUseCase", () => {
       complete: jest.fn(),
       completeWithTools: jest.fn(),
       completeWithImage: jest.fn(),
+      info: jest.fn().mockReturnValue({ vision: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

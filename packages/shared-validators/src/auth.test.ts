@@ -32,17 +32,28 @@ describe("auth schemas", () => {
   });
 
   it("needs 8 characters for a new password", () => {
-    const base = { email: "a@b.co", displayName: "Sam" };
+    const base = { email: "a@b.co", displayName: "Sam", setupCode: "ABCD-EFGH-JKLM" };
     expect(setupSchema.safeParse({ ...base, password: "1234567" }).success).toBe(false);
     expect(setupSchema.safeParse({ ...base, password: "12345678" }).success).toBe(true);
   });
 
   it("needs a display name on setup and sign-up", () => {
     expect(
-      setupSchema.safeParse({ email: "a@b.co", password: "12345678", displayName: "  " }).success,
+      setupSchema.safeParse({
+        email: "a@b.co",
+        password: "12345678",
+        displayName: "  ",
+        setupCode: "X",
+      }).success,
     ).toBe(false);
     expect(
       signupSchema.safeParse({ email: "a@b.co", password: "12345678", displayName: "" }).success,
+    ).toBe(false);
+  });
+
+  it("needs the setup code on setup", () => {
+    expect(
+      setupSchema.safeParse({ email: "a@b.co", password: "12345678", displayName: "Sam" }).success,
     ).toBe(false);
   });
 

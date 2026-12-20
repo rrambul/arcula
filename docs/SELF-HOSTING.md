@@ -1,0 +1,238 @@
+# Self-hosting Arcula
+
+Arcula runs as four containers: Postgres, the API, the web app and Caddy, the only one reachable
+from outside. Everything stays on your server. Nothing is sent anywhere unless you turn it on (email, AI, off-site backups, Google Drive).
+
+## Requirements
+
+- A machine with Docker and Docker Compose: a mini PC, a NAS, a Raspberry Pi 4 or 5 (64-bit), or a
+  small VPS. 1 GB of free memory is enough for a household.
+- The images are built for `amd64` and `arm64`.
+
+## Install
+
+1. Make a folder and download two files from the latest release:
+
+   ```bash
+   mkdir arcula && cd arcula
+   curl -LO https://github.com/rrambul/arcula/releases/latest/download/compose.yml
+   curl -L -o .env https://github.com/rrambul/arcula/releases/latest/download/.env.example
+   ```
+
+2. Edit `.env`. Three values are required:
+
+   | Variable | What to put |
+   |---|---|
+   | `APP_URL` | The address you will open, such as `http://192.168.1.10` or `https://money.example.com` |
+   | `AUTH_SECRET` | `openssl rand -hex 32` |
+   | `POSTGRES_PASSWORD` | `openssl rand -hex 16` |
+
+   Also set `BACKUP_ENCRYPTION_KEY` (`openssl rand -hex 32`) and keep a copy of it somewhere other
+   than the server.
+
+3. Start it:
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. Find the setup code the API printed when it started:
+
+   ```bash
+   docker compose logs api | grep "setup code"
+   ```
+
+   Open `APP_URL`: the first visit asks for that code and creates the admin account. The code
+   proves you run the server; without it, whoever found a fresh install first could claim it.
+
+5. Invite the rest of the household from **Settings > Users > Invite someone**. Each invite link
+   works once, for 7 days. Every person sees only their own data.
+
+## HTTPS
+
+Use HTTPS for anything but a quick test. Without it the sign-in cookie is not protected on the
+network, and phones refuse to install the app (browsers allow service workers and installing only
+on secure origins).
+
+Caddy always runs in front of Arcula (it is the only container with ports). It also writes each
+visitor's real address into the request, replacing any a client made up, so the per-address limits
+on password guessing hold. Pick one:
+
+### A. A public domain (the simplest)
+
+Point a DNS name at your server, open ports 80 and 443, then in `.env`:
+
+```bash
+SITE_ADDRESS=money.example.com
+APP_URL=https://money.example.com
+```
+
+and restart (`docker compose up -d`). Caddy gets and renews a Let's Encrypt certificate on its own.
+
+### B. Tailscale (no open ports, nothing public)
+
+Install Tailscale on the server and on each phone. Turn on HTTPS certificates in the Tailscale admin
+console, set `HTTP_PORT=8080` in `.env` so Caddy listens on 8080, then serve it on the server's
+tailnet name:
+
+```bash
+tailscale serve --bg 8080
+```
+
+Set `APP_URL=https://<machine>.<tailnet>.ts.net`. Only devices on your tailnet can reach Arcula.
+
+### C. Your own reverse proxy or a local CA
+
+Any proxy that terminates TLS works (nginx, Traefik, Nginx Proxy Manager, a Synology reverse
+proxy). Point it at Caddy's port (`HTTP_PORT`, 80 by default) and set `APP_URL` to the HTTPS
+address. Caddy then sees your proxy's address for every visitor, so the per-address limits become
+one shared limit; the per-account limit on failed sign-ins still applies. For a LAN-only setup, a
+local CA such as [mkcert](https://github.com/FiloSottile/mkcert) or step-ca works, once each phone
+trusts its root certificate.
+
+## Phones
+
+Arcula is a web app you install, with no app store:
+
+- **Android (Chrome):** open the app, then **Install** on the banner, or ⋮ > **Install app**.
+  Long-press the icon for **Add transaction**.
+- **iPhone and iPad (Safari):** open the app, tap **Share**, then **Add to Home Screen**. Other iOS
+  browsers cannot install web apps.
+
+The installed app shows the last data it loaded when there is no network, read-only. Changes need
+a connection. After you upgrade the server, the app offers **Reload** for the new version.
+
+iOS clears a web app's storage after a few weeks without use. Your data lives on the server, so
+nothing is lost: the app signs you in again.
+
+## Backups
+
+A snapshot of the whole database is written every day at 05:00 UTC to the `backups` volume, and
+the last 30 are kept (`BACKUP_RETENTION`). To write one now (before an upgrade, say):
+
+```bash
+docker compose exec api node dist/cli/backup-now.js
+```
+
+Snapshots contain every account, password hashes included. Set `BACKUP_ENCRYPTION_KEY` and they are
+encrypted (AES-256-GCM).
+
+The `backups` volume is on the same disk as the database, so it protects against mistakes and bad
+upgrades, not against losing the disk. For an off-site copy, add an S3-compatible bucket in `.env`
+(`BACKUP_S3_*`): Backblaze B2, Cloudflare R2, AWS S3 or your own MinIO. Each snapshot is written to
+both places.
+
+To copy the snapshots out of the volume:
+
+```bash
+docker compose cp api:/backups ./arcula-backups
+```
+
+### Restore
+
+A snapshot restores into a new, empty install, before anyone has signed up:
+
+```bash
+# on the new server, with the same BACKUP_ENCRYPTION_KEY in .env
+docker compose up -d
+docker compose cp ./arcula-2026-12-20T05-00-00-000Z-ab12cd.json.gz.enc api:/backups/
+docker compose exec api node dist/cli/restore-backup.js /backups/arcula-2026-12-20T05-00-00-000Z-ab12cd.json.gz.enc
+```
+
+Everyone signs in again with their old password. Google Drive connections are not in snapshots:
+connect again in Settings.
+
+## Upgrade
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+The API applies database migrations when it starts. If a migration fails, the API container stops
+instead of running on a database it does not expect: check `docker compose logs api`, and pin the
+previous version with `ARCULA_VERSION` in `.env` while you report it. Write a backup before a big
+upgrade.
+
+## Locked out
+
+If nobody can sign in, make a one-time reset link from the server:
+
+```bash
+docker compose exec api node dist/cli/reset-password.js you@example.com
+```
+
+## Email (optional)
+
+Without email, the admin makes password reset links in **Settings > Users**. With it, people reset
+their own password from the sign-in page:
+
+```bash
+SMTP_URL=smtps://user:password@smtp.example.com:465
+MAIL_FROM=Arcula <arcula@example.com>
+```
+
+## AI (optional, off by default)
+
+The AI features (assistant, insights, monthly review, category suggestions, receipt scanning) send
+the data they need to a model. Nothing is sent until you set `AI_PROVIDER`. Before a person's first
+AI request, the app shows where their data goes.
+
+### Local, with Ollama: no data leaves your network
+
+```bash
+AI_PROVIDER=openai-compatible
+AI_BASE_URL=http://ollama:11434/v1
+AI_MODEL=qwen2.5:7b
+```
+
+Start the bundled Ollama container and pull the model:
+
+```bash
+docker compose --profile ollama up -d
+docker compose exec ollama ollama pull qwen2.5:7b
+```
+
+LM Studio, vLLM and llama.cpp's server work the same way: point `AI_BASE_URL` at their
+OpenAI-compatible `/v1` address.
+
+**Choosing a model.** The assistant reads your data through tool calls, so it needs a model that
+supports them. Families with good tool-call support include Qwen 2.5 (`qwen2.5:7b`,
+`qwen2.5:14b`), Llama 3.1 (`llama3.1:8b`) and Mistral Nemo; larger is more reliable. Small models
+(3B and under) tend to call tools wrongly. If you find a model that works well, or one that does
+not, please say so in an issue so this list can grow from real reports. Insights and category
+suggestions work with any instruction-tuned model. `AI_MODEL_SMART` can name a bigger model for the
+assistant and the review while `AI_MODEL` stays small.
+
+**Receipt scanning** needs a model that reads images. Set `AI_MODEL_VISION` (for example `llava` or
+`qwen2.5vl:7b`); without it, the scan button is hidden.
+
+A Raspberry Pi can run a 3B model slowly; a 7B model wants about 8 GB of RAM, and a GPU makes it
+pleasant.
+
+### Anthropic (data goes to Anthropic)
+
+```bash
+AI_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Optional overrides: `AI_MODEL_FAST`, `AI_MODEL_SMART`, `AI_MODEL_VISION`.
+
+OpenRouter and other hosted OpenAI-compatible services also work as `openai-compatible` with
+`AI_API_KEY`; your data then goes to that service.
+
+## Google Drive sync (optional)
+
+Arcula can write each month's transactions to a spreadsheet in your Drive. It needs your own Google
+OAuth client, since the project has none to share: create one in Google Cloud Console (type "Web
+application", redirect URI `APP_URL/settings/google-drive/callback`, the Drive "file" scope), then
+set the four `GOOGLE_*` variables. Details: `docs/GOOGLE-DRIVE-SYNC.md`.
+
+## Error reports (optional)
+
+Set `SENTRY_DSN` to a Sentry or self-hosted [GlitchTip](https://glitchtip.com) project to receive
+API errors. Off by default.
+
+## Settings reference
+
+Every variable is in `.env.example`, with a comment.

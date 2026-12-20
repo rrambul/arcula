@@ -38,13 +38,15 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("Missing authorization token");
     }
 
-    const userId = this.tokens.verify(token);
-    if (!userId) {
+    const verified = this.tokens.verify(token);
+    if (!verified) {
       throw new UnauthorizedException("Invalid or expired token");
     }
+    const { userId, issuedAt } = verified;
 
-    const role = await this.activeUsers.roleOf(userId);
-    if (!role) {
+    const { role, tokensValidAfter } = await this.activeUsers.accessOf(userId);
+    // A token from before a password change, a reset or a session sign-out is refused.
+    if (!role || issuedAt < tokensValidAfter) {
       throw new UnauthorizedException("Invalid or expired token");
     }
 

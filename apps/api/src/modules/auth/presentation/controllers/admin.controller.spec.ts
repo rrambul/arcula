@@ -34,8 +34,8 @@ describe("AdminController", () => {
     await controller.remove("ana", "bia");
     expect(deleteUser.execute).toHaveBeenCalledWith("ana", "bia");
 
-    expect(await controller.resetLink("bia")).toEqual({ url: "u", expiresAt: "e" });
-    expect(createResetLink.execute).toHaveBeenCalledWith("bia");
+    expect(await controller.resetLink("ana", "bia")).toEqual({ url: "u", expiresAt: "e" });
+    expect(createResetLink.execute).toHaveBeenCalledWith("ana", "bia");
 
     await controller.listInvites();
     await controller.createInvite("ana", { role: UserRole.MEMBER });

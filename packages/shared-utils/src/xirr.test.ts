@@ -67,4 +67,48 @@ describe("calculateXirr", () => {
     ]);
     expect(a).toBeCloseTo(0.1, 3);
   });
+
+  // Expected values computed independently (bisection to 1e-12, rounded to 4 places).
+  const flow = (date: string, amount: number) => ({ date: new Date(date), amount });
+
+  it.each([
+    [
+      "irregular aportes",
+      [
+        flow("2025-01-01", -1000),
+        flow("2025-04-15", -500),
+        flow("2025-09-30", -250),
+        flow("2026-01-01", 1900),
+      ],
+      0.1061,
+    ],
+    ["half a year", [flow("2026-01-01", -1000), flow("2026-07-02", 1050)], 0.1028],
+    [
+      "a withdrawal mid-way",
+      [flow("2025-01-01", -1000), flow("2025-07-01", 300), flow("2026-01-01", 800)],
+      0.1172,
+    ],
+    ["a high return over a quarter", [flow("2026-01-01", -100), flow("2026-04-02", 130)], 1.8643],
+    ["one day", [flow("2026-01-01", -1000), flow("2026-01-02", 1001)], 0.4403],
+  ])("returns the exact rate for %s", (_name, flows, expected) => {
+    expect(calculateXirr(flows)).toBe(expected);
+  });
+
+  it("finds a near-total loss through the bisection fallback", () => {
+    // Newton's step lands below -100%, where the discount factor is undefined.
+    expect(calculateXirr([flow("2025-01-01", -1000), flow("2026-01-01", 1)])).toBe(-0.999);
+  });
+
+  it("returns null when the rate is beyond what it searches (over 10,000% a year)", () => {
+    expect(calculateXirr([flow("2026-01-01", -100), flow("2026-02-01", 5000)])).toBeNull();
+  });
+
+  it("returns null when every flow is on the same day", () => {
+    expect(calculateXirr([flow("2026-01-01", -100), flow("2026-01-01", 100)])).toBeNull();
+  });
+
+  it("rounds to four decimal places", () => {
+    const r = calculateXirr([flow("2025-01-01", -1000), flow("2026-01-01", 1234.5678)]);
+    expect(r).toBe(0.2346);
+  });
 });

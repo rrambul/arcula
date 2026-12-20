@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    "apps/api": {
+      "entry": ["src/main.ts", "src/cli/*.ts", "test/integration/*.ts", "src/**/*.spec.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "ignoreDependencies": ["pino-pretty", "@nestjs/schematics"]
+    },
+    "apps/web": {
+      "entry": ["integration-tests/**/*.ts", "src/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "integration-tests/**/*.ts"],
+      "ignoreDependencies": ["postcss", "tailwindcss"]
+    },
+    "packages/*": {
+      "project": ["src/**/*.ts"]
+    }
+  }
+}

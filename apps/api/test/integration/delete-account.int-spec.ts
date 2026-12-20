@@ -8,7 +8,13 @@ describe("account deletion on Postgres", () => {
   const authUsers = new PrismaAuthUsers(uow);
   const disconnectDrive = { execute: jest.fn().mockResolvedValue(undefined) } as any;
   const activeUsers = { forget: jest.fn() } as any;
-  const deleteAccount = new DeleteAccountUseCase(profiles, authUsers, disconnectDrive, activeUsers);
+  const deleteAccount = new DeleteAccountUseCase(
+    profiles,
+    authUsers,
+    disconnectDrive,
+    activeUsers,
+    uow,
+  );
 
   beforeEach(resetDatabase);
   afterAll(() => prisma.$disconnect());

@@ -20,6 +20,8 @@ export const loginSchema = z.object({
 
 /** The first account on a new install. It becomes the admin. */
 export const setupSchema = z.object({
+  /** The one-time code the API prints to its log while no account exists. */
+  setupCode: z.string().trim().min(1).max(40),
   email: emailSchema,
   password: passwordSchema,
   displayName: displayNameSchema,

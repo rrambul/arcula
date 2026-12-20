@@ -1,4 +1,5 @@
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
+import { ADMIN_LOCK_KEY } from "../../../auth/infrastructure/repositories/prisma-user.repository";
 import { PrismaAuthUsers } from "./prisma-auth-users";
 
 function makeDb() {
@@ -8,6 +9,7 @@ function makeDb() {
       count: jest.fn(),
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    $executeRaw: jest.fn().mockResolvedValue(1),
   };
 }
 
@@ -45,6 +47,16 @@ describe("PrismaAuthUsers", () => {
     db.user.count.mockResolvedValueOnce(1).mockResolvedValueOnce(3);
     const users = new PrismaAuthUsers(new PrismaUnitOfWork(db as any));
     await expect(users.isLastAdminWithOthers("u1")).resolves.toBe(false);
+  });
+
+  it("takes the same administration lock as the admin user changes", async () => {
+    const db = makeDb();
+    const users = new PrismaAuthUsers(new PrismaUnitOfWork(db as any));
+    await users.lockAdministration();
+    expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, key] = db.$executeRaw.mock.calls[0];
+    expect(strings.join("?")).toBe("SELECT pg_advisory_xact_lock(?)");
+    expect(key).toBe(ADMIN_LOCK_KEY);
   });
 
   it("deletes the login with deleteMany, so a login already gone is not an error", async () => {
