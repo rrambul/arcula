@@ -2,13 +2,24 @@ packages:
   - apps/*
   - packages/*
 
-# Packages allowed to run install scripts (Prisma's engines, sharp's binary).
-onlyBuiltDependencies:
+# No dependency runs an install script. Prisma's would write a placeholder
+# client into pnpm's store that shadows the one `prisma generate` makes (the
+# API image then fails to start); the client and its engines come from
+# `pnpm db:generate` instead. sharp is optional for Next and not used here.
+ignoredBuiltDependencies:
   - "@prisma/client"
   - "@prisma/engines"
   - prisma
   - sharp
   - "@nestjs/core"
+  - "@parcel/watcher"
+  - "@scarf/scarf"
+  - "@sentry/cli"
+  - "@sentry/node-cpu-profiler"
+  - "@swc/core"
+  - core-js
+  - esbuild
+  - unrs-resolver
 
 # One version for what several workspaces share. A workspace asks for
 # "catalog:" and gets the version below.

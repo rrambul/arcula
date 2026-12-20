@@ -14,7 +14,7 @@ Written 2026-11-14. Arcula (the hosted app) stays as it is. Phase 0 happens in A
 | 5. Users and admin | Done | Users page, invites, sign-up mode, admin reset links, `reset-password` CLI, SMTP optional, ADMIN role replaces `BACKUP_ADMIN_USER_IDS` |
 | 6. Backups | Done | `BACKUP_DIR` + optional S3, retention, includes logins; `restore-backup` and `backup-now` CLIs; restore tested in CI |
 | 7. Private-first AI | Done, not field-tested | AI off until `AI_PROVIDER`; OpenAI-compatible provider; vision-gated receipts; data notice. Not yet run against a real Ollama model |
-| 8. Packaging | Done | `compose.yml` (Caddy always in front, the only published service; ollama profile), GHCR release workflow (amd64 + arm64), migrations stop the API on failure; full stack checked end to end locally |
+| 8. Packaging | Done | `compose.yml` (Caddy always in front, the only published service; ollama profile), GHCR release workflow (amd64 + arm64), migrations stop the API on failure; a `docker-smoke` CI job builds the images and boots the stack behind Caddy |
 | 9. PWA | Done | Versioned service worker, offline read-only data, update prompt, iOS steps, shortcuts, safe areas; smoke set at 375 px in CI. Lighthouse replaced by manifest and service worker checks |
 | 10. Docs and 1.0 | In progress | README, SELF-HOSTING, CONTRIBUTING, SECURITY, templates, ADRs done; repository still private, no `1.0.0` tag |
 
