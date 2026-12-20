@@ -1,0 +1,363 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { TransactionFormDialog } from "./transaction-form-dialog";
+import { makeTransaction, makeCategory } from "@/test-utils";
+
+const { create, update, suggest, catId, cardId, cards } = vi.hoisted(() => ({
+  create: { mutate: vi.fn(), isPending: false },
+  update: { mutate: vi.fn(), isPending: false },
+  suggest: { mutate: vi.fn(), isPending: false },
+  catId: "11111111-1111-1111-1111-111111111111",
+  cardId: "22222222-2222-4222-8222-222222222222",
+  cards: { data: [] as { id: string; name: string }[] },
+}));
+
+vi.mock("../api/use-transactions", () => ({
+  useCreateTransaction: () => create,
+  useUpdateTransaction: () => update,
+}));
+vi.mock("../api/use-suggest-category", () => ({
+  useSuggestCategory: () => suggest,
+}));
+vi.mock("../api/use-scan-receipt", () => ({
+  useScanReceipt: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@/features/categories", () => ({
+  useCategories: () => ({
+    data: [makeCategory({ id: catId, name: "Food", type: "EXPENSE" as never })],
+  }),
+}));
+vi.mock("@/features/funds", () => ({
+  useFunds: () => ({ data: [] }),
+}));
+vi.mock("@/features/credit-cards", () => ({
+  useCreditCards: () => cards,
+}));
+
+describe("TransactionFormDialog", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cards.data = [];
+  });
+
+  it("renders the create title with an empty form", () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    expect(screen.getByText("New transaction")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toHaveValue("");
+    // The amount starts blank, not as a 0 to delete first.
+    expect(screen.getByLabelText("Amount")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+  });
+
+  it("prefills the form when editing an existing transaction", () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({ title: "Groceries" })}
+      />,
+    );
+    expect(screen.getByText("Edit transaction")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toHaveValue("Groceries");
+    expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
+  });
+
+  it("blocks submit and flags the title when it is empty", async () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(create.mutate).not.toHaveBeenCalled();
+  });
+
+  it("asks for an amount when it is left blank", async () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Supermarket" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("Enter an amount greater than zero")).toBeInTheDocument();
+    expect(create.mutate).not.toHaveBeenCalled();
+  });
+
+  it("puts the type first, as two choices", () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    const group = screen.getByRole("radiogroup", { name: "Type" });
+    expect(screen.getByRole("radio", { name: "Expense" })).toHaveAttribute("aria-checked", "true");
+    // It comes before the title in the form.
+    expect(
+      group.compareDocumentPosition(screen.getByLabelText("Title")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("warns that an investment wrote the row, and links to Investments", () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({
+          title: "Aporte Tesouro Selic",
+          investmentMovementId: "m-1",
+        })}
+      />,
+    );
+    expect(screen.getByRole("note")).toHaveTextContent("An investment created this transaction");
+    expect(screen.getByRole("link", { name: "Open Investments" })).toHaveAttribute(
+      "href",
+      "/investments",
+    );
+  });
+
+  it("closes via Cancel without submitting", () => {
+    const onOpenChange = vi.fn();
+    render(<TransactionFormDialog open onOpenChange={onOpenChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(create.mutate).not.toHaveBeenCalled();
+  });
+
+  it("reveals recurrence options when 'repeat' is toggled", () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
+    expect(screen.getByLabelText("Frequency")).toBeInTheDocument();
+  });
+
+  it("offers an AI category suggestion and applies it", async () => {
+    suggest.mutate.mockImplementation(
+      (_input: unknown, opts: { onSuccess: (r: unknown) => void }) =>
+        opts.onSuccess({ categoryId: catId, categoryName: "Food" }),
+    );
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    const title = screen.getByLabelText("Title");
+    fireEvent.change(title, { target: { value: "Restaurant" } });
+    fireEvent.blur(title);
+    fireEvent.click(await screen.findByRole("button", { name: /Suggested: Food/i }));
+    expect(screen.getByLabelText("Category")).toHaveValue(catId);
+  });
+});
+
+describe("TransactionFormDialog submission", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cards.data = [];
+  });
+
+  const submit = () => fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
+
+  function fillNewTransaction() {
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Supermarket" } });
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "43" } });
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: catId } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-07-15" } });
+  }
+
+  it("creates with the typed fields, split tags and a null recurrence while repeat is off", async () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fillNewTransaction();
+    fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "groceries, work" } });
+    submit();
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(create.mutate.mock.calls[0]![0]).toEqual({
+      title: "Supermarket",
+      amount: 43,
+      type: "EXPENSE",
+      status: "PLANNED",
+      categoryId: catId,
+      date: new Date("2026-07-15"),
+      description: null,
+      creditCardId: null,
+      fundId: null,
+      tags: ["groceries", "work"],
+      recurrenceEndDate: null,
+      recurrenceFrequency: null,
+    });
+  });
+
+  it("falls back to a monthly recurrence when repeat is on but the frequency was never touched", async () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fillNewTransaction();
+    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
+    fireEvent.change(screen.getByLabelText("Repeat until"), { target: { value: "2026-12-31" } });
+    submit();
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(create.mutate.mock.calls[0]![0]).toMatchObject({
+      recurrenceFrequency: "MONTHLY",
+      recurrenceEndDate: new Date("2026-12-31"),
+    });
+  });
+
+  it("keeps a yearly frequency the user picked instead of overwriting it with the default", async () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fillNewTransaction();
+    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
+    fireEvent.change(screen.getByLabelText("Frequency"), { target: { value: "YEARLY" } });
+    submit();
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(create.mutate.mock.calls[0]![0]).toMatchObject({ recurrenceFrequency: "YEARLY" });
+  });
+
+  it("drops the recurrence again when repeat is toggled back off after a date was chosen", async () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fillNewTransaction();
+    const repeat = screen.getByLabelText("Repeat this transaction");
+    fireEvent.click(repeat);
+    fireEvent.change(screen.getByLabelText("Repeat until"), { target: { value: "2026-12-31" } });
+    fireEvent.click(repeat);
+    submit();
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(create.mutate.mock.calls[0]![0]).toMatchObject({
+      recurrenceFrequency: null,
+      recurrenceEndDate: null,
+    });
+  });
+
+  it("updates by id — and never creates — when editing an existing transaction", async () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({
+          id: "3f4b8c0e-1111-4c2d-9f1a-aaaaaaaaaaaa",
+          title: "Groceries",
+          amount: 150,
+          date: "2026-06-01",
+          categoryId: catId,
+          tags: ["market"],
+        })}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Groceries (weekly)" } });
+    // The stored amount shows with two decimals.
+    expect(screen.getByLabelText("Amount")).toHaveValue("150.00");
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "175" } });
+    submit();
+    await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
+    expect(update.mutate.mock.calls[0]![0]).toEqual({
+      id: "3f4b8c0e-1111-4c2d-9f1a-aaaaaaaaaaaa",
+      data: {
+        title: "Groceries (weekly)",
+        amount: 175,
+        type: "EXPENSE",
+        status: "PAID",
+        categoryId: catId,
+        date: new Date("2026-06-01"),
+        description: null,
+        creditCardId: null,
+        fundId: null,
+        tags: ["market"],
+        recurrenceEndDate: null,
+        recurrenceFrequency: null,
+      },
+    });
+    expect(create.mutate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a recurring transaction in its series when it is edited", async () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({
+          categoryId: catId,
+          recurringGroupId: "group-1",
+          recurrenceFrequency: "YEARLY" as never,
+        })}
+      />,
+    );
+    expect(screen.getByLabelText("Repeat this transaction")).toBeChecked();
+    submit();
+    await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
+    expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: "YEARLY" });
+  });
+
+  it("opens an older series row without a frequency as recurring too", async () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({
+          categoryId: catId,
+          recurringGroupId: "group-1",
+          recurrenceFrequency: null,
+        })}
+      />,
+    );
+    expect(screen.getByLabelText("Repeat this transaction")).toBeChecked();
+    submit();
+    await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
+    expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: "MONTHLY" });
+  });
+
+  it("makes a recurring transaction one-time only when repeat is turned off", async () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({
+          categoryId: catId,
+          recurringGroupId: "group-1",
+          recurrenceFrequency: "MONTHLY" as never,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
+    submit();
+    await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
+    expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: null });
+  });
+
+  it("offers only the statuses the type can have, and moves a done status across", () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    const status = screen.getByLabelText<HTMLSelectElement>("Status");
+    const options = () => Array.from(status.options).map((o) => o.value);
+
+    expect(options()).toEqual(["PLANNED", "PAID", "OVERDUE"]);
+    fireEvent.change(status, { target: { value: "PAID" } });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Income" }));
+    expect(options()).toEqual(["PLANNED", "RECEIVED", "OVERDUE"]);
+    expect(status.value).toBe("RECEIVED");
+  });
+
+  it("puts a purchase on the card picked", async () => {
+    cards.data = [{ id: cardId, name: "Nubank" }];
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    fillNewTransaction();
+    fireEvent.change(screen.getByLabelText("Credit card"), { target: { value: cardId } });
+    submit();
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(create.mutate.mock.calls[0]![0]).toMatchObject({ creditCardId: cardId });
+  });
+
+  it("hides the card field for a user with no card", () => {
+    render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+    expect(screen.queryByLabelText("Credit card")).not.toBeInTheDocument();
+  });
+
+  it("reads an amount typed with a comma in Portuguese", async () => {
+    const { useLocale } = await import("next-intl");
+    vi.mocked(useLocale).mockReturnValue("pt-BR");
+    try {
+      render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
+      fillNewTransaction();
+      fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1.250,50" } });
+      submit();
+      await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+      expect(create.mutate.mock.calls[0]![0]).toMatchObject({ amount: 1250.5 });
+    } finally {
+      vi.mocked(useLocale).mockReturnValue("en");
+    }
+  });
+
+  it("closes only once the create mutation reports success", async () => {
+    create.mutate.mockImplementationOnce((_payload: unknown, opts?: { onSuccess?: () => void }) =>
+      opts?.onSuccess?.(),
+    );
+    const onOpenChange = vi.fn();
+    render(<TransactionFormDialog open onOpenChange={onOpenChange} />);
+    fillNewTransaction();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    submit();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+});

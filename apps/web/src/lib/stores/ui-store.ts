@@ -1,0 +1,73 @@
+"use client";
+
+import { create } from "zustand";
+import type { TransactionStatus, TransactionType } from "@arcula/shared-types";
+
+/** Values a caller fills in for the user, e.g. a wishlist item just bought. */
+export interface NewTransactionPrefill {
+  title?: string;
+  amount?: number;
+  /** `YYYY-MM-DD`. */
+  date?: string;
+  status?: TransactionStatus;
+}
+
+/** Which AI cards a review request regenerates. */
+export type ReviewRequestMode = "missing" | "all";
+
+interface UiState {
+  /**
+   * The app-wide new-transaction dialog (mounted once in the dashboard layout).
+   * `type` outlives `open` so the form doesn't change type while it animates out.
+   * `openedOn` is the path it was opened on: the dialog closes when the route
+   * changes, like a dialog that belongs to the page.
+   */
+  newTransaction: {
+    open: boolean;
+    type?: TransactionType;
+    prefill?: NewTransactionPrefill;
+    openedOn?: string;
+  };
+  /**
+   * Without a type, opens on `pageTransactionType` (e.g. quick-add on the Income
+   * tab). `prefill` starts the form with those values instead of blank ones.
+   */
+  openNewTransaction: (type?: TransactionType, prefill?: NewTransactionPrefill) => void;
+  closeNewTransaction: () => void;
+  /** The type the current page is showing, if it has one (the Transactions tab). */
+  pageTransactionType?: TransactionType;
+  setPageTransactionType: (type: TransactionType | undefined) => void;
+  /**
+   * Set by the AI Review page's header button. Every mounted on-demand AI card
+   * answers each new request (see `usePersistedAi`): "missing" generates only
+   * the cards with no result yet, so finished ones keep theirs and no tokens
+   * are spent on them; "all" regenerates every card. `count` makes each press
+   * a new request.
+   */
+  reviewRequest: { count: number; mode: ReviewRequestMode };
+  requestMonthlyReview: (mode?: ReviewRequestMode) => void;
+}
+
+/**
+ * Client-only UI state that more than one part of the app reads or drives:
+ * dialogs opened from anywhere and app-wide commands. Server data stays in
+ * React Query; never copy it in here.
+ */
+export const useUiStore = create<UiState>()((set) => ({
+  newTransaction: { open: false },
+  openNewTransaction: (type, prefill) =>
+    set((s) => ({
+      newTransaction: {
+        open: true,
+        type: type ?? s.pageTransactionType,
+        prefill,
+        openedOn: typeof window === "undefined" ? undefined : window.location.pathname,
+      },
+    })),
+  closeNewTransaction: () => set((s) => ({ newTransaction: { ...s.newTransaction, open: false } })),
+  pageTransactionType: undefined,
+  setPageTransactionType: (type) => set({ pageTransactionType: type }),
+  reviewRequest: { count: 0, mode: "missing" },
+  requestMonthlyReview: (mode = "missing") =>
+    set((s) => ({ reviewRequest: { count: s.reviewRequest.count + 1, mode } })),
+}));

@@ -1,0 +1,72 @@
+# ── Stage 1: Install dependencies ───────────────────────
+FROM node:22-alpine AS deps
+RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
+WORKDIR /app
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/api/package.json ./apps/api/
+COPY packages/database/package.json ./packages/database/
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/shared-utils/package.json ./packages/shared-utils/
+COPY packages/shared-validators/package.json ./packages/shared-validators/
+
+RUN pnpm install --frozen-lockfile
+
+# ── Stage 2: Generate Prisma client & build ─────────────
+FROM node:22-alpine AS builder
+RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=deps /app/packages/database/node_modules ./packages/database/node_modules
+COPY --from=deps /app/packages/shared-types/node_modules ./packages/shared-types/node_modules
+COPY --from=deps /app/packages/shared-utils/node_modules ./packages/shared-utils/node_modules
+COPY --from=deps /app/packages/shared-validators/node_modules ./packages/shared-validators/node_modules
+
+COPY . .
+
+RUN pnpm --filter @arcula/database exec prisma generate
+RUN pnpm run build --filter=@arcula/api...
+
+# Create a standalone deployment with pnpm deploy
+RUN pnpm --filter @arcula/api deploy /deploy --prod --legacy
+
+# Copy generated Prisma client to a stable location (pnpm stores it deep inside .pnpm virtual store)
+RUN mkdir -p /generated-prisma && \
+    cp -r "$(find /app/node_modules/.pnpm -path '*/.prisma/client' -type d | head -1)" /generated-prisma/client
+
+# ── Stage 3: Production runner ──────────────────────────
+FROM node:22-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 appuser
+
+# Copy the standalone deployment (includes @prisma/client runtime)
+COPY --from=builder /deploy/node_modules ./node_modules
+COPY --from=builder /app/apps/api/dist ./dist
+
+# Copy generated Prisma client from the builder stage (avoids running prisma generate in runner)
+# pnpm stores it inside the virtual store; copy to the standard location for Node resolution
+COPY --from=builder /generated-prisma/client ./node_modules/.prisma/client
+
+# Copy Prisma schema for migrations at startup
+COPY --from=builder /app/packages/database/prisma ./prisma
+
+# Install Prisma CLI (only needed for migrations at startup)
+RUN mkdir -p /prisma-cli && cd /prisma-cli && npm init -y && npm install prisma@6
+
+# Copy entrypoint script
+COPY apps/api/entrypoint.sh ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
+
+# Switch to non-root user
+USER appuser
+
+EXPOSE 3001
+
+CMD ["./entrypoint.sh"]

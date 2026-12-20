@@ -1,0 +1,128 @@
+import { gunzipSync } from "zlib";
+import type { BackupTable } from "./backup.service";
+import {
+  ENCRYPTED_SNAPSHOT_EXTENSION,
+  decryptSnapshot,
+  parseEncryptionKey,
+} from "./snapshot-crypto";
+
+/**
+ * Testable core of the snapshot-restore CLI (`apps/api/scripts/restore-snapshot.ts`).
+ * The script only handles argv/fs/PrismaClient wiring; all logic lives here.
+ */
+
+/** Insert order respects FK dependencies (parents before children). */
+export const RESTORE_ORDER: readonly BackupTable[] = [
+  "profiles",
+  "categories",
+  "creditCards",
+  "budgetGroups",
+  "funds",
+  "budgetGroupMonthlyTargets",
+  "installmentPurchases",
+  "transactions",
+  "investments",
+  "investmentMovements",
+  "purchaseLists",
+  "purchaseListItems",
+  // After purchaseLists: a planned list's entry references it (purchase_list_id).
+  "purchaseWishlistItems",
+  "feedback",
+  "chatThreads",
+  "chatMessages",
+  "assistantMemories",
+];
+
+/** Snapshot table name -> Prisma model delegate name. */
+export const DELEGATE: Record<BackupTable, string> = {
+  profiles: "profile",
+  categories: "category",
+  creditCards: "creditCard",
+  budgetGroups: "budgetGroup",
+  funds: "fund",
+  budgetGroupMonthlyTargets: "budgetGroupMonthlyTarget",
+  installmentPurchases: "installmentPurchase",
+  transactions: "transaction",
+  investments: "investment",
+  investmentMovements: "investmentMovement",
+  purchaseWishlistItems: "purchaseWishlistItem",
+  purchaseLists: "purchaseList",
+  purchaseListItems: "purchaseListItem",
+  feedback: "feedback",
+  chatThreads: "chatThread",
+  chatMessages: "chatMessage",
+  assistantMemories: "assistantMemory",
+};
+
+export interface Snapshot {
+  version: number;
+  tables: Record<string, Record<string, unknown>[]>;
+}
+
+/**
+ * Parses a snapshot file body. A `.enc` file is decrypted first with
+ * `encryptionKeyRaw` (the `BACKUP_ENCRYPTION_KEY` value); then `.gz` is
+ * gunzipped. A plain `.json` is parsed directly.
+ */
+export function parseSnapshot(
+  fileName: string,
+  raw: Buffer,
+  encryptionKeyRaw?: string | null,
+): Snapshot {
+  let body = raw;
+  let name = fileName;
+  if (name.endsWith(ENCRYPTED_SNAPSHOT_EXTENSION)) {
+    const key = parseEncryptionKey(encryptionKeyRaw);
+    if (!key) {
+      throw new Error(
+        `${fileName} is encrypted — set BACKUP_ENCRYPTION_KEY to the key it was written with`,
+      );
+    }
+    body = decryptSnapshot(body, key);
+    name = name.slice(0, -".enc".length);
+  }
+  const json = name.endsWith(".gz") ? gunzipSync(body).toString("utf8") : body.toString("utf8");
+  return JSON.parse(json) as Snapshot;
+}
+
+/** Investments self-reference via parentId — parents (parentId null) must insert first. */
+export function sortInvestmentsParentsFirst<T extends { parentId?: unknown }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => Number(a.parentId != null) - Number(b.parentId != null));
+}
+
+export interface RestoreDelegate {
+  createMany(args: { data: unknown[]; skipDuplicates: boolean }): Promise<{ count: number }>;
+}
+
+/** The slice of PrismaClient the restore needs (model delegates by name). */
+export type RestorePrisma = Record<string, RestoreDelegate | undefined>;
+
+/**
+ * Inserts every table of a snapshot in FK order using
+ * `createMany({ skipDuplicates: true })`, so re-runs are safe.
+ * Returns per-table `{ inserted, total }` counts.
+ */
+export async function restore(
+  prisma: RestorePrisma,
+  snapshot: Snapshot,
+  log: (message: string) => void = console.log,
+): Promise<Record<BackupTable, { inserted: number; total: number }>> {
+  const counts = {} as Record<BackupTable, { inserted: number; total: number }>;
+  for (const table of RESTORE_ORDER) {
+    let rows = snapshot.tables[table] ?? [];
+    if (table === "investments") {
+      rows = sortInvestmentsParentsFirst(rows);
+    }
+    if (rows.length === 0) {
+      counts[table] = { inserted: 0, total: 0 };
+      log(`- ${table}: 0`);
+      continue;
+    }
+    const delegate = prisma[DELEGATE[table]];
+    if (!delegate) throw new Error(`Missing Prisma delegate for table "${table}"`);
+    const result = await delegate.createMany({ data: rows, skipDuplicates: true });
+    counts[table] = { inserted: result.count, total: rows.length };
+    log(`- ${table}: ${result.count}/${rows.length}`);
+  }
+  return counts;
+}

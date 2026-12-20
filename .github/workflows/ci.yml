@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+# Don't cancel an in-progress master run (every master commit gets a full
+# result); do cancel superseded PR runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # First, so a formatting slip fails in seconds instead of after the test suites.
+      - name: Check formatting (Prettier)
+        run: pnpm format:check
+
+      - name: Generate Prisma client
+        run: pnpm --filter @arcula/database exec prisma generate
+
+      - name: Build shared packages
+        run: pnpm --filter "@arcula/shared-*" --filter "@arcula/database" build
+
+      - name: Check architecture rules (dependency-cruiser)
+        run: pnpm depcruise
+
+      - name: Run backend unit tests + coverage threshold (Jest)
+        run: pnpm --filter @arcula/api test:cov
+
+      - name: Run shared-utils unit tests + coverage threshold (Vitest)
+        run: pnpm --filter @arcula/shared-utils test:coverage
+
+      - name: Run shared-validators unit tests + coverage threshold (Vitest)
+        run: pnpm --filter @arcula/shared-validators test:coverage
+
+      - name: Run frontend unit tests + coverage threshold (Vitest)
+        run: pnpm --filter @arcula/web test:coverage
+
+      - name: Run mobile unit tests + coverage threshold (Vitest)
+        run: pnpm --filter @arcula/mobile test:coverage
+
+  # API specs against a real Postgres: raw SQL, rollbacks and races that a
+  # mocked Prisma cannot check. The schema comes from the real migrations
+  # (after a stand-in for Supabase's auth schema and roles), and the job fails
+  # if they drift from schema.prisma, so a broken migration fails CI before anyone deploys it.
+  integration:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arcula_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arcula_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/arcula_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @arcula/database exec prisma generate
+
+      - name: Build shared packages
+        run: pnpm --filter "@arcula/shared-*" --filter "@arcula/database" build
+
+      - name: Stand in for Supabase's auth schema and roles
+        run: pnpm --filter @arcula/database exec prisma db execute --url "$INTEGRATION_DATABASE_URL" --file ../../apps/api/test/integration/supabase-auth-stub.sql
+
+      - name: Apply the migrations
+        run: pnpm --filter @arcula/database exec prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ env.INTEGRATION_DATABASE_URL }}
+          DIRECT_URL: ${{ env.INTEGRATION_DATABASE_URL }}
+
+      - name: Fail if the migrations drift from schema.prisma
+        run: pnpm --filter @arcula/database exec prisma migrate diff --from-url "$INTEGRATION_DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+        env:
+          DATABASE_URL: ${{ env.INTEGRATION_DATABASE_URL }}
+          DIRECT_URL: ${{ env.INTEGRATION_DATABASE_URL }}
+
+      - name: Run API integration tests (Jest + Postgres)
+        run: pnpm --filter @arcula/api test:integration
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @arcula/database exec prisma generate
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: ESLint (strict type-checked)
+        # Type-aware linting of every workspace peaks near 3 GB; the runner's
+        # default Node heap is smaller and the step dies out of memory.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm eslint

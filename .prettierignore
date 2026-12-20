@@ -1,0 +1,13 @@
+# Lockfile and generated output (.gitignore is also respected)
+pnpm-lock.yaml
+**/dist/
+**/.next/
+**/coverage/
+**/test-results/
+**/playwright-report/
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/.expo/
+
+# Prose docs: agents and people edit these by hand; table padding would churn every edit
+*.md

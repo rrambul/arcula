@@ -1,0 +1,12 @@
+node_modules
+.next
+dist
+.turbo
+*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+supabase
+CLAUDE.md
+packages/database/migrate-data.js

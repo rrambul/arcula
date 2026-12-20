@@ -1,0 +1,22 @@
+node_modules
+dist
+.next
+.turbo
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+.env.credentials
+
+# Migration scripts with credentials
+packages/database/migrate-data.js
+
+# Test outputs
+coverage/
+playwright-report/
+test-results/
+.playwright/
+integration-tests/.auth/
+.playwright-mcp/
+.sisyphus/
+apps/web/integration-tests/.auth/

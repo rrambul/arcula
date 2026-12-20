@@ -1,0 +1,103 @@
+import {
+  ExceptionFilter,
+  Catch,
+  ArgumentsHost,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from "@nestjs/common";
+import type { Request, Response } from "express";
+import { PinoLogger } from "nestjs-pino";
+import * as Sentry from "@sentry/nestjs";
+
+@Injectable()
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  constructor(private readonly logger: PinoLogger) {
+    this.logger.setContext(AllExceptionsFilter.name);
+  }
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    // pino-http sets `id`, but an error raised before its middleware ran has none.
+    const request: Partial<Pick<Request, "id">> = ctx.getRequest<Request>();
+    const response = ctx.getResponse<Response>();
+
+    let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
+    let message: string | string[] = "Internal server error";
+    let errors: Record<string, string[]> | undefined;
+
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      // `unknown`, not Nest's `string | object`: a subclass can hand it anything, null included.
+      const exceptionResponse: unknown = exception.getResponse();
+
+      if (typeof exceptionResponse === "string") {
+        message = exceptionResponse;
+      } else if (typeof exceptionResponse === "object" && exceptionResponse !== null) {
+        const resp = exceptionResponse as Record<string, unknown>;
+        if (resp.message) {
+          message = resp.message as string | string[];
+        }
+        if (resp.errors) {
+          errors = resp.errors as Record<string, string[]>;
+        }
+      }
+    } else {
+      // Log a trimmed shape rather than the raw object: Prisma (and other
+      // client) errors carry the query arguments — i.e. user data — on the
+      // instance, and pino would serialize all of it.
+      this.logger.error({ err: describeError(exception) }, "Unhandled exception");
+      Sentry.captureException(exception);
+    }
+
+    if (status >= 500 && exception instanceof HttpException) {
+      Sentry.captureException(exception);
+    }
+
+    // A status Nest has no name for (e.g. 299) has no reverse mapping.
+    const statusName: string | undefined = HttpStatus[status];
+    const statusText = statusName?.replace(/_/g, " ") ?? "Error";
+
+    response.status(status).json({
+      statusCode: status,
+      error: statusText
+        .split(" ")
+        .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+        .join(" "),
+      message,
+      ...(errors && { errors }),
+      requestId: request.id ?? null,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
+export interface ErrorSummary {
+  name: string;
+  message: string;
+  code?: string;
+  stack?: string;
+}
+
+/** The safe-to-log subset of an unknown thrown value. */
+export function describeError(exception: unknown): ErrorSummary {
+  if (exception instanceof Error) {
+    const code = (exception as Error & { code?: unknown }).code;
+    return {
+      name: exception.name,
+      message: exception.message,
+      ...(typeof code === "string" || typeof code === "number" ? { code: String(code) } : {}),
+      ...(exception.stack ? { stack: exception.stack } : {}),
+    };
+  }
+  if (typeof exception === "object" && exception !== null) {
+    const obj = exception as Record<string, unknown>;
+    return {
+      name: typeof obj.name === "string" ? obj.name : "NonError",
+      message: typeof obj.message === "string" ? obj.message : "Non-Error thrown",
+      ...(typeof obj.code === "string" ? { code: obj.code } : {}),
+    };
+  }
+  return { name: "NonError", message: String(exception) };
+}

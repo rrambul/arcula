@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--ring);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --radius: 0.6rem;
+}
+
+/* Brand: "Emerald & Ink" — emerald primary, warm off-white surfaces, ink text. */
+:root {
+  --background: #fafaf7;
+  --foreground: #0a0f0d;
+  --muted: #eef1ec;
+  --muted-foreground: #54635c;
+  --border: #e4e7e0;
+  --primary: #047857;
+  --primary-foreground: #ffffff;
+  --secondary: #eff1ec;
+  --secondary-foreground: #11201a;
+  --accent: #e6f5ee;
+  --accent-foreground: #064e3b;
+  --destructive: #dc2626;
+  --destructive-foreground: #fafafa;
+  --ring: #10b981;
+  --card: #ffffff;
+  --card-foreground: #0a0f0d;
+  --popover: #ffffff;
+  --popover-foreground: #0a0f0d;
+}
+
+.dark {
+  --background: #0b0f0e;
+  --foreground: #ecefec;
+  --muted: #1a211e;
+  --muted-foreground: #9da8a2;
+  --border: #232b27;
+  --primary: #10b981;
+  --primary-foreground: #04140e;
+  --secondary: #1a211e;
+  --secondary-foreground: #ecefec;
+  --accent: #16271f;
+  --accent-foreground: #6ee7b7;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --ring: #34d399;
+  --card: #111614;
+  --card-foreground: #ecefec;
+  --popover: #111614;
+  --popover-foreground: #ecefec;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    overflow: hidden;
+  }
+}
+
+/* Tabler icons default to 24px; an icon with no size of its own follows the
+   text size instead (1em), as icons did before. A size class or a size prop
+   other than 24 still wins: utilities sit in a later layer, and the selector
+   only matches the default width. */
+@layer base {
+  .tabler-icon[width="24"] {
+    width: 1em;
+    height: 1em;
+  }
+}
+
+/* Geometric sans display for the wordmark, page/section headings and big figures. */
+.font-display {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ─── Motion & delight ─────────────────────────────────────────────────────
+   All entrance/shimmer motion is opt-in via prefers-reduced-motion so the app
+   stays calm for users who ask for less movement. */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-fade-up {
+    animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* A quick scale bounce, e.g. a checkbox as it gets ticked. */
+  .animate-pop {
+    animation: pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Staggered entrance for direct children (cards, list rows). */
+  .motion-stagger > * {
+    animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .motion-stagger > *:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .motion-stagger > *:nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .motion-stagger > *:nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .motion-stagger > *:nth-child(5) {
+    animation-delay: 0.2s;
+  }
+  .motion-stagger > *:nth-child(6) {
+    animation-delay: 0.25s;
+  }
+  .motion-stagger > *:nth-child(7) {
+    animation-delay: 0.3s;
+  }
+  .motion-stagger > *:nth-child(8) {
+    animation-delay: 0.35s;
+  }
+
+  /* Moving-sheen shimmer for loading skeletons. */
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--foreground) 8%, transparent),
+      transparent
+    );
+    animation: shimmer 1.6s infinite;
+  }
+}

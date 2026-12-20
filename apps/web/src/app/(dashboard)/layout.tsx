@@ -1,0 +1,48 @@
+"use client";
+
+import { Sidebar } from "@/components/layout/sidebar";
+import { CurrencyProvider } from "@/components/providers/currency-provider";
+import { OnboardingGate } from "@/features/onboarding";
+import { GuideDeepLink, TourProvider } from "@/features/guides";
+import { BetaNotice } from "@/components/beta-notice";
+import { Pwa } from "@/components/pwa/pwa";
+import { NewTransactionDialog } from "@/features/transactions";
+import { useTranslations } from "next-intl";
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("nav");
+  return (
+    <TourProvider>
+      <div className="flex h-screen overflow-hidden">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground focus:shadow-lg"
+        >
+          {t("skipToContent")}
+        </a>
+        <Sidebar />
+        {/* A page marked `data-fill-height` (the chat) fills what is left of the
+            screen instead of growing with its content; every other page stays
+            in plain block flow. The bottom padding clears the phone nav, which
+            shows up to md. */}
+        <main
+          id="main-content"
+          className="flex-1 overflow-x-hidden overflow-y-auto px-4 pb-20 pt-14 has-[[data-fill-height]]:flex has-[[data-fill-height]]:flex-col md:p-6"
+        >
+          <CurrencyProvider>
+            <BetaNotice />
+            <OnboardingGate>
+              {/* Next's page element carries no key, so as one of two siblings
+                  React logs "each child in a list needs a key". The fragment
+                  gives the pair two elements created here instead. */}
+              <>{children}</>
+              <NewTransactionDialog />
+            </OnboardingGate>
+          </CurrencyProvider>
+        </main>
+        <Pwa />
+        <GuideDeepLink />
+      </div>
+    </TourProvider>
+  );
+}
