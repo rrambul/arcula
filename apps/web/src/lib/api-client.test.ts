@@ -1,38 +1,37 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { setSession } from "@/lib/auth/session";
+import { jsonResponse, makeAuthSession, restoreWebLocks, stubWebLocks } from "@/test-utils";
 import { apiClient } from "./api-client";
 import { ApiError } from "./api-error";
 
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: vi.fn(() => ({
-    auth: {
-      getSession: vi.fn().mockResolvedValue({
-        data: { session: { access_token: "test-token" } },
-      }),
-      getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
-    },
-  })),
-}));
-
-const mockHeaders = { get: () => null };
-const mockFetch = vi.fn();
-vi.stubGlobal("fetch", mockFetch);
+const mockFetch = vi.fn<typeof fetch>();
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.stubGlobal("fetch", mockFetch);
+  stubWebLocks();
+  // Signed in with a fresh token: requests carry it without a refresh first.
+  setSession(makeAuthSession({ accessToken: "test-token" }));
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  mockFetch.mockReset();
+  restoreWebLocks();
+});
+
+const init = (call = 0) => mockFetch.mock.calls[call]![1]!;
+const headers = (call = 0) => init(call).headers as Record<string, string>;
+
 describe("apiClient.get", () => {
-  it("sends GET request with auth header", async () => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve([{ id: "1" }]),
-    });
+  it("calls the API on this origin with the access token", async () => {
+    mockFetch.mockResolvedValue(jsonResponse([{ id: "1" }]));
 
     const result = await apiClient.get("/transactions");
 
     expect(mockFetch).toHaveBeenCalledWith(
-      "http://localhost:3001/api/transactions",
+      "/api/transactions",
       expect.objectContaining({
+        credentials: "same-origin",
         headers: expect.objectContaining({
           Authorization: "Bearer test-token",
           "Content-Type": "application/json",
@@ -42,146 +41,124 @@ describe("apiClient.get", () => {
     expect(result).toEqual([{ id: "1" }]);
   });
 
-  it("throws ApiError on non-ok response", async () => {
-    mockFetch.mockResolvedValue({
-      ok: false,
-      status: 404,
-      headers: mockHeaders,
-      json: () => Promise.resolve({ message: "Not found" }),
-    });
+  it("throws ApiError on non-ok response, with the request id", async () => {
+    mockFetch.mockImplementation(async () =>
+      jsonResponse({ message: "Not found" }, 404, { "x-request-id": "req-9" }),
+    );
 
     await expect(apiClient.get("/missing")).rejects.toThrow("Not found");
-    await expect(apiClient.get("/missing")).rejects.toBeInstanceOf(ApiError);
+    const error = await apiClient.get("/missing").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ statusCode: 404, requestId: "req-9", isNotFound: true });
   });
 
   it("throws generic ApiError when response body is not JSON", async () => {
-    mockFetch.mockResolvedValue({
-      ok: false,
-      status: 500,
-      headers: mockHeaders,
-      json: () => Promise.reject(new Error("parse error")),
-    });
+    mockFetch.mockResolvedValue(new Response("<html>oops</html>", { status: 500 }));
 
     await expect(apiClient.get("/error")).rejects.toThrow("HTTP 500");
   });
+
+  it("joins an array message in the error", async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse({ message: ["field1 error", "field2 error"], errors: { a: ["x"] } }, 400),
+    );
+
+    const error = await apiClient.get("/bad").catch((e: unknown) => e);
+    expect(error).toMatchObject({ message: "field1 error, field2 error", isValidation: true });
+  });
 });
 
-describe("apiClient.get with token fallback", () => {
-  it("falls back to getUser when session has no token", async () => {
-    const { createClient } = await import("@/lib/supabase/client");
-    const mockGetSession = vi
-      .fn()
-      .mockResolvedValueOnce({ data: { session: null } })
-      .mockResolvedValueOnce({ data: { session: { access_token: "refreshed-token" } } });
-    const mockGetUser = vi.fn().mockResolvedValue({ data: { user: { id: "u-1" } } });
+describe("apiClient tokens", () => {
+  it("refreshes first when there is no token yet, then sends the new one", async () => {
+    setSession(makeAuthSession({ accessToken: "old", expiresIn: 0 }));
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "refreshed-token" })))
+      .mockResolvedValueOnce(jsonResponse({}));
 
-    vi.mocked(createClient).mockReturnValue({
-      auth: { getSession: mockGetSession, getUser: mockGetUser },
-    } as any);
-
-    mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
     await apiClient.get("/test");
 
-    expect(mockGetUser).toHaveBeenCalled();
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: "Bearer refreshed-token" }),
-      }),
-    );
+    expect(mockFetch.mock.calls[0]![0]).toBe("/api/auth/refresh");
+    expect(mockFetch.mock.calls[1]![0]).toBe("/api/test");
+    expect(headers(1).Authorization).toBe("Bearer refreshed-token");
   });
 
-  it("sends request without Authorization when no token at all", async () => {
-    const { createClient } = await import("@/lib/supabase/client");
-    vi.mocked(createClient).mockReturnValue({
-      auth: {
-        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
-        getUser: vi.fn().mockResolvedValue({ data: { user: null } }),
-      },
-    } as any);
+  it("sends the request without Authorization when nobody is signed in", async () => {
+    setSession(makeAuthSession({ expiresIn: 0 }));
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ message: "Unauthorized" }, 401))
+      .mockResolvedValueOnce(jsonResponse({}));
 
-    mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
     await apiClient.get("/test");
 
-    const callHeaders = mockFetch.mock.calls[0]![1]!.headers;
-    expect(callHeaders.Authorization).toBeUndefined();
+    expect(headers(1).Authorization).toBeUndefined();
   });
 
-  it("handles array message in error response", async () => {
-    const { createClient } = await import("@/lib/supabase/client");
-    vi.mocked(createClient).mockReturnValue({
-      auth: {
-        getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: "tok" } } }),
-        getUser: vi.fn().mockResolvedValue({ data: { user: null } }),
-      },
-    } as any);
+  it("refreshes once and retries when the token expired on the way", async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ message: "Unauthorized" }, 401))
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "new-token" })))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }));
 
-    mockFetch.mockResolvedValue({
-      ok: false,
-      status: 400,
-      headers: mockHeaders,
-      json: () => Promise.resolve({ message: ["field1 error", "field2 error"] }),
-    });
+    await expect(apiClient.get("/test")).resolves.toEqual({ ok: 1 });
 
-    await expect(apiClient.get("/bad")).rejects.toThrow("field1 error, field2 error");
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch.mock.calls[1]![0]).toBe("/api/auth/refresh");
+    expect(headers(2).Authorization).toBe("Bearer new-token");
+  });
+
+  it("gives up with the 401 when the refresh says the session ended", async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ message: "Unauthorized" }, 401))
+      .mockResolvedValueOnce(jsonResponse({ message: "Unauthorized" }, 401));
+
+    const error = await apiClient.get("/test").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ statusCode: 401, isUnauthorized: true });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
 
 describe("apiClient.post", () => {
   it("sends POST request with body", async () => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ id: "2" }),
-    });
+    mockFetch.mockResolvedValue(jsonResponse({ id: "2" }));
 
     const body = { title: "Test", amount: 100 };
     await apiClient.post("/transactions", body);
 
     expect(mockFetch).toHaveBeenCalledWith(
-      "http://localhost:3001/api/transactions",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify(body),
-      }),
+      "/api/transactions",
+      expect.objectContaining({ method: "POST", body: JSON.stringify(body) }),
     );
   });
 });
 
 describe("apiClient.patch", () => {
   it("sends PATCH request with body", async () => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ id: "1", title: "Updated" }),
-    });
+    mockFetch.mockResolvedValue(jsonResponse({ id: "1", title: "Updated" }));
 
     await apiClient.patch("/transactions/1", { title: "Updated" });
 
     expect(mockFetch).toHaveBeenCalledWith(
-      "http://localhost:3001/api/transactions/1",
-      expect.objectContaining({ method: "PATCH" }),
+      "/api/transactions/1",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ title: "Updated" }) }),
     );
   });
 });
 
 describe("apiClient.delete", () => {
   it("sends DELETE request", async () => {
-    mockFetch.mockResolvedValue({ ok: true });
+    mockFetch.mockResolvedValue(new Response(null, { status: 204 }));
 
     await apiClient.delete("/transactions/1");
 
     expect(mockFetch).toHaveBeenCalledWith(
-      "http://localhost:3001/api/transactions/1",
+      "/api/transactions/1",
       expect.objectContaining({ method: "DELETE" }),
     );
   });
 
   it("throws ApiError on non-ok response", async () => {
-    mockFetch.mockResolvedValue({
-      ok: false,
-      status: 403,
-      headers: mockHeaders,
-      json: () => Promise.resolve({ message: "Forbidden" }),
-    });
+    mockFetch.mockImplementation(async () => jsonResponse({ message: "Forbidden" }, 403));
 
     await expect(apiClient.delete("/transactions/1")).rejects.toThrow("Forbidden");
     await expect(apiClient.delete("/transactions/1")).rejects.toBeInstanceOf(ApiError);

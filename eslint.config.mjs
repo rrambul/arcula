@@ -43,7 +43,7 @@ export default tseslint.config(
           // With no root tsconfig.json those files would get TypeScript's non-strict
           // defaults; the base config is the strict one every workspace extends.
           defaultProject: "tsconfig.base.json",
-          allowDefaultProject: ["apps/api/scripts/*.ts", "apps/web/__mocks__/*.ts"],
+          allowDefaultProject: ["apps/web/__mocks__/*.ts"],
         },
         tsconfigRootDir: import.meta.dirname,
       },

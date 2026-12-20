@@ -4,12 +4,14 @@ import { DeleteAccountUseCase } from "./delete-account.use-case";
 import { PROFILE_REPOSITORY } from "../../domain/repositories/profile.repository.interface";
 import { AUTH_USERS } from "../../domain/repositories/auth-users.interface";
 import { DisconnectDriveUseCase } from "../../../google-drive/application/commands/disconnect-drive.use-case";
+import { ActiveUsers } from "../../../../infrastructure/auth/active-users";
 
 describe("DeleteAccountUseCase", () => {
   let useCase: DeleteAccountUseCase;
   let mockProfiles: { findById: jest.Mock; update: jest.Mock };
   let mockAuthUsers: { isLastAdminWithOthers: jest.Mock; delete: jest.Mock };
   let mockDisconnectDrive: { execute: jest.Mock };
+  let mockActiveUsers: { forget: jest.Mock };
 
   const userId = "user-profile-1";
 
@@ -20,6 +22,7 @@ describe("DeleteAccountUseCase", () => {
       delete: jest.fn().mockResolvedValue(undefined),
     };
     mockDisconnectDrive = { execute: jest.fn().mockResolvedValue(undefined) };
+    mockActiveUsers = { forget: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -27,6 +30,7 @@ describe("DeleteAccountUseCase", () => {
         { provide: PROFILE_REPOSITORY, useValue: mockProfiles },
         { provide: AUTH_USERS, useValue: mockAuthUsers },
         { provide: DisconnectDriveUseCase, useValue: mockDisconnectDrive },
+        { provide: ActiveUsers, useValue: mockActiveUsers },
       ],
     }).compile();
 
@@ -43,6 +47,8 @@ describe("DeleteAccountUseCase", () => {
     expect(mockDisconnectDrive.execute).toHaveBeenCalledWith(userId);
     expect(mockAuthUsers.delete).toHaveBeenCalledWith(userId);
     expect(order(mockDisconnectDrive.execute)).toBeLessThan(order(mockAuthUsers.delete));
+    // The guard's cache must not keep accepting the deleted user's token.
+    expect(mockActiveUsers.forget).toHaveBeenCalledWith(userId);
   });
 
   it("still deletes the account when the Drive disconnect fails", async () => {

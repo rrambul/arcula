@@ -1,11 +1,11 @@
 import { getMockServer } from "./global-setup";
-import { stopMockSupabaseServer } from "./mock-supabase-server";
+import { stopMockApiServer } from "./mock-api-server";
 
 async function globalTeardown() {
   const server = getMockServer();
   if (server) {
-    await stopMockSupabaseServer(server);
-    console.log("✓ Mock Supabase server stopped");
+    await stopMockApiServer(server);
+    console.log("✓ Mock API server stopped");
   }
 }
 

@@ -15,9 +15,10 @@ export default defineConfig({
       reporter: ["text", "text-summary"],
       // Measure the whole unit-testable surface (every included file, even those
       // no test imports) so net-new untested files actually move the number.
-      // Pages, i18n setup, middleware and the
-      // Supabase glue are exercised by Playwright E2E, not unit tests, so they
-      // are excluded here along with barrels and test utilities.
+      // Pages, i18n setup and the middleware are exercised by Playwright E2E,
+      // not unit tests, so they are excluded here along with barrels and test
+      // utilities. The middleware's routing rules are unit-tested in
+      // src/lib/auth/route-guard.ts.
       exclude: [
         "node_modules/",
         "integration-tests/",
@@ -27,10 +28,8 @@ export default defineConfig({
         "src/app/**",
         "src/i18n/**",
         "src/middleware.ts",
-        "src/lib/supabase/**",
         "src/components/providers/**",
         "src/components/auth/**",
-        "src/features/legal/**",
         "src/components/ui/alert.tsx",
         "src/components/ui/avatar.tsx",
         "src/components/ui/scroll-area.tsx",

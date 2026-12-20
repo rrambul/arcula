@@ -1,0 +1,79 @@
+import { Injectable } from "@nestjs/common";
+import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
+import type {
+  IRefreshTokenRepository,
+  NewRefreshToken,
+  RefreshTokenRecord,
+} from "../../domain/repositories/refresh-token.repository.interface";
+
+const RECORD = {
+  id: true,
+  userId: true,
+  familyId: true,
+  expiresAt: true,
+  revokedAt: true,
+  userAgent: true,
+  createdAt: true,
+} as const;
+
+@Injectable()
+export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
+  constructor(private readonly uow: PrismaUnitOfWork) {}
+
+  create(data: NewRefreshToken): Promise<RefreshTokenRecord> {
+    return this.uow.client.refreshToken.create({ data, select: RECORD });
+  }
+
+  findByHash(tokenHash: string): Promise<RefreshTokenRecord | null> {
+    return this.uow.client.refreshToken.findUnique({ where: { tokenHash }, select: RECORD });
+  }
+
+  async revokeIfActive(id: string, at: Date): Promise<boolean> {
+    const { count } = await this.uow.client.refreshToken.updateMany({
+      where: { id, revokedAt: null },
+      data: { revokedAt: at },
+    });
+    return count === 1;
+  }
+
+  async revokeFamily(familyId: string, at: Date): Promise<void> {
+    await this.uow.client.refreshToken.updateMany({
+      where: { familyId, revokedAt: null },
+      data: { revokedAt: at },
+    });
+  }
+
+  async revokeUserFamily(userId: string, familyId: string, at: Date): Promise<boolean> {
+    const { count } = await this.uow.client.refreshToken.updateMany({
+      where: { userId, familyId, revokedAt: null },
+      data: { revokedAt: at },
+    });
+    return count > 0;
+  }
+
+  async revokeAllForUser(userId: string, at: Date, exceptFamilyId?: string): Promise<void> {
+    await this.uow.client.refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(exceptFamilyId ? { familyId: { not: exceptFamilyId } } : {}),
+      },
+      data: { revokedAt: at },
+    });
+  }
+
+  listActive(userId: string, now: Date): Promise<RefreshTokenRecord[]> {
+    return this.uow.client.refreshToken.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: "desc" },
+      select: RECORD,
+    });
+  }
+
+  async purge(before: Date): Promise<number> {
+    const { count } = await this.uow.client.refreshToken.deleteMany({
+      where: { OR: [{ expiresAt: { lt: before } }, { revokedAt: { lt: before } }] },
+    });
+    return count;
+  }
+}

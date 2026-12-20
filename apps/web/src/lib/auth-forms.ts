@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FieldError, FieldErrors, FieldValues } from "react-hook-form";
+import { ApiError } from "./api-error";
 
 // Validation messages are i18n keys. Both the `auth` and `settings` namespaces
 // define them, and each form translates with its own namespace.
@@ -30,9 +31,13 @@ const MISMATCH = { message: "passwordsDoNotMatch", path: ["confirmPassword"] };
 /** A new password typed twice. Forms list `password` first, so "too short" shows before a mismatch. */
 export const newPasswordSchema = z.object(newPasswordFields).refine(passwordsMatch, MISMATCH);
 
-/** Sign-up: an email and a new password typed twice. */
+/** Sign-up and first-run setup: a name, an email and a new password typed twice. */
 export const signUpSchema = z
-  .object({ email: emailField, ...newPasswordFields })
+  .object({
+    displayName: z.string().trim().min(1, "displayNameRequired").max(100, "displayNameTooLong"),
+    email: emailField,
+    ...newPasswordFields,
+  })
   .refine(passwordsMatch, MISMATCH);
 
 /** Settings' change-password form: the current password, then a new one typed twice. */
@@ -88,63 +93,31 @@ export function translatedFieldError(
   return error?.message ? { message: t(error.message) } : undefined;
 }
 
-/** The parts of a Supabase `AuthError` the mapping reads. */
-export interface SupabaseAuthErrorLike {
-  code?: string;
-  name?: string;
-  message?: string;
-}
+/** The auth forms, each of which reads a failure its own way. */
+export type AuthForm =
+  "login" | "signup" | "setup" | "resetRequest" | "resetConfirm" | "changePassword";
 
-const CODE_KEYS: Record<string, string> = {
-  invalid_credentials: "invalidCredentials",
-  email_not_confirmed: "emailNotConfirmed",
-  user_already_exists: "userAlreadyExists",
-  email_exists: "userAlreadyExists",
-  weak_password: "weakPassword",
-  same_password: "samePassword",
-  over_email_send_rate_limit: "rateLimited",
-  over_request_rate_limit: "rateLimited",
-  session_not_found: "sessionMissing",
-  session_expired: "sessionMissing",
-  email_address_invalid: "invalidEmail",
-};
-
-const NAME_KEYS: Record<string, string> = {
-  AuthSessionMissingError: "sessionMissing",
-  AuthRetryableFetchError: "network",
+/** What each form makes of a status the API answers with. */
+const STATUS_KEYS: Record<AuthForm, Partial<Record<number, string>>> = {
+  login: { 401: "invalidCredentials", 403: "accountDisabled" },
+  signup: { 400: "inviteInvalid", 403: "inviteRequired", 409: "userAlreadyExists" },
+  setup: { 409: "alreadySetUp" },
+  resetRequest: {},
+  resetConfirm: { 400: "resetLinkInvalid" },
+  changePassword: { 401: "sessionExpired", 403: "currentPasswordWrong" },
 };
 
 /**
- * The `auth.errors.*` key for a Supabase auth error. Supabase's own message is
- * English and written for developers, so the forms never show it: they show
- * the translated key, and an error this does not know becomes the generic one.
+ * The `auth.errors.*` key for a failed auth call. The API's own message is
+ * English, so the forms never show it: they show the translated key, and a
+ * failure this does not know becomes the generic one.
  */
-export function supabaseAuthErrorKey(error: SupabaseAuthErrorLike): string {
-  const key =
-    (error.code ? CODE_KEYS[error.code] : undefined) ||
-    (error.name ? NAME_KEYS[error.name] : undefined) ||
-    // Older Auth servers send no `code` for a wrong password, only this text.
-    (error.message === "Invalid login credentials" ? "invalidCredentials" : undefined) ||
-    "generic";
-  return `errors.${key}`;
-}
-
-/** The `supabaseAuthErrorKey` results that already read right for a signed-in password change. */
-const CHANGE_PASSWORD_KEYS = new Set([
-  "errors.weakPassword",
-  "errors.samePassword",
-  "errors.rateLimited",
-  "errors.network",
-]);
-
-/**
- * The `auth.errors.*` key for a failed password change in settings. The user
- * is signed in there, not following a reset link, so a missing session means
- * their sign-in expired (`sessionMissing` says the reset link did), and a key
- * written for another form (wrong e-mail, account exists) becomes the generic one.
- */
-export function changePasswordErrorKey(error: SupabaseAuthErrorLike): string {
-  const key = supabaseAuthErrorKey(error);
-  if (key === "errors.sessionMissing") return "errors.sessionExpired";
-  return CHANGE_PASSWORD_KEYS.has(key) ? key : "errors.generic";
+export function authErrorKey(error: unknown, form: AuthForm): string {
+  // fetch rejects (a TypeError) only when the request never got an answer.
+  if (!(error instanceof ApiError)) return "errors.network";
+  if (error.statusCode === 429) return "errors.rateLimited";
+  if (form === "signup" && error.statusCode === 400 && /different email/i.test(error.message)) {
+    return "errors.inviteEmailMismatch";
+  }
+  return `errors.${STATUS_KEYS[form][error.statusCode] ?? "generic"}`;
 }

@@ -1,32 +1,33 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Cron } from "@nestjs/schedule";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { randomBytes } from "crypto";
 import { gzipSync } from "zlib";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import {
   ENCRYPTED_SNAPSHOT_EXTENSION,
   PLAIN_SNAPSHOT_EXTENSION,
   encryptSnapshot,
-  isSnapshotName,
   parseEncryptionKey,
 } from "./snapshot-crypto";
-
-const BUCKET = "db-backups";
-const PREFIX = "snapshots";
-const RETENTION = 30;
+import { parseRetention, targetsFromEnv, type BackupTarget } from "./backup-storage";
 
 /**
  * Every table included in a snapshot. `dumpAll()`'s return type is keyed by this
  * list, so adding/removing a table without updating the dump is a compile error.
- * The restore script (`restore-snapshot.ts`) checks itself against this list.
+ * The restore (`restore-snapshot.ts`) checks itself against this list.
  *
- * `proposed_actions` is deliberately absent: its rows are transient queued
- * writes, not user data. So are `google_drive_connections` and
- * `drive_month_sheets`: a snapshot must not carry a Google credential, and
- * after a restore the user connects again and the sync starts a new folder.
+ * `users` is in it, password hashes included, so a restore brings the logins
+ * back: set BACKUP_ENCRYPTION_KEY. Left out on purpose: sessions, reset links
+ * and invites (short-lived; after a restore everyone signs in again), and
+ * `proposed_actions` (queued writes, not user data). So are
+ * `google_drive_connections` and `drive_month_sheets`: a snapshot must not
+ * carry a Google credential, and after a restore the user connects again and
+ * the sync starts a new folder.
  */
 export const BACKUP_TABLES = [
+  "users",
+  "instanceSettings",
   "profiles",
   "categories",
   "budgetGroups",
@@ -47,7 +48,8 @@ export const BACKUP_TABLES = [
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 export interface SnapshotResult {
-  path: string;
+  /** Where each target stored the file. */
+  paths: string[];
   sizeBytes: number;
   encrypted: boolean;
   tableCounts: Record<string, number>;
@@ -55,7 +57,7 @@ export interface SnapshotResult {
 
 export interface SnapshotOptions {
   /**
-   * Whether to delete snapshots beyond the retention window after uploading.
+   * Whether to delete snapshots beyond the retention window after writing.
    * The daily cron prunes; an on-demand run never does, so a manual trigger can
    * only add snapshots, never remove them.
    */
@@ -63,35 +65,35 @@ export interface SnapshotOptions {
 }
 
 /**
- * Zero-setup logical backup: dumps every table to a compressed JSON snapshot and
- * uploads it to a private Supabase Storage bucket, using the service-role key the
- * API already has. Runs daily and can be triggered on demand.
+ * Logical backup: dumps every table to a compressed JSON snapshot and writes it
+ * to each configured target (a local folder, an S3-compatible bucket, or
+ * both). Runs daily and can be triggered on demand by an admin.
  *
  * With `BACKUP_ENCRYPTION_KEY` set the gzip is encrypted (AES-256-GCM, see
- * `snapshot-crypto.ts`) and uploaded as `.json.gz.enc`.
+ * `snapshot-crypto.ts`) and written as `.json.gz.enc`.
  *
- * NOTE: the snapshot lives in the same Supabase project as the database, so it
- * protects against app bugs, bad migrations and accidental deletes (restore from
- * a snapshot) — but not against loss of the whole Supabase project. For true
- * off-site DR, add an external destination (see docs/BACKUP.md).
+ * A local folder on the same disk as the database protects against app bugs,
+ * bad migrations and accidental deletes, but not against losing the disk: add
+ * an S3 target for that (see docs/BACKUP.md).
  */
 @Injectable()
 export class BackupService {
   private readonly logger = new Logger(BackupService.name);
-  private readonly supabase: SupabaseClient | null;
+  private readonly targets: BackupTarget[];
+  private readonly retention: number;
   private readonly encryptionKey: Buffer | null;
   private running = false;
 
   constructor(
-    private readonly config: ConfigService,
+    config: ConfigService,
     private readonly prisma: PrismaService,
   ) {
-    const url = this.config.get<string>("SUPABASE_URL");
-    const key = this.config.get<string>("SUPABASE_SERVICE_ROLE_KEY");
-    this.supabase = url && key ? createClient(url, key) : null;
-    // Throws on a malformed key: failing to boot beats silently uploading
+    const get = (key: string) => config.get<string>(key);
+    this.targets = targetsFromEnv(get);
+    this.retention = parseRetention(get("BACKUP_RETENTION"));
+    // Throws on a malformed key: failing to boot beats silently writing
     // plaintext when the operator asked for encryption.
-    this.encryptionKey = parseEncryptionKey(this.config.get<string>("BACKUP_ENCRYPTION_KEY"));
+    this.encryptionKey = parseEncryptionKey(get("BACKUP_ENCRYPTION_KEY"));
   }
 
   @Cron("0 5 * * *") // daily at 05:00 UTC
@@ -99,7 +101,9 @@ export class BackupService {
     try {
       const result = await this.createSnapshot({ prune: true });
       if (result) {
-        this.logger.log(`DB snapshot uploaded: ${result.path} (${result.sizeBytes} bytes)`);
+        this.logger.log(
+          `DB snapshot written: ${result.paths.join(", ")} (${result.sizeBytes} bytes)`,
+        );
       }
     } catch (error) {
       this.logger.error(`DB snapshot failed: ${(error as Error).message}`);
@@ -107,8 +111,10 @@ export class BackupService {
   }
 
   async createSnapshot(options: SnapshotOptions = {}): Promise<SnapshotResult | null> {
-    if (!this.supabase) {
-      this.logger.warn("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — skipping DB snapshot.");
+    if (this.targets.length === 0) {
+      this.logger.warn(
+        "No backup target is set (BACKUP_DIR or BACKUP_S3_*): skipping DB snapshot.",
+      );
       return null;
     }
     if (this.running) {
@@ -130,17 +136,22 @@ export class BackupService {
 
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       const extension = encrypted ? ENCRYPTED_SNAPSHOT_EXTENSION : PLAIN_SNAPSHOT_EXTENSION;
-      const path = `${PREFIX}/arcula-${stamp}${extension}`;
+      // The suffix keeps two snapshots in the same millisecond apart; names still sort by time.
+      const fileName = `arcula-${stamp}-${randomBytes(3).toString("hex")}${extension}`;
 
-      await this.ensureBucket(this.supabase);
-      const { error } = await this.supabase.storage.from(BUCKET).upload(path, body, {
-        contentType: encrypted ? "application/octet-stream" : "application/gzip",
-        upsert: false,
-      });
-      if (error) throw new Error(`Storage upload failed: ${error.message}`);
-
-      if (options.prune) await this.prune(this.supabase);
-      return { path, sizeBytes: body.length, encrypted, tableCounts };
+      // Every target gets its copy even when another one fails; the run fails if any did.
+      const paths: string[] = [];
+      const failures: string[] = [];
+      for (const target of this.targets) {
+        try {
+          paths.push(await target.write(fileName, body));
+          if (options.prune) await this.prune(target);
+        } catch (error) {
+          failures.push(`${target.name}: ${(error as Error).message}`);
+        }
+      }
+      if (failures.length > 0) throw new Error(`Snapshot write failed (${failures.join("; ")})`);
+      return { paths, sizeBytes: body.length, encrypted, tableCounts };
     } finally {
       this.running = false;
     }
@@ -149,6 +160,8 @@ export class BackupService {
   /** One consistent read of every table (single DB transaction). */
   private async dumpAll(): Promise<Record<BackupTable, unknown[]>> {
     const [
+      users,
+      instanceSettings,
       profiles,
       categories,
       budgetGroups,
@@ -166,6 +179,8 @@ export class BackupService {
       chatMessages,
       assistantMemories,
     ] = await this.prisma.$transaction([
+      this.prisma.user.findMany(),
+      this.prisma.instanceSettings.findMany(),
       this.prisma.profile.findMany(),
       this.prisma.category.findMany(),
       this.prisma.budgetGroup.findMany(),
@@ -184,6 +199,8 @@ export class BackupService {
       this.prisma.assistantMemory.findMany(),
     ]);
     return {
+      users,
+      instanceSettings,
       profiles,
       categories,
       budgetGroups,
@@ -203,27 +220,11 @@ export class BackupService {
     };
   }
 
-  private async ensureBucket(supabase: SupabaseClient): Promise<void> {
-    const { error } = await supabase.storage.createBucket(BUCKET, { public: false });
-    // A bucket that already exists is the normal case — only surface anything else.
-    if (error && !/exist/i.test(error.message)) {
-      this.logger.warn(`createBucket warning: ${error.message}`);
-    }
-  }
-
-  private async prune(supabase: SupabaseClient): Promise<void> {
-    // Typed as two separate nullables rather than the client's either/or union, so
-    // the guard also covers an answer with neither data nor an error.
-    const { data, error }: { data: { name: string }[] | null; error: unknown } =
-      await supabase.storage.from(BUCKET).list(PREFIX, {
-        limit: 1000,
-        sortBy: { column: "name", order: "asc" },
-      });
-    if (error || !data) return;
-    const files = data.filter((f) => isSnapshotName(f.name));
-    if (files.length <= RETENTION) return;
-    const toRemove = files.slice(0, files.length - RETENTION).map((f) => `${PREFIX}/${f.name}`);
-    await supabase.storage.from(BUCKET).remove(toRemove);
-    this.logger.log(`Pruned ${toRemove.length} old snapshot(s).`);
+  private async prune(target: BackupTarget): Promise<void> {
+    const files = await target.list();
+    if (files.length <= this.retention) return;
+    const toRemove = files.slice(0, files.length - this.retention);
+    await target.remove(toRemove);
+    this.logger.log(`Pruned ${toRemove.length} old snapshot(s) from ${target.name}.`);
   }
 }

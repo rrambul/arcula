@@ -1,0 +1,189 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { jsonResponse, makeAuthSession, makeAuthUser } from "@/test-utils";
+import { ApiError } from "@/lib/api-error";
+import {
+  changePassword,
+  confirmPasswordReset,
+  fetchAuthStatus,
+  requestPasswordReset,
+  setupAdmin,
+  signIn,
+  signOut,
+  signUp,
+} from "./auth-api";
+import { getUser, isSessionKnown, setSession } from "./session";
+
+const mockFetch = vi.fn<typeof fetch>();
+
+beforeEach(() => vi.stubGlobal("fetch", mockFetch));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  mockFetch.mockReset();
+});
+
+const call = (n = 0) => {
+  const [url, init] = mockFetch.mock.calls[n]!;
+  return {
+    url,
+    method: init?.method,
+    credentials: init?.credentials,
+    headers: init?.headers as Record<string, string>,
+    body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : init?.body,
+  };
+};
+
+describe("fetchAuthStatus", () => {
+  it("reads the install's public status", async () => {
+    const status = { needsSetup: false, signupOpen: true, emailEnabled: false };
+    mockFetch.mockResolvedValue(jsonResponse(status));
+
+    await expect(fetchAuthStatus()).resolves.toEqual(status);
+
+    expect(mockFetch).toHaveBeenCalledWith("/api/auth/setup", { credentials: "same-origin" });
+  });
+
+  it("throws an ApiError when the API fails", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ message: "Down" }, 502));
+
+    await expect(fetchAuthStatus()).rejects.toMatchObject({ statusCode: 502, message: "Down" });
+  });
+});
+
+describe.each([
+  [
+    "setupAdmin",
+    () => setupAdmin({ email: "a@b.co", password: "12345678", displayName: "Admin" }),
+    "/api/auth/setup",
+    { email: "a@b.co", password: "12345678", displayName: "Admin" },
+  ],
+  [
+    "signUp",
+    () => signUp({ email: "a@b.co", password: "12345678", displayName: "Sam", inviteToken: "tok" }),
+    "/api/auth/signup",
+    { email: "a@b.co", password: "12345678", displayName: "Sam", inviteToken: "tok" },
+  ],
+  [
+    "signIn",
+    () => signIn({ email: "a@b.co", password: "12345678" }),
+    "/api/auth/login",
+    { email: "a@b.co", password: "12345678" },
+  ],
+])("%s", (_name, run, url, body) => {
+  it("posts the fields as JSON and keeps the session it gets back", async () => {
+    const session = makeAuthSession({ user: makeAuthUser({ id: "new-user" }) });
+    mockFetch.mockResolvedValue(jsonResponse(session));
+
+    await expect(run()).resolves.toEqual(session);
+
+    expect(call()).toEqual({
+      url,
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+    expect(getUser()).toEqual(session.user);
+  });
+
+  it("throws the API's refusal and keeps no session", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ message: "No" }, 409));
+
+    const error = await run().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ statusCode: 409 });
+    expect(getUser()).toBeNull();
+  });
+});
+
+describe("signOut", () => {
+  it("ends the session on the server, then here", async () => {
+    setSession(makeAuthSession());
+    mockFetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await signOut();
+
+    expect(call()).toMatchObject({ url: "/api/auth/logout", method: "POST", body: undefined });
+    expect(getUser()).toBeNull();
+    expect(isSessionKnown()).toBe(true);
+  });
+
+  it("forgets the session here even when the server call fails", async () => {
+    setSession(makeAuthSession());
+    mockFetch.mockRejectedValue(new TypeError("offline"));
+
+    await expect(signOut()).rejects.toThrow("offline");
+
+    expect(getUser()).toBeNull();
+  });
+
+  it("forgets it too when the server refuses", async () => {
+    setSession(makeAuthSession());
+    mockFetch.mockResolvedValue(jsonResponse({ message: "Nope" }, 500));
+
+    await expect(signOut()).rejects.toBeInstanceOf(ApiError);
+
+    expect(getUser()).toBeNull();
+  });
+});
+
+describe("requestPasswordReset", () => {
+  it("asks for a link in the reader's language", async () => {
+    mockFetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await requestPasswordReset("a@b.co", "pt-BR");
+
+    expect(call()).toMatchObject({
+      url: "/api/auth/reset/request?locale=pt-BR",
+      method: "POST",
+      credentials: "same-origin",
+      body: { email: "a@b.co" },
+    });
+  });
+
+  it("throws the refusal", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ message: "Slow down" }, 429));
+
+    await expect(requestPasswordReset("a@b.co", "en")).rejects.toMatchObject({ statusCode: 429 });
+  });
+});
+
+describe("confirmPasswordReset", () => {
+  it("sends the link's token with the new password", async () => {
+    mockFetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await confirmPasswordReset("tok", "12345678");
+
+    expect(call()).toMatchObject({
+      url: "/api/auth/reset/confirm",
+      method: "POST",
+      body: { token: "tok", password: "12345678" },
+    });
+    expect(getUser()).toBeNull();
+  });
+});
+
+describe("changePassword", () => {
+  it("sends both passwords with the access token", async () => {
+    setSession(makeAuthSession({ accessToken: "access-xyz" }));
+    mockFetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await changePassword("old-pass", "new-pass1");
+
+    expect(call()).toEqual({
+      url: "/api/auth/password",
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer access-xyz" },
+      body: { currentPassword: "old-pass", newPassword: "new-pass1" },
+    });
+  });
+
+  it("throws a wrong current password as a 403", async () => {
+    setSession(makeAuthSession());
+    mockFetch.mockResolvedValue(jsonResponse({ message: "Wrong password" }, 403));
+
+    await expect(changePassword("x", "new-pass1")).rejects.toMatchObject({ statusCode: 403 });
+  });
+});

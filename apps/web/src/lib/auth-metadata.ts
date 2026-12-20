@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
-type AuthTitleKey = "metaSignIn" | "metaSignUp" | "metaReset" | "metaUpdate";
+type AuthTitleKey = "metaSignIn" | "metaSignUp" | "metaReset" | "metaUpdate" | "metaSetup";
 
 /**
  * `generateMetadata` for an auth route. The pages are client components and

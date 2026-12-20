@@ -1,0 +1,35 @@
+export interface RefreshTokenRecord {
+  id: string;
+  userId: string;
+  familyId: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  userAgent: string | null;
+  createdAt: Date;
+}
+
+export interface NewRefreshToken {
+  userId: string;
+  tokenHash: string;
+  familyId: string;
+  expiresAt: Date;
+  userAgent: string | null;
+}
+
+export interface IRefreshTokenRepository {
+  create(data: NewRefreshToken): Promise<RefreshTokenRecord>;
+  findByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
+  /** Revokes the token if it is still active. False when another request revoked it first. */
+  revokeIfActive(id: string, at: Date): Promise<boolean>;
+  revokeFamily(familyId: string, at: Date): Promise<void>;
+  /** Revokes one of the user's sessions. False when the user has no active session with that id. */
+  revokeUserFamily(userId: string, familyId: string, at: Date): Promise<boolean>;
+  /** Signs the user out everywhere, except the session `exceptFamilyId` when given. */
+  revokeAllForUser(userId: string, at: Date, exceptFamilyId?: string): Promise<void>;
+  /** The user's tokens that are neither revoked nor expired: one per signed-in session. */
+  listActive(userId: string, now: Date): Promise<RefreshTokenRecord[]>;
+  /** Removes tokens that expired or were revoked before `before`. Returns how many. */
+  purge(before: Date): Promise<number>;
+}
+
+export const REFRESH_TOKEN_REPOSITORY = Symbol("IRefreshTokenRepository");

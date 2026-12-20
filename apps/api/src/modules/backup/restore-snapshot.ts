@@ -7,12 +7,14 @@ import {
 } from "./snapshot-crypto";
 
 /**
- * Testable core of the snapshot-restore CLI (`apps/api/scripts/restore-snapshot.ts`).
- * The script only handles argv/fs/PrismaClient wiring; all logic lives here.
+ * Testable core of the restore command (`src/cli/restore-backup.ts`). The
+ * command only handles argv, files and the database connection.
  */
 
 /** Insert order respects FK dependencies (parents before children). */
 export const RESTORE_ORDER: readonly BackupTable[] = [
+  "users",
+  "instanceSettings",
   "profiles",
   "categories",
   "creditCards",
@@ -34,6 +36,8 @@ export const RESTORE_ORDER: readonly BackupTable[] = [
 
 /** Snapshot table name -> Prisma model delegate name. */
 export const DELEGATE: Record<BackupTable, string> = {
+  users: "user",
+  instanceSettings: "instanceSettings",
   profiles: "profile",
   categories: "category",
   creditCards: "creditCard",

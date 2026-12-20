@@ -3,19 +3,22 @@ import { ThrottlerGuard } from "@nestjs/throttler";
 import { createHash } from "crypto";
 
 /**
- * Rate-limits per caller rather than per IP. Behind Railway's edge every
- * request shares a handful of proxy IPs, so IP-keyed buckets would let one
- * noisy user throttle everyone (or, with `trust proxy` misconfigured, let a
- * client pick its own bucket via X-Forwarded-For).
+ * Rate-limits per caller rather than per IP. Behind a reverse proxy every
+ * request can share one address, so IP-keyed buckets would let one noisy user
+ * throttle everyone in the household.
  *
- * The tracker is `u:<sha256(bearer token)>` when an Authorization header is
- * present and `ip:<req.ip>` otherwise. Hashing keeps raw tokens out of the
- * storage map and out of any log line that prints a key.
+ * The tracker is `u:<sha256(bearer token)>` once the auth guard (which runs
+ * first) accepted the token and set `req.userId`, and `ip:<req.ip>` otherwise.
+ * A request that is not authenticated, such as a login attempt, always counts
+ * against its IP: a made-up bearer header must not buy a fresh bucket. Hashing
+ * keeps raw tokens out of the storage map and out of any log line that prints
+ * a key.
  */
 @Injectable()
 export class UserThrottlerGuard extends ThrottlerGuard {
   protected override getTracker(req: Record<string, unknown>): Promise<string> {
-    const token = extractBearer(authorizationHeader(req.headers));
+    const token =
+      typeof req.userId === "string" ? extractBearer(authorizationHeader(req.headers)) : null;
     if (token) {
       return Promise.resolve(`u:${createHash("sha256").update(token).digest("hex")}`);
     }

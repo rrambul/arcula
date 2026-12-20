@@ -5,8 +5,10 @@ import {
   InvestmentType,
   Liquidity,
   MovementType,
+  SignupMode,
   TransactionStatus,
   TransactionType,
+  UserRole,
 } from "@arcula/shared-types";
 
 /*
@@ -64,4 +66,14 @@ export const BENCHMARK_TYPE_FROM_DB: Record<Db.BenchmarkType, BenchmarkType> = {
   IPCA: BenchmarkType.IPCA,
   PREFIXED: BenchmarkType.PREFIXED,
   IBOV: BenchmarkType.IBOV,
+};
+
+export const USER_ROLE_FROM_DB: Record<Db.UserRole, UserRole> = {
+  ADMIN: UserRole.ADMIN,
+  MEMBER: UserRole.MEMBER,
+};
+
+export const SIGNUP_MODE_FROM_DB: Record<Db.SignupMode, SignupMode> = {
+  INVITE_ONLY: SignupMode.INVITE_ONLY,
+  OPEN: SignupMode.OPEN,
 };

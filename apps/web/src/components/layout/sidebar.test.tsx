@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { Sidebar } from "./sidebar";
 import { LATEST_CHANGELOG_VERSION } from "@/features/changelog";
-import { createClient } from "@/lib/supabase/client";
+import { signOut } from "@/lib/auth/auth-api";
 import { clearLocalUserData } from "@/lib/clear-user-data";
 import { useUiStore } from "@/lib/stores/ui-store";
 
@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   useQueryClient: () => mockQueryClient,
 }));
 vi.mock("@/lib/clear-user-data", () => ({ clearLocalUserData: vi.fn() }));
+vi.mock("@/lib/auth/auth-api", () => ({ signOut: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   usePathname: vi.fn(() => "/"),
@@ -145,10 +146,7 @@ describe("Sidebar", () => {
 
   it("signs out, clears cached user data and hard-navigates to /login", async () => {
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
-    const signOut = vi.fn().mockResolvedValue({});
-    vi.mocked(createClient).mockReturnValue({
-      auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }), signOut },
-    } as any);
+    vi.mocked(signOut).mockResolvedValue(undefined);
     try {
       render(<Sidebar />);
       openAccountMenu();
@@ -159,6 +157,21 @@ describe("Sidebar", () => {
       expect(clearLocalUserData).toHaveBeenCalledWith(mockQueryClient);
       // Hard navigation, not a client-side push, so the in-memory cache dies with the page.
       expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      assign.mockRestore();
+    }
+  });
+
+  it("still forgets the session and leaves when the sign-out request fails", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    vi.mocked(signOut).mockRejectedValue(new TypeError("offline"));
+    try {
+      render(<Sidebar />);
+      openAccountMenu();
+      fireEvent.click(screen.getAllByText("Logout")[0]!);
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+      expect(clearLocalUserData).toHaveBeenCalledWith(mockQueryClient);
     } finally {
       assign.mockRestore();
     }

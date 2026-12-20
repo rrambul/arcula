@@ -19,6 +19,7 @@ import { FundsModule } from "./modules/funds/funds.module";
 import { SummaryModule } from "./modules/summary/summary.module";
 import { PurchaseWishlistModule } from "./modules/purchase-wishlist/purchase-wishlist.module";
 import { PurchaseListsModule } from "./modules/purchase-lists/purchase-lists.module";
+import { AuthFeatureModule } from "./modules/auth/auth.module";
 import { ProfileModule } from "./modules/profile/profile.module";
 import { BudgetGroupsModule } from "./modules/budget-groups/budget-groups.module";
 import { InsightsModule } from "./modules/insights/insights.module";
@@ -57,6 +58,7 @@ import { GoogleDriveModule } from "./modules/google-drive/google-drive.module";
     PrismaModule,
     UnitOfWorkModule,
     AuthModule,
+    AuthFeatureModule,
     HealthModule,
     CategoriesModule,
     TransactionsModule,

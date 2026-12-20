@@ -24,15 +24,13 @@ COPY --from=deps /app/packages/shared-validators/node_modules ./packages/shared-
 
 COPY . .
 
-# Build-time env vars (override at build or provide via --build-arg).
-# Next inlines every NEXT_PUBLIC_* value into the client bundle at build time,
-# and Railway passes a service variable to a Docker build only when an ARG
-# declares it: a NEXT_PUBLIC_* var missing here is empty in production.
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ARG NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_SITE_URL
+# Build-time settings (override with --build-arg).
+# API_INTERNAL_URL: where the Next server reaches the API. Next writes the
+# /api/* rewrite into the build, so the default is the compose service name.
+# NEXT_PUBLIC_SENTRY_DSN: Next inlines it into the client bundle; empty = off.
+ARG API_INTERNAL_URL=http://api:3001
 ARG NEXT_PUBLIC_SENTRY_DSN
+ENV API_INTERNAL_URL=$API_INTERNAL_URL
 
 RUN pnpm run build --filter=@arcula/web...
 
@@ -41,6 +39,9 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+# The middleware asks the API whether setup is needed; it reads this at run time.
+ARG API_INTERNAL_URL=http://api:3001
+ENV API_INTERNAL_URL=$API_INTERNAL_URL
 
 # Create non-root user
 RUN addgroup --system --gid 1001 nodejs && \

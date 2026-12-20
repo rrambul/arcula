@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import compression from "compression";
+import cookieParser from "cookie-parser";
 import { json, urlencoded } from "express";
 
 /**
@@ -39,6 +40,8 @@ export function applyGlobalMiddleware(
   // to /api/receipts/scan.
   app.use(json({ limit: "8mb" }));
   app.use(urlencoded({ extended: true, limit: "8mb" }));
+  // The refresh token arrives in an httpOnly cookie (modules/auth).
+  app.use(cookieParser());
 
   // gzip responses — list/summary payloads compress well and Railway's edge
   // does not compress origin responses for us.

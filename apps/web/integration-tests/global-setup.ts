@@ -1,11 +1,8 @@
 import { chromium, type FullConfig } from "@playwright/test";
-import { readFileSync, writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
-import { startMockSupabaseServer } from "./mock-supabase-server";
 import type http from "http";
-
-const TEST_USER_EMAIL = process.env.TEST_USER_EMAIL || "test@example.com";
-const TEST_USER_PASSWORD = process.env.TEST_USER_PASSWORD || "testpassword123";
+import { TEST_USER, startMockApiServer } from "./mock-api-server";
 
 export const AUTH_STATE_PATH = join(process.cwd(), "integration-tests/.auth/user.json");
 
@@ -14,74 +11,27 @@ export function getMockServer() {
   return mockServer;
 }
 
-function loadEnvFile(filePath: string): Record<string, string> {
-  const env: Record<string, string> = {};
-  try {
-    const content = readFileSync(filePath, "utf-8");
-    content.split("\n").forEach((line) => {
-      const match = line.match(/^([^#=]+)=(.*)$/);
-      if (match) {
-        const [, key, value] = match;
-        if (key && value) {
-          env[key.trim()] = value.trim();
-        }
-      }
-    });
-  } catch {
-    // No env file: fall back to the defaults.
-  }
-  return env;
-}
-
 function writeEmptyAuthState() {
   mkdirSync(dirname(AUTH_STATE_PATH), { recursive: true });
   writeFileSync(AUTH_STATE_PATH, JSON.stringify({ cookies: [], origins: [] }));
 }
 
-async function isSupabaseReachable(url: string): Promise<boolean> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
-    await fetch(`${url}/auth/v1/settings`, { signal: controller.signal });
-    clearTimeout(timeout);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function globalSetup(config: FullConfig) {
-  const webEnv = loadEnvFile(join(process.cwd(), ".env.local"));
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || webEnv.NEXT_PUBLIC_SUPABASE_URL || "";
-
-  if (!supabaseUrl) {
-    console.warn("⚠️  NEXT_PUBLIC_SUPABASE_URL not set — auth tests will be skipped");
+  // The Next server rewrites /api/* here (API_INTERNAL_URL, default localhost:3001).
+  const port =
+    Number(new URL(process.env.API_INTERNAL_URL || "http://localhost:3001").port) || 3001;
+  try {
+    mockServer = await startMockApiServer(port);
+  } catch (err) {
+    console.warn(
+      `⚠️  Could not start the mock API on port ${port} (is a real API running?) — auth tests will be skipped:`,
+      err instanceof Error ? err.message : err,
+    );
     writeEmptyAuthState();
     return;
   }
 
-  const reachable = await isSupabaseReachable(supabaseUrl);
-
-  if (!reachable) {
-    // Start mock Supabase server on the same port the app expects
-    const url = new URL(supabaseUrl);
-    const port = parseInt(url.port, 10) || 54321;
-    try {
-      mockServer = await startMockSupabaseServer(port);
-    } catch (err) {
-      console.warn(
-        `⚠️  Could not start mock Supabase on port ${port} — auth tests will be skipped:`,
-        err instanceof Error ? err.message : err,
-      );
-      writeEmptyAuthState();
-      return;
-    }
-  } else {
-    console.log(`✓ Using real Supabase at ${supabaseUrl}`);
-  }
-
-  // Sign in via browser to capture auth cookies
+  // Sign in via browser to capture the refresh cookie.
   const baseURL = config.projects[0]?.use.baseURL || "http://localhost:3000";
   const browser = await chromium.launch();
   // Match the test projects' default locale — raw contexts inherit the system
@@ -91,8 +41,8 @@ async function globalSetup(config: FullConfig) {
 
   try {
     await page.goto(`${baseURL}/login`);
-    await page.getByLabel("Email").fill(TEST_USER_EMAIL);
-    await page.getByLabel("Password", { exact: true }).fill(TEST_USER_PASSWORD);
+    await page.getByLabel("Email").fill(TEST_USER.email);
+    await page.getByLabel("Password", { exact: true }).fill(TEST_USER.password);
     await page.getByRole("button", { name: /sign in/i }).click();
     // 30s: the dev-mode webServer compiles the dashboard route on first hit,
     // which can exceed a tighter budget under parallel load.

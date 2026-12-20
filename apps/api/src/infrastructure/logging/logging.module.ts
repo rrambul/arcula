@@ -24,12 +24,7 @@ import { AllExceptionsFilter } from "../filters/all-exceptions.filter";
             config.get("NODE_ENV") !== "production"
               ? { target: "pino-pretty", options: { colorize: true } }
               : undefined,
-          redact: [
-            "req.headers.authorization",
-            "req.headers.cookie",
-            'req.headers["x-supabase-auth"]',
-            'res.headers["set-cookie"]',
-          ],
+          redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
         },
       }),
     }),

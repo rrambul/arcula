@@ -65,6 +65,21 @@ test.describe("User Signup", () => {
     });
   });
 
+  test.describe("when user fills in a new account", () => {
+    test.beforeAll(async () => {
+      await page.goto("/signup");
+      await page.getByLabel("Your name").fill("Bia");
+      await page.getByLabel("Email").fill("newuser@example.com");
+      await page.getByLabel("Password", { exact: true }).fill("password123");
+      await page.getByLabel(/confirm/i).fill("password123");
+      await page.getByRole("button", { name: /create/i }).click();
+    });
+
+    test("signs in and opens the app", async () => {
+      await expect(page).not.toHaveURL(/\/signup/);
+    });
+  });
+
   test.afterAll(async () => {
     await context.close();
   });

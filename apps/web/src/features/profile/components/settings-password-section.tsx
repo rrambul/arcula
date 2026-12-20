@@ -4,8 +4,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
-import { authFormError, changePasswordErrorKey, changePasswordSchema } from "@/lib/auth-forms";
+import { changePassword } from "@/lib/auth/auth-api";
+import { authErrorKey, authFormError, changePasswordSchema } from "@/lib/auth-forms";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -44,25 +44,16 @@ export function SettingsPasswordSection() {
   };
 
   const handleChangePassword = handleSubmit(async ({ currentPassword, newPassword }) => {
-    const supabase = createClient();
-
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: (await supabase.auth.getUser()).data.user?.email ?? "",
-      password: currentPassword,
-    });
-
-    if (signInError) {
-      // On the field it is about, so that field reads as invalid.
-      setError("currentPassword", { message: "currentPasswordIncorrect" });
-      return;
-    }
-
-    const { error } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
-
-    if (error) {
-      setError("root", { message: tAuth(changePasswordErrorKey(error)) });
+    try {
+      await changePassword(currentPassword, newPassword);
+    } catch (error) {
+      const key = authErrorKey(error, "changePassword");
+      if (key === "errors.currentPasswordWrong") {
+        // On the field it is about, so that field reads as invalid.
+        setError("currentPassword", { message: "currentPasswordIncorrect" });
+        return;
+      }
+      setError("root", { message: tAuth(key) });
       return;
     }
 

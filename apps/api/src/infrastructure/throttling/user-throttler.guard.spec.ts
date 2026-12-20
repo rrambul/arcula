@@ -19,6 +19,7 @@ describe("UserThrottlerGuard", () => {
     const guard = makeGuard();
     const tracker = await guard.tracker({
       ip: "1.2.3.4",
+      userId: "u1",
       headers: { authorization: "Bearer secret-token" },
     });
 
@@ -29,9 +30,11 @@ describe("UserThrottlerGuard", () => {
 
   it("gives different tokens different buckets and the same token the same bucket", async () => {
     const guard = makeGuard();
-    const a1 = await guard.tracker({ ip: "1.1.1.1", headers: { authorization: "Bearer aaa" } });
-    const a2 = await guard.tracker({ ip: "9.9.9.9", headers: { authorization: "Bearer aaa" } });
-    const b = await guard.tracker({ ip: "1.1.1.1", headers: { authorization: "Bearer bbb" } });
+    const as = (ip: string, token: string) =>
+      guard.tracker({ ip, userId: "u1", headers: { authorization: `Bearer ${token}` } });
+    const a1 = await as("1.1.1.1", "aaa");
+    const a2 = await as("9.9.9.9", "aaa");
+    const b = await as("1.1.1.1", "bbb");
 
     expect(a1).toBe(a2);
     expect(a1).not.toBe(b);
@@ -47,6 +50,13 @@ describe("UserThrottlerGuard", () => {
       "ip:1.2.3.4",
     );
     expect(await guard.tracker({ ip: "1.2.3.4" })).toBe("ip:1.2.3.4");
+  });
+
+  it("keys an unauthenticated request by ip even when it carries a bearer header", async () => {
+    const guard = makeGuard();
+    expect(
+      await guard.tracker({ ip: "1.2.3.4", headers: { authorization: "Bearer made-up" } }),
+    ).toBe("ip:1.2.3.4");
   });
 
   it("never returns an empty tracker when the ip is unknown", async () => {

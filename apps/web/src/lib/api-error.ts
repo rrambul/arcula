@@ -25,3 +25,19 @@ export class ApiError extends Error {
     return this.statusCode >= 500;
   }
 }
+
+/** The error body the API sends (Nest's shape); any field may be missing. */
+interface ErrorBody {
+  message?: string | string[];
+  errors?: Record<string, string[]>;
+}
+
+/** Turns a failed response into an ApiError, keeping the request id for support. */
+export async function toApiError(response: Response): Promise<ApiError> {
+  const requestId = response.headers.get("x-request-id");
+  const body = (await response.json().catch(() => ({}))) as ErrorBody;
+  const message = Array.isArray(body.message)
+    ? body.message.join(", ")
+    : (body.message ?? `HTTP ${response.status}`);
+  return new ApiError(message, response.status, requestId, body.errors);
+}

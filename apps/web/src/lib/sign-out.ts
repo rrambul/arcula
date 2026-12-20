@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { signOut } from "@/lib/auth/auth-api";
 import { clearLocalUserData } from "@/lib/clear-user-data";
 
 /**
@@ -7,8 +7,8 @@ import { clearLocalUserData } from "@/lib/clear-user-data";
  * The hard navigation drops the in-memory QueryClient along with the page.
  */
 export async function signOutAndLeave(queryClient: QueryClient): Promise<void> {
-  const supabase = createClient();
-  await supabase.auth.signOut();
+  // Leave even when the server could not be reached: this browser forgets the session either way.
+  await signOut().catch(() => undefined);
   clearLocalUserData(queryClient);
   window.location.assign("/login");
 }

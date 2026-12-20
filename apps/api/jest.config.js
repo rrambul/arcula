@@ -6,7 +6,14 @@ module.exports = {
     "^.+\\.(t|j)s$": "ts-jest",
   },
   collectCoverageFrom: ["**/*.(t|j)s"],
-  coveragePathIgnorePatterns: ["main\\.ts$", "instrument\\.ts$", "\\.module\\.ts$", "\\.d\\.ts$"],
+  coveragePathIgnorePatterns: [
+    "main\\.ts$",
+    "cli/reset-password\\.ts$",
+    "cli/restore-backup\\.ts$",
+    "instrument\\.ts$",
+    "\\.module\\.ts$",
+    "\\.d\\.ts$",
+  ],
   coverageThreshold: {
     global: { statements: 75, branches: 75, functions: 75, lines: 75 },
   },

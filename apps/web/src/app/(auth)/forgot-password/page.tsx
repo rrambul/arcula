@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { sendResetLink } from "@/lib/send-reset-link";
+import { Button } from "@/components/ui/button";
+import { requestPasswordReset } from "@/lib/auth/auth-api";
+import { useAuthStatus } from "@/lib/auth/use-auth-status";
 import {
+  authErrorKey,
   fieldA11y,
   resetRequestSchema,
-  supabaseAuthErrorKey,
   translatedFieldError,
 } from "@/lib/auth-forms";
 import { Input } from "@/components/ui/input";
@@ -18,16 +20,13 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthFooter } from "@/components/auth/auth-footer";
 import { AuthSubmitButton } from "@/components/auth/auth-submit-button";
 import { ResetLinkSent } from "@/components/auth/reset-link-sent";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const searchParams = useSearchParams();
-  // /auth/callback sends an expired or used e-mail link here with ?error=invalid_link.
-  // The notice goes once a new link is sent.
-  const [linkExpired, setLinkExpired] = useState(
-    () => searchParams.get("error") === "invalid_link",
-  );
+  const status = useAuthStatus();
   const {
     register,
     handleSubmit,
@@ -42,16 +41,32 @@ export default function ForgotPasswordPage() {
   });
   const rootError = errors.root;
 
+  const send = (email: string) => requestPasswordReset(email, locale);
+
   const onSubmit = handleSubmit(async ({ email }) => {
-    const { error } = await sendResetLink(email);
-    if (error) {
-      setError("root", { message: t(supabaseAuthErrorKey(error)) });
-      return;
+    try {
+      await send(email);
+    } catch (error) {
+      setError("root", { message: t(authErrorKey(error, "resetRequest")) });
     }
-    setLinkExpired(false);
   });
 
   const footer = <AuthFooter href="/login" label={t("backToSignIn")} />;
+
+  // Without SMTP the server cannot mail a link: the admin makes one instead.
+  if (status.data && !status.data.emailEnabled) {
+    return (
+      <AuthShell
+        view="by-admin"
+        title={t("resetByAdminTitle")}
+        subtitle={t("resetByAdminDescription")}
+      >
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">{t("backToSignIn")}</Link>
+        </Button>
+      </AuthShell>
+    );
+  }
 
   if (sent) {
     const email = getValues("email");
@@ -63,7 +78,7 @@ export default function ForgotPasswordPage() {
         footer={footer}
       >
         <ResetLinkSent
-          onResend={() => sendResetLink(email)}
+          onResend={() => send(email)}
           onUseAnotherEmail={() => reset({ email: "" })}
         />
       </AuthShell>
@@ -78,15 +93,6 @@ export default function ForgotPasswordPage() {
         className="space-y-4"
         aria-describedby={rootError ? "reset-error" : undefined}
       >
-        {linkExpired && (
-          <p
-            role="alert"
-            className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
-          >
-            {t("linkExpired")}
-          </p>
-        )}
-
         <div className="space-y-2">
           <Label htmlFor="email">{t("email")}</Label>
           <Input

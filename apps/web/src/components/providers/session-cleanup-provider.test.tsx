@@ -1,30 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
-import { createClient } from "@/lib/supabase/client";
+import { act, render } from "@testing-library/react";
+import { UserRole } from "@arcula/shared-types";
+import { clearSession, setSession } from "@/lib/auth/session";
 import { clearLocalUserData } from "@/lib/clear-user-data";
 import { createQueryWrapper } from "@/test-utils";
 import { SessionCleanupProvider } from "./session-cleanup-provider";
 
 vi.mock("@/lib/clear-user-data", () => ({ clearLocalUserData: vi.fn() }));
 
-type AuthCallback = (event: string, session: unknown) => void;
-const auth = { callback: null as AuthCallback | null, unsubscribe: vi.fn() };
+const signIn = () =>
+  act(() =>
+    setSession({
+      accessToken: "token",
+      expiresIn: 900,
+      user: { id: "u1", email: "a@b.co", role: UserRole.MEMBER },
+    }),
+  );
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  auth.callback = null;
-  vi.mocked(createClient).mockReturnValue({
-    auth: {
-      onAuthStateChange: vi.fn((cb: AuthCallback) => {
-        auth.callback = cb;
-        return { data: { subscription: { unsubscribe: auth.unsubscribe } } };
-      }),
-    },
-  } as any);
-});
+beforeEach(() => vi.clearAllMocks());
 
 describe("SessionCleanupProvider", () => {
-  it("renders its children and subscribes to auth changes", () => {
+  it("renders its children", () => {
     const { getByText } = render(
       <SessionCleanupProvider>
         <span>child</span>
@@ -32,28 +28,39 @@ describe("SessionCleanupProvider", () => {
       { wrapper: createQueryWrapper() },
     );
     expect(getByText("child")).toBeInTheDocument();
-    expect(auth.callback).toBeTypeOf("function");
   });
 
-  it("clears the user's local data on SIGNED_OUT and only then", () => {
+  it("clears the user's local data when the session ends, and only then", () => {
     render(<SessionCleanupProvider>x</SessionCleanupProvider>, { wrapper: createQueryWrapper() });
 
-    auth.callback!("SIGNED_IN", { user: { id: "u1" } });
-    auth.callback!("TOKEN_REFRESHED", { user: { id: "u1" } });
+    signIn();
+    // A refreshed token for the same user is not a sign-out.
+    signIn();
     expect(clearLocalUserData).not.toHaveBeenCalled();
 
-    auth.callback!("SIGNED_OUT", null);
+    act(() => clearSession());
     expect(clearLocalUserData).toHaveBeenCalledTimes(1);
     expect(clearLocalUserData).toHaveBeenCalledWith(
       expect.objectContaining({ clear: expect.any(Function) }),
     );
   });
 
-  it("unsubscribes on unmount", () => {
+  it("clears for a user who was already signed in when it mounted", () => {
+    signIn();
+    render(<SessionCleanupProvider>x</SessionCleanupProvider>, { wrapper: createQueryWrapper() });
+
+    act(() => clearSession());
+    expect(clearLocalUserData).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops listening on unmount", () => {
     const { unmount } = render(<SessionCleanupProvider>x</SessionCleanupProvider>, {
       wrapper: createQueryWrapper(),
     });
+    signIn();
     unmount();
-    expect(auth.unsubscribe).toHaveBeenCalledTimes(1);
+
+    clearSession();
+    expect(clearLocalUserData).not.toHaveBeenCalled();
   });
 });

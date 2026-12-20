@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import {
-  fieldA11y,
-  newPasswordSchema,
-  supabaseAuthErrorKey,
-  translatedFieldError,
-} from "@/lib/auth-forms";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { confirmPasswordReset } from "@/lib/auth/auth-api";
+import { authErrorKey, fieldA11y, newPasswordSchema, translatedFieldError } from "@/lib/auth-forms";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/field-error";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -21,16 +18,16 @@ import { ResetLinkExpired } from "@/components/auth/reset-link-expired";
 import { useTranslations } from "next-intl";
 
 /**
- * The page needs the session the reset e-mail's link opened (/auth/callback).
- * Without one (an old tab, a direct visit) a new password can't be saved, so
+ * The reset link carries a one-time token (`?token=`). Without one, or when
+ * the server refuses it (used or expired), a new password can't be saved, so
  * the page says the link is gone and offers a new one instead of the form.
  */
-type SessionState = "checking" | "ready" | "expired";
+type LinkState = "ready" | "expired" | "done";
 
 export default function UpdatePasswordPage() {
   const t = useTranslations("auth");
-  const router = useRouter();
-  const [session, setSession] = useState<SessionState>("checking");
+  const token = useSearchParams().get("token");
+  const [link, setLink] = useState<LinkState>(token ? "ready" : "expired");
   const {
     register,
     handleSubmit,
@@ -40,47 +37,43 @@ export default function UpdatePasswordPage() {
     resolver: zodResolver(newPasswordSchema),
     defaultValues: { password: "", confirmPassword: "" },
   });
-  // Stays busy after a success, while the dashboard loads.
   const loading = isSubmitting || isSubmitSuccessful;
   const rootError = errors.root;
 
-  useEffect(() => {
-    let active = true;
-    void createClient()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (active) setSession(data.session ? "ready" : "expired");
-      })
-      .catch(() => {
-        if (active) setSession("expired");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const onSubmit = handleSubmit(async ({ password }) => {
-    const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
-
-    if (error) {
-      const key = supabaseAuthErrorKey(error);
-      // The session ran out while the form was open: show the way to a new link.
-      if (key === "errors.sessionMissing") {
-        setSession("expired");
+    if (!token) return;
+    try {
+      await confirmPasswordReset(token, password);
+    } catch (error) {
+      const key = authErrorKey(error, "resetConfirm");
+      // Used or expired: show the way to a new link.
+      if (key === "errors.resetLinkInvalid") {
+        setLink("expired");
         return;
       }
       setError("root", { message: t(key) });
       return;
     }
-
-    router.push("/");
-    router.refresh();
+    setLink("done");
   });
 
   const footer = <AuthFooter href="/login" label={t("backToSignIn")} />;
 
-  if (session === "expired") {
+  if (link === "done") {
+    return (
+      <AuthShell
+        view="done"
+        title={t("passwordUpdated")}
+        subtitle={t("passwordUpdatedDescription")}
+      >
+        <Button asChild className="w-full">
+          <Link href="/login">{t("signIn")}</Link>
+        </Button>
+      </AuthShell>
+    );
+  }
+
+  if (link === "expired") {
     return (
       <AuthShell
         view="expired"
@@ -144,8 +137,6 @@ export default function UpdatePasswordPage() {
 
         <AuthSubmitButton
           loading={loading}
-          // Disabled until the reset session is confirmed.
-          disabled={session === "checking"}
           label={t("updatePassword")}
           loadingLabel={t("updating")}
         />

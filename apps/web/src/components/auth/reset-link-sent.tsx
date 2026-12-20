@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import type { SupabaseAuthErrorLike } from "@/lib/auth-forms";
 import { AuthResendButton } from "./auth-resend-button";
 import { AuthSentNotice } from "./auth-sent-notice";
 
@@ -11,7 +10,7 @@ export function ResetLinkSent({
   onResend,
   onUseAnotherEmail,
 }: {
-  onResend: () => Promise<{ error: SupabaseAuthErrorLike | null }>;
+  onResend: () => Promise<void>;
   onUseAnotherEmail: () => void;
 }) {
   const t = useTranslations("auth");

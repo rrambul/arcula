@@ -1,87 +1,36 @@
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import {
-  fieldA11y,
-  signUpSchema,
-  supabaseAuthErrorKey,
-  translatedFieldError,
-} from "@/lib/auth-forms";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
-import { PasswordInput } from "@/components/ui/password-input";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { signUp } from "@/lib/auth/auth-api";
+import { useAuthStatus } from "@/lib/auth/use-auth-status";
+import { Button } from "@/components/ui/button";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthFooter } from "@/components/auth/auth-footer";
-import { AuthSubmitButton } from "@/components/auth/auth-submit-button";
-import { SignupConfirmEmail } from "@/components/auth/signup-confirm-email";
-import { useTranslations } from "next-intl";
-
-const EMPTY = { email: "", password: "", confirmPassword: "" };
-
-const callbackUrl = () => `${window.location.origin}/auth/callback`;
+import { NewAccountForm } from "@/components/auth/new-account-form";
 
 export default function SignupPage() {
   const router = useRouter();
   const t = useTranslations("auth");
-  // Set when Supabase made the account but wants the e-mail confirmed before a session.
-  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    setError,
-    reset,
-    formState: { errors, isSubmitting, isSubmitSuccessful },
-  } = useForm({ resolver: zodResolver(signUpSchema), defaultValues: EMPTY });
-  // Stays busy after a success, while the dashboard loads.
-  const loading = isSubmitting || (isSubmitSuccessful && !confirmEmail);
-  const rootError = errors.root;
-
-  const onSubmit = handleSubmit(async ({ email, password }) => {
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: callbackUrl() },
-    });
-
-    if (error) {
-      const key = supabaseAuthErrorKey(error);
-      setError("root", { type: key, message: t(key) });
-      return;
-    }
-
-    // With e-mail confirmation on, there is no session yet: "/" would only show the landing.
-    if (!data.session) {
-      setConfirmEmail(email);
-      return;
-    }
-    router.push("/");
-    router.refresh();
-  });
+  // /invite/<token> forwards here with the token, so the link works signed out.
+  const inviteToken = useSearchParams().get("invite") ?? undefined;
+  const status = useAuthStatus();
 
   const footer = <AuthFooter prompt={t("alreadyHaveAccount")} href="/login" label={t("signIn")} />;
 
-  if (confirmEmail) {
+  // Without an invite, sign-up is only for installs whose admin opened it.
+  if (!inviteToken && status.data && !status.data.signupOpen) {
     return (
       <AuthShell
-        view="confirm"
-        title={t("confirmEmailTitle")}
-        subtitle={t("confirmEmailDescription", { email: confirmEmail })}
+        view="invite-only"
+        title={t("inviteOnlyTitle")}
+        subtitle={t("inviteOnlyDescription")}
         footer={footer}
       >
-        <SignupConfirmEmail
-          email={confirmEmail}
-          redirectTo={callbackUrl()}
-          onUseAnotherEmail={() => {
-            setConfirmEmail(null);
-            reset(EMPTY);
-          }}
-        />
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">{t("backToSignIn")}</Link>
+        </Button>
       </AuthShell>
     );
   }
@@ -90,70 +39,19 @@ export default function SignupPage() {
     <AuthShell
       view="form"
       title={t("createAccount")}
-      subtitle={t("createAccountDescription")}
+      subtitle={inviteToken ? t("invitedDescription") : t("createAccountDescription")}
       footer={footer}
     >
-      <form
-        onSubmit={onSubmit}
-        noValidate
-        className="space-y-4"
-        aria-describedby={rootError ? "signup-error" : undefined}
-      >
-        <div className="space-y-2">
-          <Label htmlFor="email">{t("email")}</Label>
-          <Input
-            id="email"
-            type="email"
-            placeholder={t("emailPlaceholder")}
-            {...register("email")}
-            required
-            autoComplete="email"
-            {...fieldA11y("email", errors.email, rootError?.type === "errors.userAlreadyExists")}
-          />
-          <FieldError id="email-error" error={translatedFieldError(errors.email, t)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">{t("password")}</Label>
-          <PasswordInput
-            id="password"
-            placeholder={t("minChars")}
-            {...register("password")}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            {...fieldA11y("password", errors.password, rootError?.type === "errors.weakPassword")}
-          />
-          <FieldError id="password-error" error={translatedFieldError(errors.password, t)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirmPassword">{t("confirmPassword")}</Label>
-          <PasswordInput
-            id="confirmPassword"
-            placeholder={t("confirmPasswordPlaceholder")}
-            {...register("confirmPassword")}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            {...fieldA11y("confirmPassword", errors.confirmPassword)}
-          />
-          <FieldError
-            id="confirmPassword-error"
-            error={translatedFieldError(errors.confirmPassword, t)}
-          />
-        </div>
-
-        {rootError && (
-          <p id="signup-error" className="text-sm text-destructive" role="alert">
-            {rootError.message}
-          </p>
-        )}
-
-        <AuthSubmitButton
-          loading={loading}
-          label={t("createAccount")}
-          loadingLabel={t("creatingAccount")}
-        />
-      </form>
+      <NewAccountForm
+        form="signup"
+        submitLabel={t("createAccount")}
+        loadingLabel={t("creatingAccount")}
+        onCreate={async (values) => {
+          await signUp({ ...values, inviteToken });
+          router.push("/");
+          router.refresh();
+        }}
+      />
     </AuthShell>
   );
 }

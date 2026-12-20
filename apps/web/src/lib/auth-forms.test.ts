@@ -1,15 +1,15 @@
 import { describe, it, expect } from "vitest";
 import type { FieldErrors } from "react-hook-form";
+import { ApiError } from "./api-error";
 import {
+  authErrorKey,
   authFormError,
-  changePasswordErrorKey,
   changePasswordSchema,
   fieldA11y,
   newPasswordSchema,
   resetRequestSchema,
   signInSchema,
   signUpSchema,
-  supabaseAuthErrorKey,
   translatedFieldError,
 } from "./auth-forms";
 
@@ -42,22 +42,28 @@ describe("newPasswordSchema", () => {
 });
 
 describe("signUpSchema", () => {
-  it("checks the password like the reset form, and keeps the email", () => {
-    const ok = signUpSchema.safeParse({
-      email: "a@b.co",
-      password: "12345678",
-      confirmPassword: "12345678",
-    });
-    expect(ok.success && ok.data.email).toBe("a@b.co");
-    expect(
-      issues(
-        signUpSchema.safeParse({
-          email: "a@b.co",
-          password: "12345678",
-          confirmPassword: "x2345678",
-        }),
-      ),
-    ).toEqual([["confirmPassword", "passwordsDoNotMatch"]]);
+  const valid = {
+    displayName: "  Sam  ",
+    email: "a@b.co",
+    password: "12345678",
+    confirmPassword: "12345678",
+  };
+
+  it("checks the password like the reset form, and keeps the trimmed name and email", () => {
+    const ok = signUpSchema.safeParse(valid);
+    expect(ok.success && ok.data).toMatchObject({ displayName: "Sam", email: "a@b.co" });
+    expect(issues(signUpSchema.safeParse({ ...valid, confirmPassword: "x2345678" }))).toEqual([
+      ["confirmPassword", "passwordsDoNotMatch"],
+    ]);
+  });
+
+  it("asks for a name of at most 100 characters", () => {
+    expect(issues(signUpSchema.safeParse({ ...valid, displayName: "   " }))).toEqual([
+      ["displayName", "displayNameRequired"],
+    ]);
+    expect(issues(signUpSchema.safeParse({ ...valid, displayName: "x".repeat(101) }))).toEqual([
+      ["displayName", "displayNameTooLong"],
+    ]);
   });
 });
 
@@ -174,63 +180,55 @@ describe("translatedFieldError", () => {
   });
 });
 
-describe("supabaseAuthErrorKey", () => {
+describe("authErrorKey", () => {
+  const refused = (status: number, message = "English text") => new ApiError(message, status, null);
+
   it.each([
-    ["invalid_credentials", "errors.invalidCredentials"],
-    ["email_not_confirmed", "errors.emailNotConfirmed"],
-    ["user_already_exists", "errors.userAlreadyExists"],
-    ["email_exists", "errors.userAlreadyExists"],
-    ["weak_password", "errors.weakPassword"],
-    ["same_password", "errors.samePassword"],
-    ["over_email_send_rate_limit", "errors.rateLimited"],
-    ["over_request_rate_limit", "errors.rateLimited"],
-    ["session_not_found", "errors.sessionMissing"],
-    ["email_address_invalid", "errors.invalidEmail"],
-  ])("maps the code %s", (code, key) => {
-    expect(supabaseAuthErrorKey({ code, message: "English text" })).toBe(key);
+    ["login", 401, "errors.invalidCredentials"],
+    ["login", 403, "errors.accountDisabled"],
+    ["signup", 400, "errors.inviteInvalid"],
+    ["signup", 403, "errors.inviteRequired"],
+    ["signup", 409, "errors.userAlreadyExists"],
+    ["setup", 409, "errors.alreadySetUp"],
+    ["resetConfirm", 400, "errors.resetLinkInvalid"],
+    ["changePassword", 401, "errors.sessionExpired"],
+    ["changePassword", 403, "errors.currentPasswordWrong"],
+  ] as const)("reads %s's %i as %s", (form, status, key) => {
+    expect(authErrorKey(refused(status), form)).toBe(key);
   });
 
-  it("maps errors that carry only a name", () => {
-    expect(supabaseAuthErrorKey({ name: "AuthSessionMissingError" })).toBe("errors.sessionMissing");
-    expect(supabaseAuthErrorKey({ name: "AuthRetryableFetchError" })).toBe("errors.network");
+  it("reads a status the way each form means it", () => {
+    // The same 409 is a taken email on sign-up and a finished setup on /setup.
+    expect(authErrorKey(refused(409), "signup")).toBe("errors.userAlreadyExists");
+    expect(authErrorKey(refused(409), "setup")).toBe("errors.alreadySetUp");
+    // A 401 while changing the password is an expired sign-in, never "wrong password".
+    expect(authErrorKey(refused(401), "changePassword")).toBe("errors.sessionExpired");
   });
 
-  it("knows a wrong password from an older server by its text", () => {
-    expect(supabaseAuthErrorKey({ message: "Invalid login credentials" })).toBe(
-      "errors.invalidCredentials",
+  it("knows an invite for another email by the API's message", () => {
+    expect(
+      authErrorKey(refused(400, "This invite is for a different email address"), "signup"),
+    ).toBe("errors.inviteEmailMismatch");
+    // Only sign-up has invites.
+    expect(authErrorKey(refused(400, "different email"), "resetConfirm")).toBe(
+      "errors.resetLinkInvalid",
     );
   });
 
-  it("falls back to the generic message, never Supabase's own", () => {
-    expect(supabaseAuthErrorKey({ code: "something_new", message: "Boom" })).toBe("errors.generic");
-    expect(supabaseAuthErrorKey({})).toBe("errors.generic");
-  });
-});
-
-describe("changePasswordErrorKey", () => {
-  it("never shows the reset-link text: a missing session means the sign-in expired", () => {
-    expect(changePasswordErrorKey({ name: "AuthSessionMissingError" })).toBe(
-      "errors.sessionExpired",
-    );
-    expect(changePasswordErrorKey({ code: "session_not_found" })).toBe("errors.sessionExpired");
-    expect(changePasswordErrorKey({ code: "session_expired" })).toBe("errors.sessionExpired");
+  it("says a rate limit on every form", () => {
+    for (const form of ["login", "signup", "resetRequest", "changePassword"] as const) {
+      expect(authErrorKey(refused(429), form)).toBe("errors.rateLimited");
+    }
   });
 
-  it.each([
-    ["weak_password", "errors.weakPassword"],
-    ["same_password", "errors.samePassword"],
-    ["over_request_rate_limit", "errors.rateLimited"],
-  ])("keeps the password-change message for %s", (code, key) => {
-    expect(changePasswordErrorKey({ code })).toBe(key);
+  it("calls anything that never got an answer a network error", () => {
+    expect(authErrorKey(new TypeError("Failed to fetch"), "login")).toBe("errors.network");
+    expect(authErrorKey("boom", "signup")).toBe("errors.network");
   });
 
-  it("keeps the network message", () => {
-    expect(changePasswordErrorKey({ name: "AuthRetryableFetchError" })).toBe("errors.network");
-  });
-
-  it("turns messages written for other forms into the generic one", () => {
-    expect(changePasswordErrorKey({ code: "email_exists" })).toBe("errors.generic");
-    expect(changePasswordErrorKey({ code: "invalid_credentials" })).toBe("errors.generic");
-    expect(changePasswordErrorKey({ code: "something_new" })).toBe("errors.generic");
+  it("falls back to the generic message, never the API's own", () => {
+    expect(authErrorKey(refused(500, "Internal server error"), "login")).toBe("errors.generic");
+    expect(authErrorKey(refused(400), "resetRequest")).toBe("errors.generic");
+    expect(authErrorKey(refused(401), "signup")).toBe("errors.generic");
   });
 });

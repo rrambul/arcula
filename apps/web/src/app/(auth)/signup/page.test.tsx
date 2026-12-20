@@ -1,26 +1,41 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { signUp } from "@/lib/auth/auth-api";
+import { useAuthStatus } from "@/lib/auth/use-auth-status";
+import { useQueryLoadingStub, useQueryStub } from "@/test-utils";
 import SignupPage from "./page";
-import { mockSupabaseAuth } from "../auth-test-helpers";
+import { apiError, makeAuthStatus } from "../auth-test-helpers";
 
-const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
+const { push, refresh, search } = vi.hoisted(() => ({
+  push: vi.fn(),
+  refresh: vi.fn(),
+  search: { value: "" },
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh }),
+  useSearchParams: () => new URLSearchParams(search.value),
+}));
+vi.mock("@/lib/auth/auth-api", () => ({ signUp: vi.fn() }));
+vi.mock("@/lib/auth/use-auth-status", () => ({ useAuthStatus: vi.fn() }));
+const mockSignUp = vi.mocked(signUp);
+const mockUseAuthStatus = vi.mocked(useAuthStatus);
 
-function fill(password: string, confirm: string, email = "a@b.co") {
+function fill(password: string, confirm: string, email = "a@b.co", name = "Sam") {
+  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: name } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
   fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: confirm } });
   fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!);
 }
 
-const withSession = { data: { session: { access_token: "t" } }, error: null };
-
 describe("SignupPage", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search.value = "";
+    mockUseAuthStatus.mockReturnValue(useQueryStub(makeAuthStatus()) as never);
+  });
 
-  it("does not call Supabase when the passwords differ, and marks only the confirmation", async () => {
-    const signUp = vi.fn();
-    mockSupabaseAuth({ signUp });
+  it("does not call the API when the passwords differ, and marks only the confirmation", async () => {
     render(<SignupPage />);
 
     fill("12345678", "87654321");
@@ -32,11 +47,10 @@ describe("SignupPage", () => {
     expect(screen.getByLabelText("Confirm password")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
     expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
-    expect(signUp).not.toHaveBeenCalled();
+    expect(mockSignUp).not.toHaveBeenCalled();
   });
 
   it("reports a short password under the password field", async () => {
-    mockSupabaseAuth({ signUp: vi.fn() });
     render(<SignupPage />);
 
     fill("123", "456");
@@ -47,65 +61,67 @@ describe("SignupPage", () => {
     );
   });
 
-  it("checks the e-mail in the app's words", async () => {
-    mockSupabaseAuth({ signUp: vi.fn() });
+  it("checks the e-mail and the name in the app's words", async () => {
     render(<SignupPage />);
 
-    fill("12345678", "12345678", "");
+    fill("12345678", "12345678", "", "  ");
 
     expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
+    expect(screen.getByText("Enter your name.")).toHaveAttribute("id", "displayName-error");
+    expect(mockSignUp).not.toHaveBeenCalled();
   });
 
-  it("signs up with the email callback and goes to the dashboard", async () => {
-    const signUp = vi.fn().mockResolvedValue(withSession);
-    mockSupabaseAuth({ signUp });
+  it("signs up with the name and goes to the dashboard", async () => {
+    mockSignUp.mockResolvedValue({} as never);
     render(<SignupPage />);
 
+    expect(screen.getByText("Start managing your personal finances")).toBeInTheDocument();
     fill("12345678", "12345678");
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
-    expect(signUp).toHaveBeenCalledWith({
+    expect(refresh).toHaveBeenCalled();
+    expect(mockSignUp).toHaveBeenCalledWith({
+      displayName: "Sam",
       email: "a@b.co",
       password: "12345678",
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      inviteToken: undefined,
     });
   });
 
-  it("asks to confirm the e-mail when Supabase opens no session yet", async () => {
-    const resend = vi.fn().mockResolvedValue({ error: null });
-    mockSupabaseAuth({
-      signUp: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
-      resend,
-    });
+  it("sends the invite token from the link and says the visitor was invited", async () => {
+    search.value = "invite=tok-123";
+    mockUseAuthStatus.mockReturnValue(useQueryStub(makeAuthStatus({ signupOpen: false })) as never);
+    mockSignUp.mockResolvedValue({} as never);
     render(<SignupPage />);
 
+    expect(
+      screen.getByText("You were invited to this install. Create your account to start."),
+    ).toBeInTheDocument();
     fill("12345678", "12345678");
 
-    const heading = await screen.findByRole("heading", { name: "Confirm your email" });
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByText(/We sent a link to a@b\.co/)).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Resend email" }));
     await waitFor(() =>
-      expect(resend).toHaveBeenCalledWith({
-        type: "signup",
-        email: "a@b.co",
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-      }),
+      expect(mockSignUp).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: "tok-123" })),
     );
-
-    fireEvent.click(screen.getByRole("button", { name: "Use another email" }));
-    expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 
-  it("translates the server's error", async () => {
-    mockSupabaseAuth({
-      signUp: vi.fn().mockResolvedValue({
-        data: { session: null },
-        error: { code: "user_already_exists", message: "User already registered" },
-      }),
-    });
+  it("without an invite on an invite-only install, explains instead of showing the form", () => {
+    mockUseAuthStatus.mockReturnValue(useQueryStub(makeAuthStatus({ signupOpen: false })) as never);
+    render(<SignupPage />);
+
+    expect(screen.getByRole("heading", { name: "Sign-up needs an invite" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/login");
+    expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+  });
+
+  it("shows the form while the install's status loads", () => {
+    mockUseAuthStatus.mockReturnValue(useQueryLoadingStub() as never);
+    render(<SignupPage />);
+
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  it("translates an existing account and marks the email", async () => {
+    mockSignUp.mockRejectedValue(apiError(409, "Email already registered"));
     render(<SignupPage />);
 
     fill("12345678", "12345678");
@@ -113,7 +129,35 @@ describe("SignupPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "An account with this email already exists.",
     );
+    expect(screen.queryByText("Email already registered")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [apiError(403), "You need an invite link to sign up."],
+    [apiError(400, "Invite expired"), "This invite link is not valid or has expired."],
+  ])("translates invite refusals (%#)", async (error, text) => {
+    mockSignUp.mockRejectedValue(error);
+    render(<SignupPage />);
+
+    fill("12345678", "12345678");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("marks the email when the invite is for another address", async () => {
+    search.value = "invite=tok";
+    mockSignUp.mockRejectedValue(apiError(400, "This invite is for a different email"));
+    render(<SignupPage />);
+
+    fill("12345678", "12345678");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This invite is for a different email address.",
+    );
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
   });
 });

@@ -1,0 +1,128 @@
+import type { AuthSession, AuthUser } from "@arcula/shared-types";
+import { toApiError } from "@/lib/api-error";
+
+/**
+ * The browser side of a session. The access token lives only in this module's
+ * memory: JavaScript on the page never sees the refresh token, which travels
+ * in an httpOnly cookie, and a reload gets a fresh access token from it.
+ */
+
+/** Refresh this long before the access token expires, so a request never races the expiry. */
+const EXPIRY_MARGIN_MS = 30_000;
+const LOCK_NAME = "arcula-auth-refresh";
+const CHANNEL_NAME = "arcula-auth";
+
+let accessToken: string | null = null;
+let expiresAt = 0;
+let currentUser: AuthUser | null = null;
+/** Set once a refresh has answered, so "no user" can mean "signed out" and not "not asked yet". */
+let known = false;
+let inFlight: Promise<AuthSession | null> | null = null;
+const listeners = new Set<() => void>();
+let channel: BroadcastChannel | null = null;
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+function broadcast(): BroadcastChannel | null {
+  if (channel || typeof BroadcastChannel === "undefined") return channel;
+  channel = new BroadcastChannel(CHANNEL_NAME);
+  // Another tab signed out: this tab's token belongs to the same session, so drop it too.
+  channel.onmessage = (event: MessageEvent) => {
+    if (event.data === "signed-out") forget();
+  };
+  return channel;
+}
+
+function forget(): void {
+  const hadUser = currentUser !== null;
+  accessToken = null;
+  expiresAt = 0;
+  currentUser = null;
+  known = true;
+  if (hadUser) notify();
+}
+
+/** Keeps a session the API just answered (setup, sign-up, login or refresh). */
+export function setSession(session: AuthSession): void {
+  accessToken = session.accessToken;
+  expiresAt = Date.now() + session.expiresIn * 1000;
+  currentUser = session.user;
+  known = true;
+  broadcast();
+  notify();
+}
+
+/** Forgets the session here and in every other tab of this browser. */
+export function clearSession(): void {
+  forget();
+  broadcast()?.postMessage("signed-out");
+}
+
+export function getUser(): AuthUser | null {
+  return currentUser;
+}
+
+/** False until the first refresh answered: the user may still turn out to be signed in. */
+export function isSessionKnown(): boolean {
+  return known;
+}
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+async function requestRefresh(): Promise<AuthSession | null> {
+  const response = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
+  if (response.status === 401) {
+    forget();
+    return null;
+  }
+  if (!response.ok) throw await toApiError(response);
+  const session = (await response.json()) as AuthSession;
+  setSession(session);
+  return session;
+}
+
+/**
+ * Trades the refresh cookie for a new access token. One at a time per tab
+ * (callers share the request in flight) and across tabs (a Web Lock): each
+ * refresh rotates the cookie, and two tabs sending the same cookie at once
+ * would be refused as a replay.
+ */
+export function refreshSession(): Promise<AuthSession | null> {
+  inFlight ??= (async () => {
+    try {
+      // Web Locks exist only on secure origins (HTTPS or localhost); plain HTTP falls back.
+      const locks =
+        typeof navigator !== "undefined"
+          ? (navigator.locks as LockManager | null | undefined)
+          : undefined;
+      if (locks) return await locks.request(LOCK_NAME, requestRefresh);
+      return await requestRefresh();
+    } finally {
+      inFlight = null;
+    }
+  })();
+  return inFlight;
+}
+
+/** A valid access token, refreshed first when it is missing or about to expire. Null when signed out. */
+export async function getAccessToken(): Promise<string | null> {
+  if (accessToken && Date.now() < expiresAt - EXPIRY_MARGIN_MS) return accessToken;
+  return (await refreshSession())?.accessToken ?? null;
+}
+
+/** Test-only: back to a fresh page load. */
+export function resetSessionForTests(): void {
+  accessToken = null;
+  expiresAt = 0;
+  currentUser = null;
+  known = false;
+  inFlight = null;
+  listeners.clear();
+  channel?.close();
+  channel = null;
+}

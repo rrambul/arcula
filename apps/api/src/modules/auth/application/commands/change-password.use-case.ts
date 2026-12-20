@@ -1,0 +1,43 @@
+import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { ChangePasswordInput } from "@arcula/shared-validators";
+import {
+  USER_REPOSITORY,
+  type IUserRepository,
+} from "../../domain/repositories/user.repository.interface";
+import {
+  REFRESH_TOKEN_REPOSITORY,
+  type IRefreshTokenRepository,
+} from "../../domain/repositories/refresh-token.repository.interface";
+import { PASSWORD_HASHER, type IPasswordHasher } from "../ports/password-hasher.interface";
+import { hashToken } from "../tokens";
+
+/** Sets a new password and signs out every other session; this one stays signed in. */
+@Injectable()
+export class ChangePasswordUseCase {
+  constructor(
+    @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
+    @Inject(REFRESH_TOKEN_REPOSITORY) private readonly refreshTokens: IRefreshTokenRepository,
+    @Inject(PASSWORD_HASHER) private readonly hasher: IPasswordHasher,
+  ) {}
+
+  async execute(
+    userId: string,
+    input: ChangePasswordInput,
+    currentRefreshToken: string | undefined,
+  ): Promise<void> {
+    const user = await this.users.findById(userId);
+    if (!user) throw new NotFoundException("User not found");
+
+    if (!(await this.hasher.verify(user.passwordHash, input.currentPassword))) {
+      throw new ForbiddenException("Your current password is not right.");
+    }
+
+    await this.users.updatePasswordHash(userId, await this.hasher.hash(input.newPassword));
+
+    const current = currentRefreshToken
+      ? await this.refreshTokens.findByHash(hashToken(currentRefreshToken))
+      : null;
+    const keepFamily = current?.userId === userId ? current.familyId : undefined;
+    await this.refreshTokens.revokeAllForUser(userId, new Date(), keepFamily);
+  }
+}

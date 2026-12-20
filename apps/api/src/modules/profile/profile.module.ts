@@ -22,5 +22,6 @@ import { GoogleDriveModule } from "../google-drive/google-drive.module";
     DeleteAccountUseCase,
     ExportDataUseCase,
   ],
+  exports: [DeleteAccountUseCase],
 })
 export class ProfileModule {}

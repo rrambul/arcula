@@ -3,11 +3,14 @@ import type { ReactNode } from "react";
 import { expect, afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import * as matchers from "@testing-library/jest-dom/matchers";
+import { resetSessionForTests } from "@/lib/auth/session";
 
 expect.extend(matchers);
 
 afterEach(() => {
   cleanup();
+  // The session store is module state: each test starts signed out and not yet asked.
+  resetSessionForTests();
 });
 
 // jsdom has no layout, so no scrollIntoView; the sidebar scrolls the current page into view.
@@ -141,19 +144,3 @@ vi.mock("@/features/guides/tour/tour-provider", async () => {
     })),
   };
 });
-
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: vi.fn(() => ({
-    auth: {
-      getSession: vi.fn().mockResolvedValue({
-        data: { session: null },
-        error: null,
-      }),
-      getUser: vi.fn().mockResolvedValue({
-        data: { user: null },
-        error: null,
-      }),
-      signOut: vi.fn().mockResolvedValue({}),
-    },
-  })),
-}));

@@ -13,7 +13,7 @@ test.describe("Password reset flow", () => {
     await expect(page.getByRole("button", { name: /send reset link/i })).toBeVisible();
   });
 
-  test("update-password without a reset session offers a new link", async ({ page }) => {
+  test("update-password without a token offers a new link", async ({ page }) => {
     await page.goto("/update-password");
     await expect(page.getByRole("heading", { name: /this link no longer works/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /request a new link/i })).toHaveAttribute(
@@ -22,8 +22,20 @@ test.describe("Password reset flow", () => {
     );
   });
 
-  test("an expired e-mail link explains itself on the reset form", async ({ page }) => {
-    await page.goto("/forgot-password?error=invalid_link");
-    await expect(page.getByText(/expired or was already used/i)).toBeVisible();
+  test("a reset link sets the new password and offers to sign in", async ({ page }) => {
+    await page.goto("/update-password?token=valid-token");
+    await page.getByLabel("New password").fill("a brand new password");
+    await page.getByLabel(/confirm/i).fill("a brand new password");
+    await page.getByRole("button", { name: /update password/i }).click();
+    await expect(page.getByRole("heading", { name: /password updated/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
+  });
+
+  test("a used or expired reset link offers a new one", async ({ page }) => {
+    await page.goto("/update-password?token=used-token");
+    await page.getByLabel("New password").fill("a brand new password");
+    await page.getByLabel(/confirm/i).fill("a brand new password");
+    await page.getByRole("button", { name: /update password/i }).click();
+    await expect(page.getByRole("heading", { name: /this link no longer works/i })).toBeVisible();
   });
 });

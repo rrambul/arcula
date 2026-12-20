@@ -1,43 +1,28 @@
-import { createClient } from "@/lib/supabase/client";
-import { ApiError } from "./api-error";
+import { toApiError } from "./api-error";
+import { getAccessToken, refreshSession } from "./auth/session";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+/**
+ * Calls the API on this same origin: Next rewrites `/api/*` to the API server,
+ * so the refresh cookie is first-party and no CORS is involved.
+ */
+async function send(path: string, init: RequestInit): Promise<Response> {
+  const request = (token: string | null) =>
+    fetch(`/api${path}`, {
+      ...init,
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
 
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const supabase = createClient();
+  const response = await request(await getAccessToken());
+  if (response.status !== 401) return response;
 
-  let token: string | undefined;
-
-  const { data: sessionData } = await supabase.auth.getSession();
-  token = sessionData.session?.access_token;
-
-  if (!token) {
-    const { data: userData } = await supabase.auth.getUser();
-    if (userData.user) {
-      const { data: refreshedSession } = await supabase.auth.getSession();
-      token = refreshedSession.session?.access_token;
-    }
-  }
-
-  return {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
-
-/** The error body the API sends (Nest's shape); any field may be missing. */
-interface ErrorBody {
-  message?: string | string[];
-  errors?: Record<string, string[]>;
-}
-
-async function toApiError(response: Response): Promise<ApiError> {
-  const requestId = response.headers.get("x-request-id");
-  const body = (await response.json().catch(() => ({}))) as ErrorBody;
-  const message = Array.isArray(body.message)
-    ? body.message.join(", ")
-    : (body.message ?? `HTTP ${response.status}`);
-  return new ApiError(message, response.status, requestId, body.errors);
+  // The token can expire between the check and the server (a sleeping laptop):
+  // refresh once and retry. A second 401 means the session really ended.
+  const refreshed = await refreshSession();
+  return refreshed ? request(refreshed.accessToken) : response;
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
@@ -49,37 +34,19 @@ async function handleResponse<T>(response: Response): Promise<T> {
 
 export const apiClient = {
   async get<T>(path: string): Promise<T> {
-    const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/api${path}`, { headers });
-    return handleResponse<T>(response);
+    return handleResponse<T>(await send(path, {}));
   },
 
   async post<T>(path: string, body: unknown): Promise<T> {
-    const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/api${path}`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-    });
-    return handleResponse<T>(response);
+    return handleResponse<T>(await send(path, { method: "POST", body: JSON.stringify(body) }));
   },
 
   async patch<T>(path: string, body: unknown): Promise<T> {
-    const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/api${path}`, {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify(body),
-    });
-    return handleResponse<T>(response);
+    return handleResponse<T>(await send(path, { method: "PATCH", body: JSON.stringify(body) }));
   },
 
   async delete(path: string): Promise<void> {
-    const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/api${path}`, {
-      method: "DELETE",
-      headers,
-    });
+    const response = await send(path, { method: "DELETE" });
     if (!response.ok) {
       throw await toApiError(response);
     }

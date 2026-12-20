@@ -5,6 +5,7 @@ import {
 } from "../../domain/repositories/profile.repository.interface";
 import { AUTH_USERS, type IAuthUsers } from "../../domain/repositories/auth-users.interface";
 import { DisconnectDriveUseCase } from "../../../google-drive/application/commands/disconnect-drive.use-case";
+import { ActiveUsers } from "../../../../infrastructure/auth/active-users";
 
 @Injectable()
 export class DeleteAccountUseCase {
@@ -16,6 +17,7 @@ export class DeleteAccountUseCase {
     @Inject(AUTH_USERS)
     private readonly authUsers: IAuthUsers,
     private readonly disconnectDrive: DisconnectDriveUseCase,
+    private readonly activeUsers: ActiveUsers,
   ) {}
 
   async execute(userId: string) {
@@ -44,5 +46,7 @@ export class DeleteAccountUseCase {
     // One statement: deleting the login cascades to the profile, every row the
     // user owns and every session, so no deletion is ever left half-done.
     await this.authUsers.delete(userId);
+    // The guard's cache would otherwise accept the user's access token for a few more seconds.
+    this.activeUsers.forget(userId);
   }
 }

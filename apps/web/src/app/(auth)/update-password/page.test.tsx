@@ -1,98 +1,94 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { confirmPasswordReset } from "@/lib/auth/auth-api";
 import UpdatePasswordPage from "./page";
-import { mockSupabaseAuth } from "../auth-test-helpers";
+import { apiError } from "../auth-test-helpers";
 
-const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
+const { search } = vi.hoisted(() => ({ search: { value: "" } }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(search.value),
+}));
+vi.mock("@/lib/auth/auth-api", () => ({ confirmPasswordReset: vi.fn() }));
+const mockConfirm = vi.mocked(confirmPasswordReset);
 
-const withSession = () =>
-  vi.fn().mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
-const withoutSession = () => vi.fn().mockResolvedValue({ data: { session: null }, error: null });
-
-async function fill(password: string, confirm: string) {
-  // The submit button waits for the reset session check.
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Update password" })).toBeEnabled(),
-  );
+function fill(password: string, confirm: string) {
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: password } });
   fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: confirm } });
   fireEvent.submit(screen.getByRole("button", { name: "Update password" }).closest("form")!);
 }
 
-describe("UpdatePasswordPage", () => {
-  beforeEach(() => vi.clearAllMocks());
+async function expectLinkGone() {
+  expect(
+    await screen.findByRole("heading", { name: "This link no longer works" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Request a new link" })).toHaveAttribute(
+    "href",
+    "/forgot-password",
+  );
+  expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/login");
+  expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+}
 
-  it("rejects a mismatch without calling Supabase", async () => {
-    const updateUser = vi.fn();
-    mockSupabaseAuth({ updateUser, getSession: withSession() });
+describe("UpdatePasswordPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search.value = "token=reset-tok";
+  });
+
+  it("rejects a mismatch without calling the API", async () => {
     render(<UpdatePasswordPage />);
 
-    await fill("12345678", "12345679");
+    fill("12345678", "12345679");
 
     expect(await screen.findByText("Passwords do not match")).toHaveAttribute(
       "id",
       "confirmPassword-error",
     );
-    expect(updateUser).not.toHaveBeenCalled();
+    expect(mockConfirm).not.toHaveBeenCalled();
   });
 
-  it("updates the password and goes to the dashboard", async () => {
-    const updateUser = vi.fn().mockResolvedValue({ error: null });
-    mockSupabaseAuth({ updateUser, getSession: withSession() });
+  it("saves the password with the link's token, then asks to sign in again", async () => {
+    mockConfirm.mockResolvedValue(undefined);
     render(<UpdatePasswordPage />);
 
-    await fill("12345678", "12345678");
+    fill("12345678", "12345678");
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
-    expect(updateUser).toHaveBeenCalledWith({ password: "12345678" });
-  });
-
-  it("translates the server's error", async () => {
-    mockSupabaseAuth({
-      getSession: withSession(),
-      updateUser: vi.fn().mockResolvedValue({
-        error: { code: "same_password", message: "Same password" },
-      }),
-    });
-    render(<UpdatePasswordPage />);
-
-    await fill("12345678", "12345678");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Your new password must be different from the current one.",
-    );
-  });
-
-  it("without a reset session, offers a new link instead of the form", async () => {
-    mockSupabaseAuth({ getSession: withoutSession(), updateUser: vi.fn() });
-    render(<UpdatePasswordPage />);
-
-    expect(
-      await screen.findByRole("heading", { name: "This link no longer works" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Request a new link" })).toHaveAttribute(
-      "href",
-      "/forgot-password",
-    );
-    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/login");
+    const heading = await screen.findByRole("heading", { name: "Password updated" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(mockConfirm).toHaveBeenCalledWith("reset-tok", "12345678");
+    expect(screen.getByText(/Your other devices were signed out/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 
-  it("shows the same state when the session runs out while the form is open", async () => {
-    mockSupabaseAuth({
-      getSession: withSession(),
-      updateUser: vi.fn().mockResolvedValue({
-        error: { name: "AuthSessionMissingError", message: "Auth session missing!" },
-      }),
-    });
+  it("translates the server's error and keeps the form", async () => {
+    mockConfirm.mockRejectedValue(apiError(429, "Too Many Requests"));
     render(<UpdatePasswordPage />);
 
-    await fill("12345678", "12345678");
+    fill("12345678", "12345678");
 
-    expect(
-      await screen.findByRole("heading", { name: "This link no longer works" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Auth session missing!")).not.toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Too many attempts in a row.");
+    expect(alert).toHaveAttribute("id", "update-error");
+    expect(screen.queryByText("Too Many Requests")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update password" })).toBeEnabled();
+  });
+
+  it("without a token, offers a new link instead of the form", async () => {
+    search.value = "";
+    render(<UpdatePasswordPage />);
+
+    await expectLinkGone();
+  });
+
+  it("shows the same state when the server refuses the token as used or expired", async () => {
+    mockConfirm.mockRejectedValue(apiError(400, "Invalid or expired reset token"));
+    render(<UpdatePasswordPage />);
+
+    fill("12345678", "12345678");
+
+    await expectLinkGone();
+    expect(screen.queryByText("Invalid or expired reset token")).not.toBeInTheDocument();
   });
 });

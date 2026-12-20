@@ -1,7 +1,12 @@
-import { vi } from "vitest";
-import { createClient } from "@/lib/supabase/client";
+import type { AuthStatus } from "@arcula/shared-types";
+import { ApiError } from "@/lib/api-error";
 
-/** Points the globally mocked Supabase client at these auth methods. */
-export function mockSupabaseAuth(auth: Record<string, ReturnType<typeof vi.fn>>) {
-  vi.mocked(createClient).mockReturnValue({ auth } as never);
+/** What GET /api/auth/setup answers on an install that is set up, with open sign-up and email. */
+export function makeAuthStatus(overrides: Partial<AuthStatus> = {}): AuthStatus {
+  return { needsSetup: false, signupOpen: true, emailEnabled: true, ...overrides };
+}
+
+/** A refusal from the API, with its English message (which the forms never show). */
+export function apiError(statusCode: number, message = "English text from the API"): ApiError {
+  return new ApiError(message, statusCode, null);
 }

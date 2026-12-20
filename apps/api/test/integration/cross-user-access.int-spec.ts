@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   Global,
   Injectable,
@@ -12,6 +13,9 @@ import { SchedulerRegistry } from "@nestjs/schedule";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { prisma, resetDatabase, createUser } from "./database";
+import { AuthConfig } from "../../src/infrastructure/auth/auth-config";
+import { AccessTokens } from "../../src/infrastructure/auth/access-tokens";
+import { ActiveUsers } from "../../src/infrastructure/auth/active-users";
 
 /**
  * Every endpoint that takes an id answers 404 when the id belongs to another
@@ -28,8 +32,9 @@ const testUrl = process.env.INTEGRATION_DATABASE_URL!;
 Object.assign(process.env, {
   DATABASE_URL: testUrl,
   DIRECT_URL: testUrl,
-  SUPABASE_URL: "http://127.0.0.1:9",
-  SUPABASE_SERVICE_ROLE_KEY: "unused-in-tests",
+  AUTH_SECRET: "integration-test-secret-that-is-long-enough",
+  APP_URL: "http://localhost:3000",
+  SMTP_URL: "",
   ANTHROPIC_API_KEY: "",
   GOOGLE_CLIENT_ID: "",
   GOOGLE_CLIENT_SECRET: "",
@@ -40,7 +45,7 @@ Object.assign(process.env, {
   SENTRY_DSN: "",
 });
 
-/** Stands in for the Supabase guard: `Authorization: Bearer <userId>:<n>`. */
+/** Stands in for the JWT guard: `Authorization: Bearer <userId>:<n>`. */
 @Injectable()
 class HeaderAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -53,7 +58,15 @@ class HeaderAuthGuard implements CanActivate {
 }
 
 @Global()
-@Module({ providers: [{ provide: APP_GUARD, useClass: HeaderAuthGuard }] })
+@Module({
+  providers: [
+    { provide: APP_GUARD, useClass: HeaderAuthGuard },
+    AuthConfig,
+    AccessTokens,
+    ActiveUsers,
+  ],
+  exports: [AuthConfig, AccessTokens, ActiveUsers],
+})
 class TestAuthModule {}
 
 // Unset until beforeAll boots it; afterAll still runs when the boot fails.
@@ -106,6 +119,7 @@ async function snapshotOf(userId: string) {
     memories,
     threads,
     actions,
+    sessions,
   ] = await Promise.all([
     prisma.category.findMany({ ...where, orderBy: { id: "asc" } }),
     prisma.creditCard.findMany({ ...where, orderBy: { id: "asc" } }),
@@ -128,6 +142,7 @@ async function snapshotOf(userId: string) {
     prisma.assistantMemory.findMany({ ...where, orderBy: { id: "asc" } }),
     prisma.chatThread.findMany({ ...where, orderBy: { id: "asc" } }),
     prisma.proposedAction.findMany({ ...where, orderBy: { id: "asc" } }),
+    prisma.refreshToken.findMany({ ...where, orderBy: { id: "asc" } }),
   ]);
   return {
     categories,
@@ -145,6 +160,7 @@ async function snapshotOf(userId: string) {
     memories,
     threads,
     actions,
+    sessions,
   };
 }
 
@@ -165,6 +181,7 @@ interface Owned {
   memoryId: string;
   threadId: string;
   actionId: string;
+  sessionId: string;
 }
 
 /** One of everything a user can own, created the way the app creates it. */
@@ -248,6 +265,16 @@ async function seed(userId: string): Promise<Owned> {
     },
   });
 
+  // A signed-in session: logging in through the API would need the real guard.
+  const session = await prisma.refreshToken.create({
+    data: {
+      userId,
+      tokenHash: randomUUID().replace(/-/g, "").padEnd(64, "0"),
+      familyId: randomUUID(),
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    },
+  });
+
   const recurringGroupId: string | undefined = recurring.recurringGroupId;
   if (!recurringGroupId) throw new Error("The recurring transaction has no recurringGroupId");
   return {
@@ -267,6 +294,7 @@ async function seed(userId: string): Promise<Owned> {
     memoryId: memory.id,
     threadId: thread.id,
     actionId: action.id,
+    sessionId: session.familyId,
   };
 }
 
@@ -328,6 +356,7 @@ const pathCases: Record<string, Case> = {
     body: () => ({ name: "Hijacked" }),
   },
   "DELETE /categories/:id": { method: "delete", path: (a) => `/categories/${a.categoryId}` },
+  "DELETE /auth/sessions/:id": { method: "delete", path: (a) => `/auth/sessions/${a.sessionId}` },
   "PATCH /credit-cards/:id": {
     method: "patch",
     path: (a) => `/credit-cards/${a.creditCardId}`,

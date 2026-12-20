@@ -28,26 +28,17 @@ vi.mock("@/features/google-drive", () => ({
   GoogleDriveSection: () => <div>Google Drive card</div>,
 }));
 
-// Override the global Supabase mock so the password-change / delete flows resolve.
-const { supabaseAuth } = vi.hoisted(() => ({
-  supabaseAuth: {
-    getUser: vi.fn(async () => ({ data: { user: { email: "sam@example.com" } } })),
-    getSession: vi.fn(async () => ({
-      data: { session: { user: { email: "sam@example.com" } } },
-    })),
-    resetPasswordForEmail: vi.fn(async (): Promise<{ error: { message: string } | null }> => ({
-      error: null,
-    })),
-    signInWithPassword: vi.fn(async (): Promise<{ error: { message: string } | null }> => ({
-      error: null,
-    })),
-    updateUser: vi.fn(async (): Promise<{ error: { name?: string; message: string } | null }> => ({
-      error: null,
-    })),
-    signOut: vi.fn(async () => ({})),
-  },
+vi.mock("@/lib/auth/auth-api", () => ({
+  changePassword: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  signOut: vi.fn(),
 }));
-vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: supabaseAuth }) }));
+vi.mock("@/lib/auth/use-auth-status", () => ({ useAuthStatus: vi.fn() }));
+import { changePassword, requestPasswordReset, signOut } from "@/lib/auth/auth-api";
+import { useAuthStatus } from "@/lib/auth/use-auth-status";
+import { setSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api-error";
+import { makeAuthSession, makeAuthUser } from "@/test-utils";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -68,6 +59,13 @@ const mockProfile = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockUseProfile.mockReturnValue(useQueryStub(mockProfile) as any);
+  vi.mocked(useAuthStatus).mockReturnValue(
+    useQueryStub({ needsSetup: false, signupOpen: false, emailEnabled: true }) as any,
+  );
+  vi.mocked(changePassword).mockResolvedValue(undefined);
+  vi.mocked(requestPasswordReset).mockResolvedValue(undefined);
+  vi.mocked(signOut).mockResolvedValue(undefined);
+  setSession(makeAuthSession({ user: makeAuthUser({ email: "sam@example.com" }) }));
 });
 
 describe("SettingsPage", () => {
@@ -253,7 +251,7 @@ describe("SettingsPage", () => {
   });
 
   it("marks the current password invalid when it is wrong", async () => {
-    supabaseAuth.signInWithPassword.mockResolvedValueOnce({ error: { message: "bad" } });
+    vi.mocked(changePassword).mockRejectedValueOnce(new ApiError("Wrong password", 403, null));
     render(<SettingsPage />);
     fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "wrong" } });
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
@@ -270,12 +268,7 @@ describe("SettingsPage", () => {
   it("emails a reset link from 'forgot your current password'", async () => {
     render(<SettingsPage />);
     fireEvent.click(screen.getByRole("button", { name: "Forgot your current password?" }));
-    await waitFor(() =>
-      expect(supabaseAuth.resetPasswordForEmail).toHaveBeenCalledWith(
-        "sam@example.com",
-        expect.objectContaining({ redirectTo: expect.stringContaining("/update-password") }),
-      ),
-    );
+    await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledWith("sam@example.com", "en"));
     expect(toast.success).toHaveBeenCalled();
   });
 
@@ -291,13 +284,11 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getByText("Change password"));
     // Validation runs through the form resolver, which is async.
     expect(await screen.findByText("Passwords do not match")).toBeInTheDocument();
-    expect(supabaseAuth.signInWithPassword).not.toHaveBeenCalled();
+    expect(changePassword).not.toHaveBeenCalled();
   });
 
   it("says the sign-in expired, not that a reset link did, when the session is gone", async () => {
-    supabaseAuth.updateUser.mockResolvedValueOnce({
-      error: { name: "AuthSessionMissingError", message: "Auth session missing!" },
-    });
+    vi.mocked(changePassword).mockRejectedValueOnce(new ApiError("Unauthorized", 401, null));
     render(<SettingsPage />);
     fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "current1!" } });
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
@@ -384,13 +375,12 @@ describe("SettingsPage", () => {
       target: { value: "newpass12" },
     });
     fireEvent.click(screen.getByText("Change password"));
-    await waitFor(() =>
-      expect(supabaseAuth.updateUser).toHaveBeenCalledWith({ password: "newpass12" }),
-    );
+    await waitFor(() => expect(changePassword).toHaveBeenCalledWith("current1!", "newpass12"));
+    expect(toast.success).toHaveBeenCalledWith("Password updated");
   });
 
   it("surfaces an error when the current password is incorrect", async () => {
-    supabaseAuth.signInWithPassword.mockResolvedValueOnce({ error: { message: "bad" } });
+    vi.mocked(changePassword).mockRejectedValueOnce(new ApiError("Wrong password", 403, null));
     render(<SettingsPage />);
     fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "wrong" } });
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
@@ -401,7 +391,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(screen.getByText("Current password is incorrect")).toBeInTheDocument(),
     );
-    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+    expect(screen.queryByText("Wrong password")).not.toBeInTheDocument();
   });
 
   it("signs out, clears cached user data and hard-redirects after the account is deleted", async () => {
@@ -416,7 +406,7 @@ describe("SettingsPage", () => {
       const buttons = screen.getAllByText("Delete account");
       fireEvent.click(buttons[buttons.length - 1]!);
       await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
-      expect(supabaseAuth.signOut).toHaveBeenCalledTimes(1);
+      expect(signOut).toHaveBeenCalledTimes(1);
       expect(clearLocalUserData).toHaveBeenCalledWith(mockQueryClient);
     } finally {
       assign.mockRestore();

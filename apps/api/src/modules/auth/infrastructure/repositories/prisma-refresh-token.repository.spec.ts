@@ -1,0 +1,117 @@
+import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
+import { PrismaRefreshTokenRepository } from "./prisma-refresh-token.repository";
+
+describe("PrismaRefreshTokenRepository", () => {
+  let db: any;
+  let repo: PrismaRefreshTokenRepository;
+  const now = new Date("2026-03-01T12:00:00Z");
+  const select = {
+    id: true,
+    userId: true,
+    familyId: true,
+    expiresAt: true,
+    revokedAt: true,
+    userAgent: true,
+    createdAt: true,
+  };
+  const record = {
+    id: "rt-1",
+    userId: "user-1",
+    familyId: "fam-1",
+    expiresAt: now,
+    revokedAt: null,
+    userAgent: "Firefox",
+    createdAt: now,
+  };
+
+  beforeEach(() => {
+    db = {
+      refreshToken: {
+        create: jest.fn().mockResolvedValue(record),
+        findUnique: jest.fn().mockResolvedValue(record),
+        findMany: jest.fn().mockResolvedValue([record]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 4 }),
+      },
+    };
+    repo = new PrismaRefreshTokenRepository(new PrismaUnitOfWork(db));
+  });
+
+  it("creates a token and selects only the record fields", async () => {
+    const data = {
+      userId: "user-1",
+      tokenHash: "h",
+      familyId: "fam-1",
+      expiresAt: now,
+      userAgent: "Firefox",
+    };
+    await expect(repo.create(data)).resolves.toBe(record);
+    expect(db.refreshToken.create).toHaveBeenCalledWith({ data, select });
+  });
+
+  it("finds a token by its hash", async () => {
+    await expect(repo.findByHash("h")).resolves.toBe(record);
+    expect(db.refreshToken.findUnique).toHaveBeenCalledWith({ where: { tokenHash: "h" }, select });
+  });
+
+  it("revokes a token only while it is active", async () => {
+    await expect(repo.revokeIfActive("rt-1", now)).resolves.toBe(true);
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { id: "rt-1", revokedAt: null },
+      data: { revokedAt: now },
+    });
+    db.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repo.revokeIfActive("rt-1", now)).resolves.toBe(false);
+  });
+
+  it("revokes the active tokens of a family", async () => {
+    await repo.revokeFamily("fam-1", now);
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { familyId: "fam-1", revokedAt: null },
+      data: { revokedAt: now },
+    });
+  });
+
+  it("revokes one of the user's sessions and reports whether it had one", async () => {
+    db.refreshToken.updateMany.mockResolvedValue({ count: 2 });
+    await expect(repo.revokeUserFamily("user-1", "fam-1", now)).resolves.toBe(true);
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", familyId: "fam-1", revokedAt: null },
+      data: { revokedAt: now },
+    });
+    db.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repo.revokeUserFamily("user-1", "fam-2", now)).resolves.toBe(false);
+  });
+
+  it("revokes every session of the user", async () => {
+    await repo.revokeAllForUser("user-1", now);
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", revokedAt: null },
+      data: { revokedAt: now },
+    });
+  });
+
+  it("keeps the excepted session when revoking the others", async () => {
+    await repo.revokeAllForUser("user-1", now, "fam-1");
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", revokedAt: null, familyId: { not: "fam-1" } },
+      data: { revokedAt: now },
+    });
+  });
+
+  it("lists the user's active tokens newest first", async () => {
+    await expect(repo.listActive("user-1", now)).resolves.toEqual([record]);
+    expect(db.refreshToken.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", revokedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: "desc" },
+      select,
+    });
+  });
+
+  it("purges tokens that expired or were revoked before the cutoff", async () => {
+    await expect(repo.purge(now)).resolves.toBe(4);
+    expect(db.refreshToken.deleteMany).toHaveBeenCalledWith({
+      where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: now } }] },
+    });
+  });
+});

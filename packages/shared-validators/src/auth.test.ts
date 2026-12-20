@@ -3,7 +3,10 @@ import {
   PASSWORD_MAX_LENGTH,
   changePasswordSchema,
   confirmPasswordResetSchema,
+  createInviteSchema,
   loginSchema,
+  updateInstanceSettingsSchema,
+  updateManagedUserSchema,
   requestPasswordResetSchema,
   setupSchema,
   signupSchema,
@@ -61,5 +64,25 @@ describe("auth schemas", () => {
       confirmPasswordResetSchema.safeParse({ token: "", password: "long enough" }).success,
     ).toBe(false);
     expect(requestPasswordResetSchema.safeParse({ email: "a@b.co" }).success).toBe(true);
+  });
+
+  it("needs a role or a disabled flag on a user change", () => {
+    expect(updateManagedUserSchema.safeParse({}).success).toBe(false);
+    expect(updateManagedUserSchema.safeParse({ role: "ADMIN" }).success).toBe(true);
+    expect(updateManagedUserSchema.safeParse({ disabled: true }).success).toBe(true);
+    expect(updateManagedUserSchema.safeParse({ role: "OWNER" }).success).toBe(false);
+  });
+
+  it("makes member invites by default, optionally locked to an email", () => {
+    expect(createInviteSchema.parse({})).toEqual({ role: "MEMBER" });
+    expect(createInviteSchema.parse({ email: " Bia@Home.TEST ", role: "ADMIN" })).toEqual({
+      email: "bia@home.test",
+      role: "ADMIN",
+    });
+  });
+
+  it("accepts only the two sign-up modes", () => {
+    expect(updateInstanceSettingsSchema.safeParse({ signupMode: "OPEN" }).success).toBe(true);
+    expect(updateInstanceSettingsSchema.safeParse({ signupMode: "ANYONE" }).success).toBe(false);
   });
 });
