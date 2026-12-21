@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { ConfirmPurchaseDialog } from "./installment-purchase-dialogs";
-import { makeInstallmentPurchase } from "@/test-utils";
+import { makeInstallmentPurchase, renderWithUser } from "@/test-utils";
 import type { InstallmentPurchaseWithDetails } from "../api/use-installments";
 
 const { confirm, remove } = vi.hoisted(() => ({
@@ -22,22 +23,24 @@ const purchase = makeInstallmentPurchase({
   isPlanned: true,
 }) as unknown as InstallmentPurchaseWithDetails;
 
-function clickConfirm() {
+async function clickConfirm(user: UserEvent) {
   const buttons = screen.getAllByRole("button", { name: "Confirm purchase" });
-  fireEvent.click(buttons[buttons.length - 1]!);
+  await user.click(buttons[buttons.length - 1]!);
 }
 
 describe("ConfirmPurchaseDialog", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("confirms the purchase and closes on success", () => {
+  it("confirms the purchase and closes on success", async () => {
     confirm.mutate.mockImplementationOnce((_vars: unknown, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     const onClose = vi.fn();
-    render(<ConfirmPurchaseDialog purchase={purchase} onClose={onClose} />);
+    const { user } = renderWithUser(
+      <ConfirmPurchaseDialog purchase={purchase} onClose={onClose} />,
+    );
 
-    clickConfirm();
+    await clickConfirm(user);
 
     expect(confirm.mutate).toHaveBeenCalledWith(
       { id: "p1", data: { markElapsedAsPaid: true } },
@@ -47,14 +50,16 @@ describe("ConfirmPurchaseDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("stays open with no second error toast when confirming fails", () => {
+  it("stays open with no second error toast when confirming fails", async () => {
     confirm.mutate.mockImplementationOnce(
       (_vars: unknown, opts: { onError?: (e: Error) => void }) => opts.onError?.(new Error("boom")),
     );
     const onClose = vi.fn();
-    render(<ConfirmPurchaseDialog purchase={purchase} onClose={onClose} />);
+    const { user } = renderWithUser(
+      <ConfirmPurchaseDialog purchase={purchase} onClose={onClose} />,
+    );
 
-    clickConfirm();
+    await clickConfirm(user);
 
     expect(confirm.mutate).toHaveBeenCalled();
     // The global MutationCache handler shows the one error toast.
