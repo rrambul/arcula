@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HelpButton } from "./help-button";
 
 vi.mock("next/navigation", () => ({
@@ -24,10 +25,11 @@ describe("HelpButton", () => {
     expect(screen.queryByText("What you can do")).not.toBeInTheDocument();
   });
 
-  it("opens the guide dialog and marks it seen", () => {
+  it("opens the guide dialog and marks it seen", async () => {
+    const user = userEvent.setup();
     render(<HelpButton guideKey="transactions" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Help: Transactions" }));
+    await user.click(screen.getByRole("button", { name: "Help: Transactions" }));
 
     expect(screen.getByText("What you can do")).toBeInTheDocument();
 
@@ -55,12 +57,13 @@ describe("HelpButton", () => {
     expect(button.querySelector(".bg-primary")).not.toBeInTheDocument();
   });
 
-  it("removes the nudge dot after the dialog is opened", () => {
+  it("removes the nudge dot after the dialog is opened", async () => {
+    const user = userEvent.setup();
     render(<HelpButton guideKey="transactions" />);
     const button = screen.getByRole("button", { name: "Help: Transactions" });
     expect(button.querySelector(".bg-primary")).toBeInTheDocument();
 
-    fireEvent.click(button);
+    await user.click(button);
     expect(button.querySelector(".bg-primary")).not.toBeInTheDocument();
   });
 });

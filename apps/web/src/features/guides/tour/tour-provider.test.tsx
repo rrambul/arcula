@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 // These tests exercise the REAL provider + overlay (the global stub in
 // vitest.setup.ts replaces useTour for *consumers*; here we want the genuine
 // state machine and visual layer).
@@ -46,66 +47,72 @@ describe("TourProvider / TourOverlay", () => {
     expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument();
   });
 
-  it("starts a tour: renders step 1 and the progress line", () => {
+  it("starts a tour: renders step 1 and the progress line", async () => {
+    const user = userEvent.setup();
     renderTour();
-    fireEvent.click(screen.getByText("start"));
+    await user.click(screen.getByText("start"));
 
     expect(screen.getByTestId("tour-overlay")).toBeInTheDocument();
     expect(screen.getByText("Pick your statement")).toBeInTheDocument();
     expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
   });
 
-  it("Next advances and Back returns", () => {
+  it("Next advances and Back returns", async () => {
+    const user = userEvent.setup();
     renderTour();
-    fireEvent.click(screen.getByText("start"));
+    await user.click(screen.getByText("start"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Tie it to a card (optional)")).toBeInTheDocument();
     expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByText("Pick your statement")).toBeInTheDocument();
     expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
   });
 
-  it("Done on the last step ends the tour", () => {
+  it("Done on the last step ends the tour", async () => {
+    const user = userEvent.setup();
     renderTour();
-    fireEvent.click(screen.getByText("start"));
+    await user.click(screen.getByText("start"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     // Step 4 of 4 — the action button reads "Done".
     expect(screen.getByText("Step 4 of 4")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument();
   });
 
-  it("Escape ends the tour and restores focus to the launcher", () => {
+  it("Escape ends the tour and restores focus to the launcher", async () => {
+    const user = userEvent.setup();
     renderTour();
     const startBtn = screen.getByText("start");
     startBtn.focus();
-    fireEvent.click(startBtn);
+    await user.click(startBtn);
     expect(screen.getByTestId("tour-overlay")).toBeInTheDocument();
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    await user.keyboard("{Escape}");
     expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(startBtn);
   });
 
-  it("a step with an ABSENT anchor renders a centered card without crashing", () => {
+  it("a step with an ABSENT anchor renders a centered card without crashing", async () => {
+    const user = userEvent.setup();
     // The import tour's last step has no anchor; the others' anchors aren't in
     // the DOM here either, so every step gracefully centers. Step 1 still shows.
     renderTour();
-    fireEvent.click(screen.getByText("start"));
+    await user.click(screen.getByText("start"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Pick your statement")).toBeInTheDocument();
   });
 
-  it("startTour marks the tour seen in localStorage", () => {
+  it("startTour marks the tour seen in localStorage", async () => {
+    const user = userEvent.setup();
     renderTour();
-    fireEvent.click(screen.getByText("start"));
+    await user.click(screen.getByText("start"));
 
     const raw = window.localStorage.getItem("arcula:guides:tours-seen");
     expect(JSON.parse(raw!)).toContain("import");

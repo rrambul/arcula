@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 // Exercise the real overlay via the real provider.
@@ -22,7 +23,8 @@ describe("TourOverlay mobile branch", () => {
     vi.clearAllMocks();
   });
 
-  it("pins the step card as a bottom sheet on mobile", () => {
+  it("pins the step card as a bottom sheet on mobile", async () => {
+    const user = userEvent.setup();
     mockUseIsMobile.mockReturnValue(true);
     render(
       <TourProvider>
@@ -30,7 +32,7 @@ describe("TourOverlay mobile branch", () => {
       </TourProvider>,
     );
 
-    fireEvent.click(screen.getByText("start"));
+    await user.click(screen.getByText("start"));
 
     const dialog = screen.getByRole("dialog");
     // Bottom-sheet styling: pinned to the viewport bottom above the bottom-nav.
@@ -74,41 +76,58 @@ describe("TourOverlay keyboard + structure (desktop, no anchor)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("advances, goes back, and ends via the keyboard", () => {
+  it("advances, goes back, and ends via the keyboard", async () => {
+    const user = userEvent.setup();
     const h = renderOverlay(1);
-    fireEvent.keyDown(document, { key: "ArrowRight" });
+    await user.keyboard("{ArrowRight}");
     expect(h.onNext).toHaveBeenCalledTimes(1);
 
     // Enter on the card (not a button) also advances.
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
+    await user.keyboard("{Enter}");
     expect(h.onNext).toHaveBeenCalledTimes(2);
 
-    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    await user.keyboard("{ArrowLeft}");
     expect(h.onBack).toHaveBeenCalledTimes(1);
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    await user.keyboard("{Escape}");
     expect(h.onEnd).toHaveBeenCalledTimes(1);
   });
 
-  it("lets buttons handle their own Enter (does not double-advance)", () => {
+  it("lets buttons handle their own Enter (does not double-advance)", async () => {
+    const user = userEvent.setup();
     const h = renderOverlay(1);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Next" }), { key: "Enter" });
-    expect(h.onNext).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "Next" }).focus();
+    await user.keyboard("{Enter}");
+    // A real Enter on the button clicks it once; the card's key handler must not add a second.
+    expect(h.onNext).toHaveBeenCalledTimes(1);
   });
 
-  it("traps Tab focus inside the card, wrapping both directions", () => {
-    renderOverlay(1);
+  it("traps Tab focus inside the card, wrapping both directions", async () => {
+    const user = userEvent.setup();
+    // A focusable outside the card: a real Tab would reach it if the trap let go.
+    render(
+      <>
+        <button type="button">outside</button>
+        <TourOverlay
+          steps={STEPS}
+          stepIndex={1}
+          onNext={vi.fn()}
+          onBack={vi.fn()}
+          onEnd={vi.fn()}
+        />
+      </>,
+    );
     const dialog = screen.getByRole("dialog");
-    const buttons = Array.from(dialog.querySelectorAll<HTMLElement>("button"));
+    const buttons = within(dialog).getAllByRole("button");
     const first = buttons[0]!;
     const last = buttons[buttons.length - 1]!;
 
     last.focus();
-    fireEvent.keyDown(document, { key: "Tab" });
+    await user.tab();
     expect(document.activeElement).toBe(first);
 
     first.focus();
-    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    await user.tab({ shift: true });
     expect(document.activeElement).toBe(last);
   });
 
@@ -124,22 +143,25 @@ describe("TourOverlay keyboard + structure (desktop, no anchor)", () => {
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
   });
 
-  it("invokes the handlers from the footer buttons", () => {
+  it("invokes the handlers from the footer buttons", async () => {
+    const user = userEvent.setup();
     const h = renderOverlay(1);
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(h.onBack).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     expect(h.onNext).toHaveBeenCalledTimes(1);
     // Both the ghost "Skip tour" button and the X close share the label; either ends.
-    fireEvent.click(screen.getAllByRole("button", { name: /skip tour/i })[0]!);
+    await user.click(screen.getAllByRole("button", { name: /skip tour/i })[0]!);
     expect(h.onEnd).toHaveBeenCalledTimes(1);
   });
 
-  it("ends the tour when the dimmed backdrop is clicked (no spotlight)", () => {
+  it("ends the tour when the dimmed backdrop is clicked (no spotlight)", async () => {
+    const user = userEvent.setup();
     const h = renderOverlay(1);
+    // No accessible handle: the backdrop is an aria-hidden click target with no role or label.
     const backdrop = document.querySelector(".bg-black\\/60");
     expect(backdrop).toBeInTheDocument();
-    fireEvent.click(backdrop!);
+    await user.click(backdrop!);
     expect(h.onEnd).toHaveBeenCalledTimes(1);
   });
 });
@@ -205,6 +227,7 @@ describe("TourOverlay anchored placement (desktop)", () => {
   it("renders a spotlight cut-out over the anchor", () => {
     renderAnchored(rect({ top: 300, left: 300, width: 100, height: 40 }), "bottom");
     // The spotlight box-shadow dims everything except the anchor rect.
+    // No accessible handle: the spotlight is an aria-hidden div known only by its inline style.
     const spotlight = document.querySelector('[style*="9999px"]');
     expect(spotlight).toBeInTheDocument();
   });
@@ -259,7 +282,8 @@ describe("TourOverlay anchored placement (desktop)", () => {
     expect(screen.getByRole("dialog")).toHaveStyle({ left: "368px" });
   });
 
-  it("falls back to a centered card when the anchored element is absent", () => {
+  it("falls back to a centered card when the anchored element is absent", async () => {
+    const user = userEvent.setup();
     const handlers = { onNext: vi.fn(), onBack: vi.fn(), onEnd: vi.fn() };
     const steps: TourStep[] = [
       { anchor: "missing", title: "Geo", body: "Body", placement: "bottom" },
@@ -267,7 +291,8 @@ describe("TourOverlay anchored placement (desktop)", () => {
     render(<TourOverlay steps={steps} stepIndex={0} {...handlers} />);
     // No matching element -> no anchorRect -> centered, and a plain dimmed backdrop.
     expect(screen.getByRole("dialog")).toHaveStyle({ transform: "translate(-50%, -50%)" });
-    fireEvent.click(document.querySelector(".bg-black\\/60")!);
+    // No accessible handle: the backdrop is an aria-hidden click target with no role or label.
+    await user.click(document.querySelector(".bg-black\\/60")!);
     expect(handlers.onEnd).toHaveBeenCalledTimes(1);
   });
 });
