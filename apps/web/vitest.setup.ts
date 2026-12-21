@@ -18,6 +18,24 @@ if (typeof Element.prototype.scrollIntoView !== "function") {
   Element.prototype.scrollIntoView = () => {};
 }
 
+// happy-dom checks `step` with a float modulo (1500 % 0.01 !== 0), so a money field
+// holding 1500 counts as invalid and a click on Save never submits the form. Browsers
+// compare with a tolerance; do the same.
+Object.defineProperty(ValidityState.prototype, "stepMismatch", {
+  configurable: true,
+  get(this: ValidityState & { element?: unknown }) {
+    const el = this.element;
+    if (!(el instanceof HTMLInputElement) || (el.type !== "number" && el.type !== "range")) {
+      return false;
+    }
+    const stepAttr = el.getAttribute("step");
+    if (el.value === "" || stepAttr === "any") return false;
+    const step = Number(stepAttr ?? 1) || 1;
+    const steps = (Number(el.value) - (Number(el.getAttribute("min")) || 0)) / step;
+    return Math.abs(steps - Math.round(steps)) > 1e-7;
+  },
+});
+
 // Every zustand store resets to its initial state after each test (see __mocks__/zustand.ts).
 vi.mock("zustand");
 
