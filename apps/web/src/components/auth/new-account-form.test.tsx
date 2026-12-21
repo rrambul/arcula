@@ -1,40 +1,47 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
+import { renderWithUser } from "@/test-utils";
 import { ApiError } from "@/lib/api-error";
 import { NewAccountForm } from "./new-account-form";
+
+type User = ReturnType<typeof userEvent.setup>;
 
 function renderForm(
   onCreate = vi.fn().mockResolvedValue(undefined),
   form: "signup" | "setup" = "signup",
 ) {
-  render(
+  const { user } = renderWithUser(
     <NewAccountForm form={form} submitLabel="Go" loadingLabel="Going..." onCreate={onCreate} />,
   );
-  return onCreate;
+  return { onCreate, user };
 }
 
-function fill({
-  name = "Sam",
-  email = "a@b.co",
-  password = "12345678",
-  confirm = "12345678",
-  code = undefined as string | undefined,
-} = {}) {
+async function fill(
+  user: User,
+  {
+    name = "Sam",
+    email = "a@b.co",
+    password = "12345678",
+    confirm = "12345678",
+    code = undefined as string | undefined,
+  } = {},
+) {
   if (code !== undefined) {
-    fireEvent.change(screen.getByLabelText("Setup code"), { target: { value: code } });
+    await user.type(screen.getByLabelText("Setup code"), code);
   }
-  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
-  fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: confirm } });
-  fireEvent.click(screen.getByRole("button", { name: "Go" }));
+  await user.type(screen.getByLabelText("Your name"), name);
+  await user.type(screen.getByLabelText("Email"), email);
+  await user.type(screen.getByLabelText("Password"), password);
+  await user.type(screen.getByLabelText("Confirm password"), confirm);
+  await user.click(screen.getByRole("button", { name: "Go" }));
 }
 
 describe("NewAccountForm", () => {
   it("hands the trimmed name, the email and the password to onCreate, then stays busy", async () => {
-    const onCreate = renderForm();
+    const { onCreate, user } = renderForm();
 
-    fill({ name: "  Sam  ", email: " a@b.co " });
+    await fill(user, { name: "  Sam  ", email: " a@b.co " });
 
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith({
@@ -61,9 +68,9 @@ describe("NewAccountForm", () => {
   });
 
   it("refuses a name past 100 characters", async () => {
-    const onCreate = renderForm();
+    const { onCreate, user } = renderForm();
 
-    fill({ name: "x".repeat(101) });
+    await fill(user, { name: "x".repeat(101) });
 
     expect(await screen.findByText("Use 100 characters or fewer.")).toHaveAttribute(
       "id",
@@ -74,11 +81,11 @@ describe("NewAccountForm", () => {
   });
 
   it("shows the API's refusal in the app's words, tied to the form, and lets the user retry", async () => {
-    const onCreate = renderForm(
+    const { onCreate, user } = renderForm(
       vi.fn().mockRejectedValue(new ApiError("Email already registered", 409, "req-1")),
     );
 
-    fill();
+    await fill(user);
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("An account with this email already exists.");
@@ -91,9 +98,12 @@ describe("NewAccountForm", () => {
 
   it("reads a status the way its own form does", async () => {
     // 409 means "already set up" on the setup form, not "email taken".
-    renderForm(vi.fn().mockRejectedValue(new ApiError("Conflict", 409, null)), "setup");
+    const { user } = renderForm(
+      vi.fn().mockRejectedValue(new ApiError("Conflict", 409, null)),
+      "setup",
+    );
 
-    fill({ code: "ABCD-EFGH-JKMN" });
+    await fill(user, { code: "ABCD-EFGH-JKMN" });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This install is already set up. Sign in instead.",
@@ -118,9 +128,9 @@ describe("NewAccountForm", () => {
   });
 
   it("on setup, refuses to send the form without the code", async () => {
-    const onCreate = renderForm(undefined, "setup");
+    const { onCreate, user } = renderForm(undefined, "setup");
 
-    fill({ code: "   " });
+    await fill(user, { code: "   " });
 
     expect(await screen.findByText("Enter the setup code.")).toHaveAttribute(
       "id",
@@ -133,9 +143,9 @@ describe("NewAccountForm", () => {
   });
 
   it("on setup, sends the trimmed code with the account", async () => {
-    const onCreate = renderForm(undefined, "setup");
+    const { onCreate, user } = renderForm(undefined, "setup");
 
-    fill({ name: "Ana", code: "  abcd-efgh-jkmn " });
+    await fill(user, { name: "Ana", code: "  abcd-efgh-jkmn " });
 
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith({
@@ -148,9 +158,12 @@ describe("NewAccountForm", () => {
   });
 
   it("on setup, reads a 403 as a wrong code and marks the code field", async () => {
-    renderForm(vi.fn().mockRejectedValue(new ApiError("Wrong code", 403, null)), "setup");
+    const { user } = renderForm(
+      vi.fn().mockRejectedValue(new ApiError("Wrong code", 403, null)),
+      "setup",
+    );
 
-    fill({ code: "ABCD-EFGH-JKMX" });
+    await fill(user, { code: "ABCD-EFGH-JKMX" });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "That setup code is not right. Copy it again from the server's log.",
@@ -161,9 +174,9 @@ describe("NewAccountForm", () => {
   });
 
   it("says when the server cannot be reached", async () => {
-    renderForm(vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const { user } = renderForm(vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 
-    fill();
+    await fill(user);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Can't reach the server/);
   });

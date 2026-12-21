@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { signUp } from "@/lib/auth/auth-api";
 import { useAuthStatus } from "@/lib/auth/use-auth-status";
 import { useQueryLoadingStub, useQueryStub } from "@/test-utils";
 import SignupPage from "./page";
 import { apiError, makeAuthStatus } from "../auth-test-helpers";
+
+type User = ReturnType<typeof userEvent.setup>;
 
 const { push, refresh, search } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -20,12 +23,13 @@ vi.mock("@/lib/auth/use-auth-status", () => ({ useAuthStatus: vi.fn() }));
 const mockSignUp = vi.mocked(signUp);
 const mockUseAuthStatus = vi.mocked(useAuthStatus);
 
-function fill(password: string, confirm: string, email = "a@b.co", name = "Sam") {
-  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
-  fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: confirm } });
-  fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!);
+async function fill(user: User, password: string, confirm: string, email = "a@b.co", name = "Sam") {
+  await user.type(screen.getByLabelText("Your name"), name);
+  // user.type rejects an empty string, and an empty field needs no typing.
+  if (email) await user.type(screen.getByLabelText("Email"), email);
+  await user.type(screen.getByLabelText("Password"), password);
+  await user.type(screen.getByLabelText("Confirm password"), confirm);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
 }
 
 describe("SignupPage", () => {
@@ -36,9 +40,10 @@ describe("SignupPage", () => {
   });
 
   it("does not call the API when the passwords differ, and marks only the confirmation", async () => {
+    const user = userEvent.setup();
     render(<SignupPage />);
 
-    fill("12345678", "87654321");
+    await fill(user, "12345678", "87654321");
 
     expect(await screen.findByText("Passwords do not match")).toHaveAttribute(
       "id",
@@ -51,9 +56,10 @@ describe("SignupPage", () => {
   });
 
   it("reports a short password under the password field", async () => {
+    const user = userEvent.setup();
     render(<SignupPage />);
 
-    fill("123", "456");
+    await fill(user, "123", "456");
 
     expect(await screen.findByText("Password must be at least 8 characters")).toHaveAttribute(
       "id",
@@ -62,9 +68,10 @@ describe("SignupPage", () => {
   });
 
   it("checks the e-mail and the name in the app's words", async () => {
+    const user = userEvent.setup();
     render(<SignupPage />);
 
-    fill("12345678", "12345678", "", "  ");
+    await fill(user, "12345678", "12345678", "", "  ");
 
     expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
     expect(screen.getByText("Enter your name.")).toHaveAttribute("id", "displayName-error");
@@ -72,11 +79,12 @@ describe("SignupPage", () => {
   });
 
   it("signs up with the name and goes to the dashboard", async () => {
+    const user = userEvent.setup();
     mockSignUp.mockResolvedValue({} as never);
     render(<SignupPage />);
 
     expect(screen.getByText("Start managing your personal finances")).toBeInTheDocument();
-    fill("12345678", "12345678");
+    await fill(user, "12345678", "12345678");
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
@@ -92,6 +100,7 @@ describe("SignupPage", () => {
   });
 
   it("sends the invite token from the link and says the visitor was invited", async () => {
+    const user = userEvent.setup();
     search.value = "invite=tok-123";
     mockUseAuthStatus.mockReturnValue(useQueryStub(makeAuthStatus({ signupOpen: false })) as never);
     mockSignUp.mockResolvedValue({} as never);
@@ -100,7 +109,7 @@ describe("SignupPage", () => {
     expect(
       screen.getByText("You were invited to this install. Create your account to start."),
     ).toBeInTheDocument();
-    fill("12345678", "12345678");
+    await fill(user, "12345678", "12345678");
 
     await waitFor(() =>
       expect(mockSignUp).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: "tok-123" })),
@@ -124,10 +133,11 @@ describe("SignupPage", () => {
   });
 
   it("translates an existing account and marks the email", async () => {
+    const user = userEvent.setup();
     mockSignUp.mockRejectedValue(apiError(409, "Email already registered"));
     render(<SignupPage />);
 
-    fill("12345678", "12345678");
+    await fill(user, "12345678", "12345678");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "An account with this email already exists.",
@@ -142,21 +152,23 @@ describe("SignupPage", () => {
     [apiError(403), "You need an invite link to sign up."],
     [apiError(400, "Invite expired"), "This invite link is not valid or has expired."],
   ])("translates invite refusals (%#)", async (error, text) => {
+    const user = userEvent.setup();
     mockSignUp.mockRejectedValue(error);
     render(<SignupPage />);
 
-    fill("12345678", "12345678");
+    await fill(user, "12345678", "12345678");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
   });
 
   it("marks the email when the invite is for another address", async () => {
+    const user = userEvent.setup();
     search.value = "invite=tok";
     mockSignUp.mockRejectedValue(apiError(400, "This invite is for a different email"));
     render(<SignupPage />);
 
-    fill("12345678", "12345678");
+    await fill(user, "12345678", "12345678");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This invite is for a different email address.",
