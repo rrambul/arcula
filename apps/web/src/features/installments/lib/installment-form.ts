@@ -50,42 +50,29 @@ export function sameDay(a: Date | null | undefined, b: Date | string): boolean {
   return a.toISOString().slice(0, 10) === other.toISOString().slice(0, 10);
 }
 
-function newInstallmentForm(
-  defaultCreditCardId: string | undefined,
-  none: "" | null,
+/**
+ * The form's values, one shape for both modes: a new purchase (pre-selecting the
+ * card the dialog was opened from) or the purchase being edited. Unset selects
+ * are null, which the selects show as their empty option.
+ */
+export function installmentFormDefaults(
+  purchase: InstallmentPurchase | undefined,
+  defaultCreditCardId?: string,
 ): CreateInstallmentPurchaseInput {
-  return {
-    title: "",
-    description: null,
-    totalAmount: 0,
-    numInstallments: 2,
-    firstInstallmentDate: new Date(),
-    categoryId: "",
-    creditCardId: defaultCreditCardId ?? none,
-    fundId: none,
-    markElapsedAsPaid: true,
-    isPlanned: false,
-  };
-}
-
-/** The values `useForm` starts from before the dialog first opens (unset selects are null). */
-export function initialInstallmentForm(
-  defaultCreditCardId: string | undefined,
-): CreateInstallmentPurchaseInput {
-  return newInstallmentForm(defaultCreditCardId, null);
-}
-
-/** Form values for a new purchase when the dialog (re)opens (unset selects are ""). */
-export function emptyInstallmentForm(
-  defaultCreditCardId: string | undefined,
-): CreateInstallmentPurchaseInput {
-  return newInstallmentForm(defaultCreditCardId, "");
-}
-
-/** Form values for editing an existing purchase. */
-export function installmentFormValues(
-  purchase: InstallmentPurchase,
-): CreateInstallmentPurchaseInput {
+  if (!purchase) {
+    return {
+      title: "",
+      description: null,
+      totalAmount: 0,
+      numInstallments: 2,
+      firstInstallmentDate: new Date(),
+      categoryId: "",
+      creditCardId: defaultCreditCardId ?? null,
+      fundId: null,
+      markElapsedAsPaid: true,
+      isPlanned: false,
+    };
+  }
   return {
     title: purchase.title,
     description: purchase.description,
@@ -93,8 +80,8 @@ export function installmentFormValues(
     numInstallments: purchase.numInstallments,
     firstInstallmentDate: new Date(purchase.firstInstallmentDate),
     categoryId: "",
-    creditCardId: purchase.creditCardId ?? "",
-    fundId: purchase.fundId ?? "",
+    creditCardId: purchase.creditCardId,
+    fundId: purchase.fundId,
     markElapsedAsPaid: true,
     isPlanned: purchase.isPlanned,
   };

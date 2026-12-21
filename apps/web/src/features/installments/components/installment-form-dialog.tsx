@@ -19,10 +19,8 @@ import {
   editInstallmentPurchaseSchema,
   withCurrentFirstDate,
   elapsedInstallmentCount,
-  emptyInstallmentForm,
-  initialInstallmentForm,
   installmentEditPayload,
-  installmentFormValues,
+  installmentFormDefaults,
   installmentPreview,
   reshapeDiff,
 } from "../lib/installment-form";
@@ -90,7 +88,7 @@ export function InstallmentFormDialog({
           )
       : createResolver,
     mode: "onSubmit",
-    defaultValues: initialInstallmentForm(defaultCreditCardId),
+    defaultValues: installmentFormDefaults(purchase, defaultCreditCardId),
   });
 
   // Watch values for the live preview
@@ -101,7 +99,7 @@ export function InstallmentFormDialog({
 
   useEffect(() => {
     if (open) {
-      reset(purchase ? installmentFormValues(purchase) : emptyInstallmentForm(defaultCreditCardId));
+      reset(installmentFormDefaults(purchase, defaultCreditCardId));
     }
   }, [open, purchase, defaultCreditCardId, reset]);
 
