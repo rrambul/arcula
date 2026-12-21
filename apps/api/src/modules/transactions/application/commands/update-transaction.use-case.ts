@@ -57,17 +57,14 @@ export class UpdateTransactionUseCase {
         existing.installmentPurchaseId,
         userId,
       );
-      if (purchase?.isPlanned) {
+      if (purchase && !purchase.allowsParcelaStatus(updateData.status)) {
         throw new BadRequestException(
           "An installment of a planned purchase can't be marked paid. Confirm the purchase first.",
         );
       }
     }
 
-    // Switching a recurring row to one-time takes it out of its series, so
-    // deleting the series no longer deletes it.
-    const leavesSeries =
-      updateData.recurrenceFrequency === null && existing.recurringGroupId !== null;
+    const leavesSeries = existing.leavesSeries(updateData.recurrenceFrequency);
 
     return this.uow.run(async () => {
       // Update the current transaction first
@@ -126,20 +123,10 @@ export class UpdateTransactionUseCase {
           { fromPeriod: 1, coveredMonths: covered, existingRows },
         );
 
+        // The copies are future periods, so they start PLANNED like the copies
+        // create makes; re-saving a PAID row must not mark every month paid.
         const transactions = dates.map((date) => ({
-          userId,
-          categoryId: updated.categoryId,
-          creditCardId: updated.creditCardId,
-          fundId: updated.fundId,
-          title: updated.title,
-          description: updated.description,
-          amount: updated.amount,
-          date,
-          type: updated.type,
-          // The copies are future periods, so they start PLANNED like the copies
-          // create makes; re-saving a PAID row must not mark every month paid.
-          status: TransactionStatus.PLANNED,
-          tags: updated.tags,
+          ...updated.plannedCopy(date),
           recurringGroupId,
           recurrenceFrequency: frequency,
         }));

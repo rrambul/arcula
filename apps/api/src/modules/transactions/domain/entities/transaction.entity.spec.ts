@@ -60,4 +60,50 @@ describe("TransactionEntity", () => {
 
     expect(plain).not.toBe(baseProps);
   });
+
+  describe("leavesSeries", () => {
+    it("is true when a row of a series is switched to one-time", () => {
+      expect(new TransactionEntity(baseProps).leavesSeries(null)).toBe(true);
+    });
+
+    it("is false when the frequency is left alone or set", () => {
+      const entity = new TransactionEntity(baseProps);
+      expect(entity.leavesSeries(undefined)).toBe(false);
+      expect(entity.leavesSeries("MONTHLY")).toBe(false);
+    });
+
+    it("is false for a row in no series", () => {
+      expect(
+        new TransactionEntity({ ...baseProps, recurringGroupId: null }).leavesSeries(null),
+      ).toBe(false);
+    });
+  });
+
+  describe("plannedCopy", () => {
+    it("copies the row to the date as a PLANNED standalone row, whatever its status", () => {
+      const date = new Date("2026-06-01");
+      const copy = new TransactionEntity({
+        ...baseProps,
+        tags: ["home"],
+        fundId: "fund-1",
+        installmentPurchaseId: "inst-1",
+        installmentNumber: 2,
+        investmentId: "inv-1",
+      }).plannedCopy(date);
+
+      expect(copy).toEqual({
+        userId: "user-1",
+        categoryId: "cat-1",
+        creditCardId: "cc-1",
+        fundId: "fund-1",
+        title: "Grocery shopping",
+        description: "Weekly groceries",
+        amount: 250.5,
+        date,
+        type: "EXPENSE",
+        status: "PLANNED",
+        tags: ["home"],
+      });
+    });
+  });
 });
