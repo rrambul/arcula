@@ -67,4 +67,36 @@ describe("ChatReadTools", () => {
     expect(filters.take).toBe(20);
     expect(filters.sort).toBe("date_desc");
   });
+
+  it("query_transactions lists the real categories when the category filter matches none", async () => {
+    reads.queryTransactions.mockResolvedValue({ count: 0, totalAmount: 0, rows: [] });
+    reads.listCategories.mockResolvedValue([
+      { id: "c1", name: "Food", type: "EXPENSE" as any },
+      { id: "c2", name: "Housing", type: "EXPENSE" as any },
+    ]);
+    const out = JSON.parse(
+      await tools.run(userId, "query_transactions", {
+        startMonth: "2026-11",
+        categoryName: "Alimentação",
+      }),
+    );
+    expect(out.note).toContain('No category matches "Alimentação"');
+    expect(out.note).toContain("Food, Housing");
+    expect(out.count).toBe(0);
+  });
+
+  it("query_transactions adds no note when the category exists but has no rows", async () => {
+    reads.queryTransactions.mockResolvedValue({ count: 0, totalAmount: 0, rows: [] });
+    reads.listCategories.mockResolvedValue([{ id: "c1", name: "Food", type: "EXPENSE" as any }]);
+    const out = JSON.parse(
+      await tools.run(userId, "query_transactions", { startMonth: "2026-11", categoryName: "foo" }),
+    );
+    expect(out.note).toBeUndefined();
+  });
+
+  it("query_transactions skips the category lookup when rows matched", async () => {
+    reads.queryTransactions.mockResolvedValue({ count: 1, totalAmount: 10, rows: [] });
+    await tools.run(userId, "query_transactions", { startMonth: "2026-11", categoryName: "Food" });
+    expect(reads.listCategories).not.toHaveBeenCalled();
+  });
 });

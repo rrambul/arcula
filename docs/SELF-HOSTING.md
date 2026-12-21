@@ -203,6 +203,14 @@ not, please say so in an issue so this list can grow from real reports. Insights
 suggestions work with any instruction-tuned model. `AI_MODEL_SMART` can name a bigger model for the
 assistant and the review while `AI_MODEL` stays small.
 
+**Tested.** `qwen2.5:7b` on an Apple M4 with 24 GB, through Ollama (2026-12-21): category
+suggestion about 10 s on the first call, insights 9 s, health score and cash flow 3 s, the monthly
+review 31 s, an assistant answer 10 to 15 s. The assistant's numbers were right, in English and
+Portuguese, and it proposed a write that waited for approval. It also showed what a 7B model gets
+wrong: it guessed a category name in the wrong language (the query tool now answers with the real
+names, and the model retries), and the statement import filed a gas station under Food. Check the
+import preview before you save it.
+
 **Receipt scanning** needs a model that reads images. Set `AI_MODEL_VISION` (for example `llava` or
 `qwen2.5vl:7b`); without it, the scan button is hidden.
 

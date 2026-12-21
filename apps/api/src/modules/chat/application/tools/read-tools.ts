@@ -145,8 +145,10 @@ export class ChatReadTools {
     }
 
     const { count, totalAmount, rows } = await this.reads.queryTransactions(userId, filters);
+    const categoryNote = count === 0 ? await this.unknownCategoryNote(userId, filters) : null;
 
     return JSON.stringify({
+      ...(categoryNote ? { note: categoryNote } : {}),
       count,
       totalAmount,
       returned: rows.length,
@@ -160,6 +162,23 @@ export class ChatReadTools {
         status: r.status,
       })),
     });
+  }
+
+  /**
+   * When a category filter matches none of the user's categories, says so and
+   * lists the real names. Without it, a model that guessed a name (often in
+   * another language: "Alimentação" for "Food") reads "0 transactions" as
+   * "nothing spent" and tells the user so.
+   */
+  private async unknownCategoryNote(
+    userId: string,
+    filters: ChatTransactionFilters,
+  ): Promise<string | null> {
+    const wanted = filters.categoryName?.toLowerCase();
+    if (!wanted) return null;
+    const names = (await this.reads.listCategories(userId)).map((c) => c.name);
+    if (names.some((name) => name.toLowerCase().includes(wanted))) return null;
+    return `No category matches "${filters.categoryName}". This is not an answer for the user yet. The user's categories are: ${names.join(", ")}. Pick the one that means the same thing (the user may have asked in another language) and call query_transactions again with that categoryName.`;
   }
 
   private async listCategories(userId: string): Promise<string> {
