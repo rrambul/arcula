@@ -131,3 +131,45 @@ export function pdfSafeText(text: string): string {
   }
   return out.replace(/\s+/g, " ").trim();
 }
+
+/** Every string the report prints, already translated and filled in by the caller. */
+export interface MonthlyReportLabels {
+  title: string;
+  /** The month in words ("Dezembro de 2026"). */
+  month: string;
+  /** "13 lançamentos". */
+  rowCount: string;
+  income: string;
+  expenses: string;
+  balance: string;
+  receivedSoFar: string;
+  paidSoFar: string;
+  realizedSoFar: string;
+  /** Overdue bills and income, when there are any. */
+  overdueNote?: string;
+  /** What part of the expenses went to investments and goals, when any did. */
+  savedNote?: string;
+  byCategory: string;
+  transactions: string;
+  date: string;
+  description: string;
+  category: string;
+  status: string;
+  amount: string;
+  total: string;
+  empty: string;
+  /** "Gerado em 20/12/2026 14:32". */
+  generatedAt: string;
+}
+
+export interface MonthlyReportData {
+  month: string;
+  /** The downloaded file's name, in the UI's language. */
+  fileName?: string;
+  /** The UI's language, for the document metadata and percentages. */
+  locale?: string;
+  rows: MonthlyReportRow[];
+  totals: MonthlyReportTotals;
+  categories: CategoryShare[];
+  labels: MonthlyReportLabels;
+}

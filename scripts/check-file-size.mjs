@@ -20,7 +20,6 @@ const EXEMPT = {
 
 const OVERSIZE = {
   "apps/api/src/modules/allowance/application/queries/get-monthly-allowance.use-case.ts": 383,
-  "apps/web/src/features/transactions/lib/monthly-report-pdf.ts": 375,
   "apps/web/src/app/(dashboard)/page.tsx": 333,
   "apps/web/src/features/import/lib/import-wizard.ts": 332,
   "apps/web/src/features/guides/tour/tour-overlay.tsx": 329,
