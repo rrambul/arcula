@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import type { BudgetGroup } from "@arcula/shared-types";
 import { BudgetRecommendationsCard } from "./budget-recommendations-card";
@@ -115,11 +116,12 @@ describe("BudgetRecommendationsCard", () => {
     expect(screen.getByText("On track")).toBeInTheDocument();
   });
 
-  it("says 'Use as default' changes every month and patches the standing target", () => {
+  it("says 'Use as default' changes every month and patches the standing target", async () => {
     mockUseRecs.mockReturnValue(ai({ data: recsData, hasResult: true }));
+    const user = userEvent.setup();
     render(<BudgetRecommendationsCard />);
     expect(screen.getByText("applies to every month")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Use as default" }));
+    await user.click(screen.getByRole("button", { name: "Use as default" }));
     expect(update.mutate).toHaveBeenCalledWith(
       { id: "g1", data: { monthlyTarget: 900 } },
       expect.any(Object),
@@ -135,10 +137,11 @@ describe("BudgetRecommendationsCard", () => {
     expect(screen.getByText("Set by income: changes this month only")).toBeInTheDocument();
   });
 
-  it("sets this month's override with 'Only in {month}'", () => {
+  it("sets this month's override with 'Only in {month}'", async () => {
     mockUseRecs.mockReturnValue(ai({ data: recsData, hasResult: true }));
+    const user = userEvent.setup();
     render(<BudgetRecommendationsCard />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Only in June" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Only in June" })[0]!);
     expect(setMonth.mutate).toHaveBeenCalledWith(
       { id: "g1", data: { month: "2026-06", amount: 900 } },
       expect.any(Object),
@@ -156,8 +159,9 @@ describe("BudgetRecommendationsCard", () => {
 
   it("applies every open suggestion to the month at once", async () => {
     mockUseRecs.mockReturnValue(ai({ data: recsData, hasResult: true }));
+    const user = userEvent.setup();
     render(<BudgetRecommendationsCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Apply all to June" }));
+    await user.click(screen.getByRole("button", { name: "Apply all to June" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("2 targets applied to June"));
     expect(setMonth.mutateAsync).toHaveBeenCalledTimes(2);
     expect(setMonth.mutateAsync).toHaveBeenCalledWith({
@@ -166,11 +170,12 @@ describe("BudgetRecommendationsCard", () => {
     });
   });
 
-  it("leaves a failed apply's error to the global handler", () => {
+  it("leaves a failed apply's error to the global handler", async () => {
     update.mutate.mockImplementationOnce(() => undefined);
     mockUseRecs.mockReturnValue(ai({ data: recsData, hasResult: true }));
+    const user = userEvent.setup();
     render(<BudgetRecommendationsCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Use as default" }));
+    await user.click(screen.getByRole("button", { name: "Use as default" }));
     expect(toast.error).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Use as default" })).toBeInTheDocument();
   });
@@ -178,7 +183,7 @@ describe("BudgetRecommendationsCard", () => {
   it("shows a loading state while fetching", () => {
     mockUseRecs.mockReturnValue(ai({ isFetching: true }));
     render(<BudgetRecommendationsCard />);
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/generating/i);
   });
 
   it("shows an error state with retry", () => {

@@ -77,7 +77,7 @@ describe("AnomaliesCard", () => {
   it("shows a loading state while scanning", () => {
     mockUseAnomalies.mockReturnValue(ai({ isFetching: true }));
     render(<AnomaliesCard />);
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/generating/i);
   });
 
   it("shows an error state with retry", () => {
