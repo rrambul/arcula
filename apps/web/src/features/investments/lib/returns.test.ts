@@ -1,21 +1,10 @@
 import { describe, it, expect } from "vitest";
 import type { Investment } from "@arcula/shared-types";
 import { makeInvestment } from "@/test-utils";
-import { signedCurrency, returnColor, returnGlyph, computePortfolioReturn } from "./returns";
+import { returnColor, returnGlyph, computePortfolioReturn } from "./returns";
 
 const inv = (overrides: Record<string, unknown> = {}) =>
   makeInvestment(overrides) as unknown as Investment;
-
-describe("signedCurrency", () => {
-  it("prefixes a gain with + and leaves the loss sign alone", () => {
-    expect(signedCurrency(1000)).toMatch(/^\+/);
-    expect(signedCurrency(-1000)).toMatch(/^-/);
-  });
-
-  it("treats exactly zero as non-negative", () => {
-    expect(signedCurrency(0)).toMatch(/^\+/);
-  });
-});
 
 describe("returnColor / returnGlyph", () => {
   it("colours gains emerald and losses red, with zero counting as a gain", () => {

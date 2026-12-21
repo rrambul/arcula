@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { TransactionStatus, TransactionType, type Transaction } from "@arcula/shared-types";
+import { formatCurrency } from "@arcula/shared-utils";
 import { makeCategory, makeTransaction } from "@/test-utils";
+import { MINUS_SIGN } from "@/lib/money-sign";
 import {
-  EXPENSE_TONE,
+  ALERT_TONE,
   INCOME_TONE,
   NO_FILTERS,
   activeSelectCount,
@@ -16,6 +18,7 @@ import {
   hasActiveFilters,
   linkedSource,
   overdueOf,
+  rowAmountLabel,
   rowAmountTone,
   statusesForType,
   stillPending,
@@ -64,6 +67,17 @@ describe("getDoneStatus", () => {
   });
 });
 
+describe("rowAmountLabel", () => {
+  it("signs an expense with the minus and income with +, so colour is never the only cue", () => {
+    expect(rowAmountLabel({ type: TransactionType.EXPENSE, amount: 80 })).toBe(
+      `${MINUS_SIGN}${formatCurrency(80)}`,
+    );
+    expect(rowAmountLabel({ type: TransactionType.RECEIVABLE, amount: 80 })).toBe(
+      `+${formatCurrency(80)}`,
+    );
+  });
+});
+
 describe("rowAmountTone", () => {
   const row = (type: TransactionType, status: TransactionStatus) => ({ type, status });
 
@@ -73,11 +87,9 @@ describe("rowAmountTone", () => {
   });
 
   it("marks what is overdue red, on either tab", () => {
-    expect(rowAmountTone(row(TransactionType.EXPENSE, TransactionStatus.OVERDUE))).toBe(
-      EXPENSE_TONE,
-    );
+    expect(rowAmountTone(row(TransactionType.EXPENSE, TransactionStatus.OVERDUE))).toBe(ALERT_TONE);
     expect(rowAmountTone(row(TransactionType.RECEIVABLE, TransactionStatus.OVERDUE))).toBe(
-      EXPENSE_TONE,
+      ALERT_TONE,
     );
   });
 
@@ -90,7 +102,7 @@ describe("rowAmountTone", () => {
 
   it("uses the 700 shades on light backgrounds", () => {
     expect(INCOME_TONE).toBe("text-positive");
-    expect(EXPENSE_TONE).toBe("text-negative");
+    expect(ALERT_TONE).toBe("text-negative");
   });
 });
 

@@ -12,6 +12,7 @@ import { AiCardShell } from "@/components/ui/ai-card-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCashflowForecast } from "../api/use-cashflow-forecast";
 import { useSelectedMonth } from "@/lib/stores/month-store";
+import { moneyOut, signedMoney } from "@/lib/money-sign";
 
 export function CashflowForecastCard() {
   const month = useSelectedMonth();
@@ -70,16 +71,16 @@ export function CashflowForecastCard() {
                 <ArrowUpRight className="h-3.5 w-3.5 text-positive" /> {t("expectedInflows")}
               </span>
               <span className="tabular-nums text-positive">
-                +{formatCurrency(data.expectedInflows)}
+                {signedMoney(data.expectedInflows)}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <ArrowDownRight className="h-3.5 w-3.5 text-negative" /> {t("expectedOutflows")}
+                <ArrowDownRight className="h-3.5 w-3.5" /> {t("expectedOutflows")}
               </span>
-              <span className="tabular-nums text-negative">
-                {formatCurrency(-data.expectedOutflows)}
-              </span>
+              {/* Bills to pay are the plan, not a warning: ink and a minus sign. Red
+                  is kept for an end balance below zero. */}
+              <span className="tabular-nums">{moneyOut(data.expectedOutflows)}</span>
             </div>
           </div>
 

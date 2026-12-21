@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { MonthlySummary } from "@arcula/shared-types";
 import { formatCurrency } from "@arcula/shared-utils";
-import { EXPENSE_TONE } from "../lib/transactions";
+import { ALERT_TONE } from "../lib/transactions";
 import { FigureTile } from "@/components/ui/figure-tile";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,7 +57,7 @@ export function TransactionSummaryCards({ summary }: { summary: MonthlySummary |
         variant="strip"
         label={td("balance")}
         value={summary.balance}
-        tone={summary.balance < 0 ? EXPENSE_TONE : undefined}
+        tone={summary.balance < 0 ? ALERT_TONE : undefined}
       >
         <p className={FOOTNOTE}>
           {td("realizedSoFar", { amount: formatCurrency(realizedBalance) })}

@@ -298,6 +298,18 @@ describe("TransactionList", () => {
     expect(screen.getByText("Restaurant")).toBeInTheDocument();
   });
 
+  it("shows ordinary expense rows in ink with a minus, and an overdue one red", () => {
+    mockUseTransactions.mockReturnValue(
+      useQueryStub([
+        mockTransactions[0]!,
+        { ...mockTransactions[1]!, status: TransactionStatus.OVERDUE },
+      ]) as any,
+    );
+    render(<TransactionList />);
+    expect(screen.getByText("\u2212R$150.00")).not.toHaveClass("text-negative");
+    expect(screen.getByText("\u2212R$80.00")).toHaveClass("text-negative");
+  });
+
   it("shows recurring icon for recurring transactions", () => {
     render(<TransactionList />);
     const restaurantRow = screen.getByText("Restaurant").closest("div")!;

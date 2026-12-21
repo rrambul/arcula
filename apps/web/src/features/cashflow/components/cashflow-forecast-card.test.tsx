@@ -50,8 +50,15 @@ describe("CashflowForecastCard", () => {
     render(<CashflowForecastCard />);
     expect(screen.getByText("R$2000")).toBeInTheDocument();
     expect(screen.getByText("+R$1500")).toBeInTheDocument();
-    expect(screen.getByText("R$-1000")).toBeInTheDocument();
+    expect(screen.getByText("\u2212R$1000")).toBeInTheDocument();
     expect(screen.getByText("You're trending toward a healthy surplus.")).toBeInTheDocument();
+  });
+
+  it("shows expected bills in ink, keeping red for an end balance below zero", () => {
+    mockUse.mockReturnValue(ai({ data: { ...data, projectedEndBalance: -300 }, hasResult: true }));
+    render(<CashflowForecastCard />);
+    expect(screen.getByText("\u2212R$1000")).not.toHaveClass("text-negative");
+    expect(screen.getByText("R$-300")).toHaveClass("text-negative");
   });
 
   it("shows a loading state while projecting", () => {

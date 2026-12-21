@@ -68,7 +68,9 @@ export function BalanceCard({
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium tabular-nums",
-                up ? "bg-positive-muted text-positive" : "bg-negative-muted text-negative",
+                // A smaller balance than last month is not a problem in itself: the
+                // arrow and sign say it, in ink. Red is kept for a balance below zero.
+                up ? "bg-positive-muted text-positive" : "bg-muted text-foreground",
               )}
             >
               {up ? (
@@ -95,7 +97,7 @@ export function BalanceCard({
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="flex items-center gap-1.5 text-muted-foreground">
-              <TrendingDown aria-hidden className="h-3.5 w-3.5 text-negative" />
+              <TrendingDown aria-hidden className="h-3.5 w-3.5" />
               {t("totalExpenses")}
             </dt>
             <dd className="font-semibold tabular-nums">

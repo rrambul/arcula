@@ -1,10 +1,5 @@
-import { formatCurrency, round2 } from "@arcula/shared-utils";
+import { round2 } from "@arcula/shared-utils";
 import type { Investment } from "@arcula/shared-types";
-
-/** "+R$1.000,00" / "-R$1.000,00" — signed currency. */
-export function signedCurrency(amount: number): string {
-  return `${amount >= 0 ? "+" : ""}${formatCurrency(amount)}`;
-}
 
 /**
  * Tailwind text colour for a gain (emerald) or loss (red). The 700 shades: the

@@ -134,7 +134,7 @@ export function TrendBarChart({ data }: Props) {
           <Bar
             dataKey="totalExpenses"
             name={t("legendExpenses")}
-            fill="#f43f5e"
+            fill={theme.inkSeries}
             radius={[5, 5, 0, 0]}
             maxBarSize={48}
           />

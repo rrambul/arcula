@@ -3,8 +3,13 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Transaction } from "@arcula/shared-types";
 import { TransactionStatus, TransactionType } from "@arcula/shared-types";
-import { formatCurrency } from "@arcula/shared-utils";
-import { STATUS_VARIANT, canMarkDone, linkedSource, rowAmountTone } from "../lib/transactions";
+import {
+  STATUS_VARIANT,
+  canMarkDone,
+  linkedSource,
+  rowAmountLabel,
+  rowAmountTone,
+} from "../lib/transactions";
 import { TransactionTitleTags } from "./transaction-title-tags";
 import { TransactionLinkedOpenLink } from "./transaction-linked-open-link";
 import { formatDayMonth } from "@/lib/month-label";
@@ -85,7 +90,7 @@ export function TransactionRow({
               rowAmountTone(tx),
             )}
           >
-            {formatCurrency(tx.amount)}
+            {rowAmountLabel(tx)}
           </span>
         </div>
         <div className="flex shrink-0 gap-1">

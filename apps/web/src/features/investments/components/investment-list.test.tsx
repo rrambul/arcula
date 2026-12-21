@@ -257,7 +257,9 @@ describe("InvestmentList", () => {
     );
     const { user } = renderWithUser(<InvestmentList />);
     await user.click(screen.getByText("Movement history (1)"));
-    expect(screen.getByText("R$-2000.00")).toBeInTheDocument();
+    // Taking money out is not a loss: a minus sign in ink, not red.
+    const amount = screen.getByText("\u2212R$2000.00");
+    expect(amount).not.toHaveClass("text-negative");
     expect(screen.getByText("Withdrawal")).toBeInTheDocument();
   });
 
@@ -330,7 +332,10 @@ describe("InvestmentList", () => {
     );
     render(<InvestmentList />);
     expect(screen.getByText("Total return")).toBeInTheDocument();
-    expect(screen.getAllByText(/R\$-1000\.00/).length).toBeGreaterThan(0);
+    // A loss keeps its red, next to the minus sign and the ▼ glyph.
+    const losses = screen.getAllByText(/\u2212R\$1000\.00/);
+    expect(losses.length).toBeGreaterThan(0);
+    expect(losses[0]!.closest(".text-negative")).not.toBeNull();
     expect(screen.getAllByText(/-10%/).length).toBeGreaterThan(0);
   });
 

@@ -11,6 +11,7 @@ vi.mock("./chart-utils", () => ({
     tooltipBg: "#ffffff",
     tooltipBorder: "#e5e5e5",
     cursorFill: "rgba(0,0,0,0.1)",
+    inkSeries: "#7b8a83",
   }),
 }));
 
@@ -26,8 +27,13 @@ vi.mock("recharts", () => {
       {children}
     </div>
   );
-  const MockBar = ({ dataKey, name, fillOpacity }: any) => (
-    <div data-testid={`bar-${dataKey}`} data-name={name} data-opacity={fillOpacity} />
+  const MockBar = ({ dataKey, name, fill, fillOpacity }: any) => (
+    <div
+      data-testid={`bar-${dataKey}`}
+      data-name={name}
+      data-fill={fill}
+      data-opacity={fillOpacity}
+    />
   );
   const MockXAxis = ({ tick }: any) => <div data-testid="x-axis" data-fontsize={tick?.fontSize} />;
   const MockYAxis = ({ hide, tickCount, tickFormatter }: any) => (
@@ -99,6 +105,13 @@ describe("TrendBarChart", () => {
     expect(screen.getByTestId("bar-totalInvestments").dataset.opacity).toBeUndefined();
     expect(screen.getByTestId("bar-plannedInvestments")).toBeInTheDocument();
     expect(screen.getByTestId("bar-plannedInvestments").dataset.opacity).toBe("0.45");
+  });
+
+  it("draws expenses in the neutral ink series, not in red", () => {
+    mockUseIsMobile.mockReturnValue(false);
+    render(<TrendBarChart data={sampleData} />);
+
+    expect(screen.getByTestId("bar-totalExpenses").dataset.fill).toBe("#7b8a83");
   });
 
   it("shows YAxis on desktop", () => {
