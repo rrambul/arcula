@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm, type DefaultValues } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
 import { toast } from "sonner";
 import type { BudgetGroup } from "@arcula/shared-types";
 import { BudgetGroupSource } from "@arcula/shared-types";
@@ -24,38 +23,27 @@ import { Select } from "@/components/ui/select";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
 import { FieldError } from "@/components/ui/field-error";
-import { cn } from "@/lib/utils";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/money-input";
 import { useLocale, useTranslations } from "next-intl";
+import {
+  EMPTY_BUDGET_GROUP_FORM,
+  budgetGroupFormValues,
+  budgetGroupSubmitData,
+  emptyAsNull,
+  initialTargetMode,
+  optionalMoney,
+  type BudgetGroupFormInput,
+  type TargetMode,
+} from "../lib/budget-group-form";
+import { BudgetGroupTargetModeField } from "./budget-group-target-mode-field";
+import { BudgetGroupIncomePctField } from "./budget-group-income-pct-field";
+import { BudgetGroupStretchField } from "./budget-group-stretch-field";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   budgetGroup?: BudgetGroup;
 }
-
-/** What the fields hold: `sourceType` may be unset — the schema defaults it on submit. */
-type BudgetGroupFormInput = z.input<typeof createBudgetGroupSchema>;
-
-/** How an INVESTMENTS budget resolves its monthly target. */
-type TargetMode = "fixed" | "income";
-
-/** An empty number field submits as null, not NaN — the schema treats null as "unset". */
-const emptyAsNull = (v: unknown) => (v === "" || v === null || v === undefined ? null : Number(v));
-
-/** An optional money field: empty is null ("unset"); anything else reads as typed money. */
-const optionalMoney = (v: unknown, locale: string) =>
-  v === "" || v === null || v === undefined ? null : parseMoneyInput(v, locale);
-
-/** No monthly target: the field starts empty, showing its placeholder, not a "0". */
-const EMPTY: DefaultValues<BudgetGroupFormInput> = {
-  name: "",
-  icon: null,
-  color: "#6366f1",
-  sourceType: BudgetGroupSource.CATEGORIES,
-  incomePct: null,
-  stretchTarget: null,
-};
 
 export function BudgetGroupFormDialog({ open, onOpenChange, budgetGroup }: Props) {
   const t = useTranslations("budgetGroups");
@@ -77,25 +65,13 @@ export function BudgetGroupFormDialog({ open, onOpenChange, budgetGroup }: Props
     formState: { errors },
   } = useForm<BudgetGroupFormInput, unknown, CreateBudgetGroupInput>({
     resolver: zodResolver(createBudgetGroupSchema),
-    defaultValues: EMPTY,
+    defaultValues: EMPTY_BUDGET_GROUP_FORM,
   });
 
   useEffect(() => {
     if (open) {
-      reset(
-        budgetGroup
-          ? {
-              name: budgetGroup.name,
-              icon: budgetGroup.icon,
-              color: budgetGroup.color,
-              monthlyTarget: budgetGroup.monthlyTarget,
-              sourceType: budgetGroup.sourceType,
-              incomePct: budgetGroup.incomePct ?? null,
-              stretchTarget: budgetGroup.stretchTarget ?? null,
-            }
-          : EMPTY,
-      );
-      setTargetMode(budgetGroup?.incomePct != null ? "income" : "fixed");
+      reset(budgetGroupFormValues(budgetGroup));
+      setTargetMode(initialTargetMode(budgetGroup));
     }
   }, [open, budgetGroup, reset]);
 
@@ -109,13 +85,7 @@ export function BudgetGroupFormDialog({ open, onOpenChange, budgetGroup }: Props
   }
 
   function onSubmit(raw: CreateBudgetGroupInput) {
-    // The share and the stretch only mean something on an INVESTMENTS budget, and
-    // the share only in "share of income" mode — everything else goes out as null.
-    const data: CreateBudgetGroupInput = {
-      ...raw,
-      incomePct: shareOfIncome ? (raw.incomePct ?? null) : null,
-      stretchTarget: isInvestments ? (raw.stretchTarget ?? null) : null,
-    };
+    const data = budgetGroupSubmitData(raw, { shareOfIncome, isInvestments });
     if (shareOfIncome && data.incomePct == null) {
       setError("incomePct", { type: "required", message: t("formIncomePctRequired") });
       return;
@@ -168,57 +138,13 @@ export function BudgetGroupFormDialog({ open, onOpenChange, budgetGroup }: Props
             </Select>
           </div>
 
-          {isInvestments && (
-            <div className="space-y-2">
-              <span className="text-sm font-medium leading-none">{t("formTargetMode")}</span>
-              <div
-                role="radiogroup"
-                aria-label={t("formTargetMode")}
-                className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1"
-              >
-                {(["fixed", "income"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="radio"
-                    aria-checked={targetMode === mode}
-                    onClick={() => switchMode(mode)}
-                    className={cn(
-                      "rounded-sm px-3 py-1.5 text-sm font-medium transition-colors",
-                      targetMode === mode
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {mode === "fixed" ? t("targetModeFixed") : t("targetModeIncome")}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {isInvestments && <BudgetGroupTargetModeField value={targetMode} onChange={switchMode} />}
 
           {shareOfIncome && (
-            <div className="space-y-2">
-              <Label htmlFor="bg-income-pct">{t("formIncomePct")}</Label>
-              <Input
-                id="bg-income-pct"
-                type="number"
-                step="0.5"
-                min="0"
-                max="100"
-                placeholder="20"
-                {...register("incomePct", { setValueAs: emptyAsNull })}
-                aria-invalid={!!errors.incomePct}
-                aria-describedby={errors.incomePct ? "bg-income-pct-error" : "bg-income-pct-hint"}
-              />
-              {errors.incomePct ? (
-                <FieldError id="bg-income-pct-error" error={errors.incomePct} />
-              ) : (
-                <p id="bg-income-pct-hint" className="text-xs text-muted-foreground">
-                  {t("formIncomePctHint")}
-                </p>
-              )}
-            </div>
+            <BudgetGroupIncomePctField
+              registration={register("incomePct", { setValueAs: emptyAsNull })}
+              error={errors.incomePct}
+            />
           )}
 
           <div className="space-y-2">
@@ -248,25 +174,12 @@ export function BudgetGroupFormDialog({ open, onOpenChange, budgetGroup }: Props
           </div>
 
           {isInvestments && (
-            <div className="space-y-2">
-              <Label htmlFor="bg-stretch">{t("formStretchTarget")}</Label>
-              <MoneyInput
-                id="bg-stretch"
-                placeholder={formatMoneyInput(0, locale)}
-                {...register("stretchTarget", {
-                  setValueAs: (v: unknown) => optionalMoney(v, locale),
-                })}
-                aria-invalid={!!errors.stretchTarget}
-                aria-describedby={errors.stretchTarget ? "bg-stretch-error" : "bg-stretch-hint"}
-              />
-              {errors.stretchTarget ? (
-                <FieldError id="bg-stretch-error" error={errors.stretchTarget} />
-              ) : (
-                <p id="bg-stretch-hint" className="text-xs text-muted-foreground">
-                  {t("formStretchTargetHint")}
-                </p>
-              )}
-            </div>
+            <BudgetGroupStretchField
+              registration={register("stretchTarget", {
+                setValueAs: (v: unknown) => optionalMoney(v, locale),
+              })}
+              error={errors.stretchTarget}
+            />
           )}
 
           <div className="space-y-2">
