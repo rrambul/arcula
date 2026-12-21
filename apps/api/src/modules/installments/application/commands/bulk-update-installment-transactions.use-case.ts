@@ -1,5 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { TransactionStatus } from "@arcula/shared-types";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { BulkUpdateInstallmentTransactionsInput } from "@arcula/shared-validators";
 import { OwnedRefsService } from "../../../../infrastructure/ownership/owned-refs.service";
 import {
@@ -37,11 +36,8 @@ export class BulkUpdateInstallmentTransactionsUseCase {
     const purchase = await this.repo.findByIdAndUserId(purchaseId, userId);
     if (!purchase) throw new NotFoundException("Installment purchase not found");
 
-    if (purchase.isPlanned && input.patch.status === TransactionStatus.PAID) {
-      throw new BadRequestException(
-        "This purchase hasn't been confirmed yet, so its installments can't be marked paid",
-      );
-    }
+    // Nothing on a planned purchase is ever PAID.
+    purchase.assertParcelaStatus(input.patch.status);
 
     await Promise.all([
       this.ownedRefs.assertCategory(userId, input.patch.categoryId),

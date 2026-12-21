@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { ConfirmInstallmentPurchaseUseCase } from "./confirm-installment-purchase.use-case";
 import {
   INSTALLMENT_PURCHASE_REPOSITORY,
@@ -89,7 +90,7 @@ describe("ConfirmInstallmentPurchaseUseCase", () => {
   it("refuses to confirm a purchase that was never planned", async () => {
     mockRepository.findByIdAndUserId.mockResolvedValue(purchase({ isPlanned: false }));
     await expect(useCase.execute(mockPurchaseId, mockUserId, {})).rejects.toThrow(
-      BadRequestException,
+      DomainRuleViolation,
     );
   });
 

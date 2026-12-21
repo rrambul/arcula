@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { RescheduleInstallmentPurchaseInput } from "@arcula/shared-validators";
 import { buildInstallmentSchedule } from "@arcula/shared-utils";
 import {
@@ -16,9 +16,9 @@ import {
 import {
   buildInstallmentTitle,
   renumberPatches,
-  repriceTail,
   slotAt,
   splitPaid,
+  spreadTail,
 } from "../installment-children";
 
 /**
@@ -49,42 +49,10 @@ export class RescheduleInstallmentPurchaseUseCase {
 
     const { paid, unpaid } = splitPaid(children);
 
-    const totalAmount = input.totalAmount ?? purchase.totalAmount;
-    const numInstallments = input.numInstallments ?? purchase.numInstallments;
-    const firstInstallmentDate = input.firstInstallmentDate ?? purchase.firstInstallmentDate;
-
-    // Moving the start date shifts every slot, including the ones already paid —
-    // and paid parcelas don't move, so the purchase would end up claiming a start
-    // date none of its installments has.
-    if (
-      input.firstInstallmentDate !== undefined &&
-      paid.length > 0 &&
-      input.firstInstallmentDate.getTime() !== purchase.firstInstallmentDate.getTime()
-    ) {
-      throw new BadRequestException(
-        "This purchase has paid installments, so its start date can't be moved",
-      );
-    }
-
-    if (numInstallments < paid.length) {
-      throw new BadRequestException(
-        `This purchase already has ${paid.length} paid installments, so it can't be shortened below that`,
-      );
-    }
-    const tailCount = numInstallments - paid.length;
-    const { tailAmount, tailAmounts } = repriceTail(paid, totalAmount, tailCount);
-
-    if (tailCount === 0) {
-      if (tailAmount !== 0) {
-        throw new BadRequestException(
-          "Every installment is already paid, so the total has to match what was paid",
-        );
-      }
-    } else if (tailAmount <= 0) {
-      throw new BadRequestException(
-        "The remaining installments would be worth nothing — lower the number of installments instead",
-      );
-    }
+    // Refuses a shape the paid parcelas can't keep their place in.
+    const { totalAmount, numInstallments, firstInstallmentDate, tailCount, tailAmount } =
+      purchase.reschedule(children, input);
+    const tailAmounts = spreadTail(tailAmount, tailCount);
 
     // The full schedule is laid out from the (possibly new) start date; the paid
     // parcelas keep the leading slots, so the tail picks up from where they end.
@@ -92,10 +60,8 @@ export class RescheduleInstallmentPurchaseUseCase {
 
     // New rows inherit from an existing parcela rather than the purchase, so
     // per-parcela edits (a different category, a different card) carry forward.
-    const template = unpaid[unpaid.length - 1] ?? paid[paid.length - 1];
-    if (!template) {
-      throw new BadRequestException("This purchase has no installments to reschedule");
-    }
+    // reschedule() refused a purchase without parcelas, so there is always one.
+    const template = unpaid[unpaid.length - 1] ?? slotAt(paid, paid.length - 1);
 
     const reuse = unpaid.slice(0, tailCount);
     const surplus = unpaid.slice(tailCount);

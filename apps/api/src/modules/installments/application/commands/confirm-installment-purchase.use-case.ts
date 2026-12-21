@@ -37,12 +37,11 @@ export class ConfirmInstallmentPurchaseUseCase {
   async execute(id: string, userId: string, input: ConfirmInstallmentPurchaseInput) {
     const existing = await this.repo.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundException("Installment purchase not found");
-    if (!existing.isPlanned) {
-      throw new BadRequestException("This purchase is already confirmed");
-    }
 
-    const firstInstallmentDate = input.firstInstallmentDate ?? existing.firstInstallmentDate;
-    const reanchored = firstInstallmentDate.getTime() !== existing.firstInstallmentDate.getTime();
+    // Refuses a purchase that is already confirmed.
+    const patch = existing.confirm(input.firstInstallmentDate);
+    const reanchored = patch.firstInstallmentDate !== undefined;
+    const firstInstallmentDate = patch.firstInstallmentDate ?? existing.firstInstallmentDate;
 
     const schedule = reanchored
       ? buildInstallmentSchedule(
@@ -63,10 +62,7 @@ export class ConfirmInstallmentPurchaseUseCase {
       // locks the row, so a second confirm sent at the same time (a double
       // click) waits here, then finds it no longer planned and rolls back
       // instead of rewriting the schedule a second time.
-      const confirmed = await this.repo.updateIfPlanned(id, userId, {
-        isPlanned: false,
-        ...(reanchored ? { firstInstallmentDate } : {}),
-      });
+      const confirmed = await this.repo.updateIfPlanned(id, userId, patch);
       if (!confirmed) {
         throw new BadRequestException("This purchase is already confirmed");
       }

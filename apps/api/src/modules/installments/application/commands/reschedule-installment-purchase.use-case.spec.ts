@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { RescheduleInstallmentPurchaseUseCase } from "./reschedule-installment-purchase.use-case";
 import {
   INSTALLMENT_PURCHASE_REPOSITORY,
@@ -126,7 +127,7 @@ describe("RescheduleInstallmentPurchaseUseCase", () => {
     ]);
 
     await expect(useCase.execute(mockPurchaseId, mockUserId, { totalAmount: 100 })).rejects.toThrow(
-      BadRequestException,
+      DomainRuleViolation,
     );
   });
 
@@ -236,7 +237,7 @@ describe("RescheduleInstallmentPurchaseUseCase", () => {
     ]);
 
     await expect(useCase.execute(mockPurchaseId, mockUserId, { totalAmount: 100 })).rejects.toThrow(
-      BadRequestException,
+      DomainRuleViolation,
     );
     expect(mockUow.run).not.toHaveBeenCalled();
   });

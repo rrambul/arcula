@@ -9,6 +9,7 @@ import {
 import type { Request, Response } from "express";
 import { PinoLogger } from "nestjs-pino";
 import * as Sentry from "@sentry/nestjs";
+import { DomainRuleViolation } from "../../shared/domain/domain-rule-violation";
 
 @Injectable()
 @Catch()
@@ -43,6 +44,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
           errors = resp.errors as Record<string, string[]>;
         }
       }
+    } else if (exception instanceof DomainRuleViolation) {
+      // An entity refused the change (ADR 0007): the request asked for
+      // something the rules forbid, which is the client's to fix.
+      status = HttpStatus.BAD_REQUEST;
+      message = exception.message;
     } else {
       // Log a trimmed shape rather than the raw object: Prisma (and other
       // client) errors carry the query arguments — i.e. user data — on the

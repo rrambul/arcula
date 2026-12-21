@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { BulkDeleteInstallmentTransactionsUseCase } from "./bulk-delete-installment-transactions.use-case";
 import {
   INSTALLMENT_PURCHASE_REPOSITORY,
@@ -90,7 +91,7 @@ describe("BulkDeleteInstallmentTransactionsUseCase", () => {
 
     await expect(
       useCase.execute(mockPurchaseId, mockUserId, { select: { fromInstallment: 9 } }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(DomainRuleViolation);
     expect(mockTransactions.deleteMany).not.toHaveBeenCalled();
   });
 

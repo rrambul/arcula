@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
 import * as Sentry from "@sentry/nestjs";
 import { AllExceptionsFilter, describeError } from "./all-exceptions.filter";
+import { DomainRuleViolation } from "../../shared/domain/domain-rule-violation";
 
 jest.mock("@sentry/nestjs", () => ({
   captureException: jest.fn(),
@@ -28,6 +29,23 @@ describe("AllExceptionsFilter", () => {
         getResponse: () => mockResponse,
       }),
     };
+  });
+
+  it("answers a DomainRuleViolation as 400 with its message, without logging it", () => {
+    jest.mocked(Sentry.captureException).mockClear();
+    filter.catch(new DomainRuleViolation("This purchase is already confirmed"), mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(400);
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        error: "Bad Request",
+        message: "This purchase is already confirmed",
+        requestId: "req-123",
+      }),
+    );
+    expect(mockLogger.error).not.toHaveBeenCalled();
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 
   it("handles HttpException with string response", () => {

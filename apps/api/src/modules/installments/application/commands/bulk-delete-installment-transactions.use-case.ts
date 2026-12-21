@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { BulkDeleteInstallmentTransactionsInput } from "@arcula/shared-validators";
 import {
   UNIT_OF_WORK,
@@ -48,14 +48,7 @@ export class BulkDeleteInstallmentTransactionsUseCase {
         this.installmentTransactions.count(purchaseId, userId),
       ]);
 
-      if (doomed === 0) {
-        throw new BadRequestException("No installments matched");
-      }
-      if (doomed >= total) {
-        throw new BadRequestException(
-          "That would remove every installment — delete the purchase instead",
-        );
-      }
+      purchase.assertCanRemoveParcelas(doomed, total);
 
       await this.installmentTransactions.deleteMany(purchaseId, userId, input.select);
 
