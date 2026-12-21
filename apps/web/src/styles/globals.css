@@ -21,6 +21,14 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-positive: var(--positive);
+  --color-positive-muted: var(--positive-muted);
+  --color-negative: var(--negative);
+  --color-negative-muted: var(--negative-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-info: var(--info);
+  --color-info-muted: var(--info-muted);
   --radius: 0.6rem;
 }
 
@@ -44,6 +52,17 @@
   --card-foreground: #0a0f0d;
   --popover: #ffffff;
   --popover-foreground: #0a0f0d;
+  /* Meaning colors: income/gain, expense/loss/overdue, caution, neutral info.
+     Light uses the Tailwind 700 shade (600 for info) so text keeps 4.5:1 on
+     card, background and muted; -muted is the tinted chip background (100). */
+  --positive: #047857; /* emerald-700 */
+  --positive-muted: #d1fae5; /* emerald-100 */
+  --negative: #b91c1c; /* red-700 */
+  --negative-muted: #fee2e2; /* red-100 */
+  --warning: #b45309; /* amber-700 */
+  --warning-muted: #fef3c7; /* amber-100 */
+  --info: #2563eb; /* blue-600 */
+  --info-muted: #dbeafe; /* blue-100 */
 }
 
 .dark {
@@ -65,6 +84,15 @@
   --card-foreground: #ecefec;
   --popover: #111614;
   --popover-foreground: #ecefec;
+  /* Dark uses the 400 shade on the 950 chip background. */
+  --positive: #34d399; /* emerald-400 */
+  --positive-muted: #022c22; /* emerald-950 */
+  --negative: #f87171; /* red-400 */
+  --negative-muted: #450a0a; /* red-950 */
+  --warning: #fbbf24; /* amber-400 */
+  --warning-muted: #451a03; /* amber-950 */
+  --info: #60a5fa; /* blue-400 */
+  --info-muted: #172554; /* blue-950 */
 }
 
 @layer base {
