@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { CreditCardList } from "./credit-card-list";
-import { makeCreditCard, useQueryStub, useQueryLoadingStub, useQueryErrorStub } from "@/test-utils";
+import {
+  makeCreditCard,
+  renderWithUser,
+  useQueryStub,
+  useQueryLoadingStub,
+  useQueryErrorStub,
+} from "@/test-utils";
 
 const mockMutate = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -39,8 +46,8 @@ const mockCards = [
 ];
 
 /** Opens a menu by its trigger's name and returns the named entry in it. */
-function menuItem(trigger: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "Enter" });
+async function menuItem(user: UserEvent, trigger: string, label: string) {
+  await user.click(screen.getByRole("button", { name: trigger }));
   return screen.getByRole("menuitem", { name: label });
 }
 
@@ -57,14 +64,14 @@ describe("CreditCardList", () => {
     expect(screen.getByText("Credit cards")).toBeInTheDocument();
   });
 
-  it("keeps the header on a failed load and says so in plain words, with a retry", () => {
+  it("keeps the header on a failed load and says so in plain words, with a retry", async () => {
     const stub = useQueryErrorStub("fail");
     mockUseCreditCards.mockReturnValue(stub as any);
-    render(<CreditCardList />);
+    const { user } = renderWithUser(<CreditCardList />);
     expect(screen.getByRole("heading", { level: 1, name: "Credit cards" })).toBeInTheDocument();
     expect(screen.getByText("Couldn't load your credit cards.")).toBeInTheDocument();
     expect(screen.queryByText(/fail/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -104,40 +111,41 @@ describe("CreditCardList", () => {
     expect(screen.getByRole("button", { name: "Actions for Inter" })).toBeInTheDocument();
   });
 
-  it("opens delete confirmation when delete clicked", () => {
-    render(<CreditCardList />);
-    fireEvent.click(menuItem("Actions for Nubank", "Delete"));
+  it("opens delete confirmation when delete clicked", async () => {
+    const { user } = renderWithUser(<CreditCardList />);
+    await user.click(await menuItem(user, "Actions for Nubank", "Delete"));
     expect(screen.getByText("Delete credit card")).toBeInTheDocument();
     expect(screen.getByText(/Are you sure you want to delete/)).toBeInTheDocument();
   });
 
   it("renders color strip when card has color", () => {
     const { container } = render(<CreditCardList />);
+    // No accessible handle: the strip is decorative and only carries an inline color.
     const colorStrip = container.querySelector('[style*="background-color"]');
     expect(colorStrip).toBeInTheDocument();
   });
 
-  it("opens the create dialog from the Add card button", () => {
-    render(<CreditCardList />);
+  it("opens the create dialog from the Add card button", async () => {
+    const { user } = renderWithUser(<CreditCardList />);
     expect(screen.queryByText("New credit card")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+    await user.click(screen.getByRole("button", { name: "Add card" }));
     expect(screen.getByText("New credit card")).toBeInTheDocument();
   });
 
-  it("opens the edit dialog prefilled with the chosen card", () => {
-    render(<CreditCardList />);
-    fireEvent.click(menuItem("Actions for Nubank", "Edit"));
+  it("opens the edit dialog prefilled with the chosen card", async () => {
+    const { user } = renderWithUser(<CreditCardList />);
+    await user.click(await menuItem(user, "Actions for Nubank", "Edit"));
     expect(screen.getByText("Edit credit card")).toBeInTheDocument();
     expect(screen.getByLabelText("Card name")).toHaveValue("Nubank");
   });
 
-  it("deletes the card when the confirmation is accepted", () => {
+  it("deletes the card when the confirmation is accepted", async () => {
     mockMutate.mockImplementation((_id, opts) => opts?.onSuccess?.());
-    render(<CreditCardList />);
+    const { user } = renderWithUser(<CreditCardList />);
 
-    fireEvent.click(menuItem("Actions for Nubank", "Delete"));
+    await user.click(await menuItem(user, "Actions for Nubank", "Delete"));
     const confirmButtons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]!); // dialog confirm
+    await user.click(confirmButtons[confirmButtons.length - 1]!); // dialog confirm
 
     expect(mockMutate).toHaveBeenCalledWith(mockCards[0]!.id, expect.any(Object));
     expect(toast.success).toHaveBeenCalledWith("Credit card deleted");

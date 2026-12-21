@@ -107,6 +107,7 @@ describe("CreditCardStatementPanel", () => {
 
   it("shows a placeholder while loading and a line when the load failed", () => {
     const { container, rerender } = renderPanel(undefined, { isLoading: true, isError: false });
+    // No accessible handle: the loading Skeleton is a bare div with no role or label.
     expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
 
     rerender(
