@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { RecurrenceFrequency, TransactionStatus, TransactionType } from "@arcula/shared-types";
 import type { Category, Transaction } from "@arcula/shared-types";
 import { TransactionTable } from "./transaction-table";
@@ -158,18 +159,19 @@ describe("TransactionTable", () => {
     expect(rowTitles()[0]).toContain("Apartment rent");
   });
 
-  it("sorts by amount highest-first, then flips on a second click", () => {
+  it("sorts by amount highest-first, then flips on a second click", async () => {
+    const user = userEvent.setup();
     renderTable();
     const amountHeader = screen.getByRole("button", { name: /Sort by Amount/ });
 
-    fireEvent.click(amountHeader);
+    await user.click(amountHeader);
     expect(rowTitles()[0]).toContain("Apartment rent");
     expect(screen.getByRole("columnheader", { name: /Sort by Amount/ })).toHaveAttribute(
       "aria-sort",
       "descending",
     );
 
-    fireEvent.click(amountHeader);
+    await user.click(amountHeader);
     expect(rowTitles()[0]).toContain("Groceries");
     expect(screen.getByRole("columnheader", { name: /Sort by Amount/ })).toHaveAttribute(
       "aria-sort",
@@ -177,31 +179,34 @@ describe("TransactionTable", () => {
     );
   });
 
-  it("sorts by title, category and card", () => {
+  it("sorts by title, category and card", async () => {
+    const user = userEvent.setup();
     renderTable();
 
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Title/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Title/ }));
     expect(rowTitles()[0]).toContain("Apartment rent");
 
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Category/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Category/ }));
     expect(rowTitles()[0]).toContain("Groceries");
 
     // Card ascending: the transaction without a card sorts first.
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Card/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Card/ }));
     expect(rowTitles()[0]).toContain("Groceries");
   });
 
-  it("sorts unfinished transactions first when sorting by status", () => {
+  it("sorts unfinished transactions first when sorting by status", async () => {
+    const user = userEvent.setup();
     renderTable();
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Status/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Status/ }));
     // Planned outranks paid.
     expect(rowTitles()[0]).toContain("Apartment rent");
   });
 
-  it("offers mark-as-done only for planned or overdue rows", () => {
+  it("offers mark-as-done only for planned or overdue rows", async () => {
+    const user = userEvent.setup();
     const { onMarkDone } = renderTable();
     expect(screen.queryByLabelText(/Mark as paid: Groceries/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Mark as paid: Apartment rent"));
+    await user.click(screen.getByLabelText("Mark as paid: Apartment rent"));
     expect(onMarkDone).toHaveBeenCalledWith(expect.objectContaining({ id: "tx-2" }));
   });
 
@@ -241,11 +246,12 @@ describe("TransactionTable", () => {
     expect(screen.getByLabelText("Mark as received: Freelance")).toBeInTheDocument();
   });
 
-  it("calls the edit and delete handlers for the right row", () => {
+  it("calls the edit and delete handlers for the right row", async () => {
+    const user = userEvent.setup();
     const { onEdit, onDelete } = renderTable();
-    fireEvent.click(screen.getByLabelText("Edit: Groceries"));
+    await user.click(screen.getByLabelText("Edit: Groceries"));
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "tx-1" }));
-    fireEvent.click(screen.getByLabelText("Delete: Apartment rent"));
+    await user.click(screen.getByLabelText("Delete: Apartment rent"));
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "tx-2" }));
   });
 

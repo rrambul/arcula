@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TransactionList } from "./transaction-list";
 import { TransactionType, TransactionStatus } from "@arcula/shared-types";
 import {
@@ -127,7 +128,8 @@ describe("TransactionList", () => {
     expect(screen.getByText("June 2026")).toBeInTheDocument();
   });
 
-  it("pays the statement closing in the month, last month's charges in its cycle included", () => {
+  it("pays the statement closing in the month, last month's charges in its cycle included", async () => {
+    const user = userEvent.setup();
     const june = useQueryStub([
       makeTransaction({
         id: "tx-card",
@@ -166,10 +168,10 @@ describe("TransactionList", () => {
     render(<TransactionList />);
 
     // Pick the card, then the bill banner + action appear.
-    fireEvent.change(screen.getByLabelText("Card"), { target: { value: "card-1" } });
+    await user.selectOptions(screen.getByLabelText("Card"), "card-1");
     expect(screen.getByText(/statement closing Jun 10 · 2 open charges/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Pay bill" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mark as paid" }));
+    await user.click(screen.getByRole("button", { name: "Pay bill" }));
+    await user.click(screen.getByRole("button", { name: "Mark as paid" }));
 
     // Only the still-unpaid charges are marked.
     expect(markCardPaid.mutate.mock.calls[0]?.[0]).toEqual([
@@ -195,14 +197,15 @@ describe("TransactionList", () => {
     expect(screen.queryByText("Projected balance")).not.toBeInTheDocument();
   });
 
-  it("says a failed load failed, with a retry, instead of an empty month", () => {
+  it("says a failed load failed, with a retry, instead of an empty month", async () => {
+    const user = userEvent.setup();
     const failed = useQueryErrorStub();
     mockUseTransactions.mockReturnValue(failed as any);
     render(<TransactionList />);
     expect(screen.getByText("Couldn't load the transactions for June 2026.")).toBeInTheDocument();
     expect(screen.queryByText("No transactions yet")).not.toBeInTheDocument();
     expect(screen.queryByText("R$5000.00")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(failed.refetch).toHaveBeenCalled();
   });
 
@@ -213,7 +216,8 @@ describe("TransactionList", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Expenses" })).toBeInTheDocument();
   });
 
-  it("says what is late and still to pay, and shows the late rows on a click", () => {
+  it("says what is late and still to pay, and shows the late rows on a click", async () => {
+    const user = userEvent.setup();
     mockUseTransactions.mockReturnValue(
       useQueryStub([
         makeTransaction({
@@ -236,7 +240,7 @@ describe("TransactionList", () => {
     );
     render(<TransactionList />);
     expect(screen.getByText("R$80.00 still to pay")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "1 overdue bill · R$650.00" }));
+    await user.click(screen.getByRole("button", { name: "1 overdue bill · R$650.00" }));
     expect(screen.getByLabelText<HTMLSelectElement>("Status").value).toBe(
       TransactionStatus.OVERDUE,
     );
@@ -244,11 +248,10 @@ describe("TransactionList", () => {
     expect(screen.getByText("Condo fee")).toBeInTheDocument();
   });
 
-  it("counts and totals what the filters leave on screen", () => {
+  it("counts and totals what the filters leave on screen", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.change(screen.getByLabelText("Search transactions..."), {
-      target: { value: "Groceries" },
-    });
+    await user.type(screen.getByLabelText("Search transactions..."), "Groceries");
     expect(screen.getByText("1 transaction · R$150.00")).toBeInTheDocument();
   });
 
@@ -297,9 +300,9 @@ describe("TransactionList", () => {
 
   it("shows recurring icon for recurring transactions", () => {
     render(<TransactionList />);
-    const restaurantRow = screen.getByText("Restaurant").closest("div");
-    const svg = restaurantRow?.querySelector("svg");
-    expect(svg).toBeInTheDocument();
+    const restaurantRow = screen.getByText("Restaurant").closest("div")!;
+    // The repeat icon is decorative; the frequency next to it is what it shows.
+    expect(within(restaurantRow).getByText("Monthly")).toBeInTheDocument();
   });
 
   it("shows the first-run empty state to a user with no history", () => {
@@ -308,7 +311,8 @@ describe("TransactionList", () => {
     expect(screen.getByText("No transactions yet")).toBeInTheDocument();
   });
 
-  it("offers to copy last month into an empty month", () => {
+  it("offers to copy last month into an empty month", async () => {
+    const user = userEvent.setup();
     vi.mocked(useTrendSummary).mockReturnValue({
       data: [{ month: "2026-05", totalIncome: 5000, totalExpenses: 3000 }],
     } as any);
@@ -319,7 +323,7 @@ describe("TransactionList", () => {
     );
     render(<TransactionList />);
     expect(screen.getByText("Nothing recorded in June 2026")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Copy from May" }));
+    await user.click(screen.getByRole("button", { name: "Copy from May" }));
     expect(
       screen.getByText(/Copy all transactions from May 2026 into June 2026/),
     ).toBeInTheDocument();
@@ -337,9 +341,10 @@ describe("TransactionList", () => {
     expect(screen.getByRole("button", { name: "Add transaction" })).toBeInTheDocument();
   });
 
-  it("opens delete confirmation with recurring option", () => {
+  it("opens delete confirmation with recurring option", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByLabelText("Delete: Restaurant")); // has a recurringGroupId
+    await user.click(screen.getByLabelText("Delete: Restaurant")); // has a recurringGroupId
     expect(screen.getByText("Delete transaction")).toBeInTheDocument();
     // The series delete says it takes paid months too.
     expect(
@@ -348,7 +353,8 @@ describe("TransactionList", () => {
     expect(screen.getByRole("button", { name: "Delete this one only" })).toBeInTheDocument();
   });
 
-  it("warns that deleting an installment transaction removes the whole purchase", () => {
+  it("warns that deleting an installment transaction removes the whole purchase", async () => {
+    const user = userEvent.setup();
     mockUseTransactions.mockReturnValue(
       useQueryStub([
         makeTransaction({
@@ -365,15 +371,16 @@ describe("TransactionList", () => {
       ]) as any,
     );
     render(<TransactionList />);
-    fireEvent.click(screen.getByLabelText("Delete: TV"));
+    await user.click(screen.getByLabelText("Delete: TV"));
     expect(screen.getByText(/removes the entire purchase/i)).toBeInTheDocument();
   });
 
-  it("collapses category group on click", () => {
+  it("collapses category group on click", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     const categoryButton = screen.getByRole("button", { name: /Food/ });
-    fireEvent.click(categoryButton);
+    await user.click(categoryButton);
     expect(screen.queryByText("Groceries")).not.toBeInTheDocument();
   });
 
@@ -416,27 +423,30 @@ describe("TransactionList", () => {
     );
   });
 
-  it("opens the create dialog from the empty-state CTA", () => {
+  it("opens the create dialog from the empty-state CTA", async () => {
+    const user = userEvent.setup();
     mockUseTransactions.mockReturnValue(useQueryStub([]) as never);
     render(<TransactionList />);
     const emptyState = screen.getByRole("status");
-    fireEvent.click(within(emptyState).getByRole("button", { name: /add transaction/i }));
+    await user.click(within(emptyState).getByRole("button", { name: /add transaction/i }));
     expect(useUiStore.getState().newTransaction).toMatchObject({
       open: true,
       type: TransactionType.EXPENSE,
     });
   });
 
-  it("marks a planned transaction as paid", () => {
+  it("marks a planned transaction as paid", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByLabelText("Mark as paid: Restaurant")); // PLANNED
+    await user.click(screen.getByLabelText("Mark as paid: Restaurant")); // PLANNED
     expect(update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t2", data: { status: TransactionStatus.PAID } }),
       expect.any(Object),
     );
   });
 
-  it("offers a linked row a link to its source instead of edit, and keeps delete", () => {
+  it("offers a linked row a link to its source instead of edit, and keeps delete", async () => {
+    const user = userEvent.setup();
     mockUseTransactions.mockReturnValue(
       useQueryStub([
         makeTransaction({
@@ -471,11 +481,11 @@ describe("TransactionList", () => {
       expect(screen.getByLabelText(`Delete: ${title}`)).toBeInTheDocument();
     }
     // Deleting says the investment itself stays.
-    fireEvent.click(screen.getByLabelText("Delete: Tesouro Selic"));
+    await user.click(screen.getByLabelText("Delete: Tesouro Selic"));
     expect(screen.getByRole("note")).toHaveTextContent(
       "Deleting it only takes it out of the month: the investment stays as it is.",
     );
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" }).at(-1)!);
+    await user.click(screen.getAllByRole("button", { name: "Delete" }).at(-1)!);
     expect(del.mutate.mock.calls[0]?.[0]).toBe("t-inv");
   });
 
@@ -498,13 +508,14 @@ describe("TransactionList", () => {
   });
 
   it("offers an undo after marking a row paid", async () => {
+    const user = userEvent.setup();
     const { toast } = await import("sonner");
     const success = vi.spyOn(toast, "success");
     update.mutate.mockImplementationOnce((_v: unknown, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     render(<TransactionList />);
-    fireEvent.click(screen.getByLabelText("Mark as paid: Restaurant"));
+    await user.click(screen.getByLabelText("Mark as paid: Restaurant"));
     const action = success.mock.calls[0]?.[1]?.action as any;
     action.onClick();
     expect(update.mutate).toHaveBeenLastCalledWith({
@@ -513,40 +524,40 @@ describe("TransactionList", () => {
     });
   });
 
-  it("deletes a single non-recurring transaction", () => {
+  it("deletes a single non-recurring transaction", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByLabelText("Delete: Groceries")); // no recurring group
+    await user.click(screen.getByLabelText("Delete: Groceries")); // no recurring group
     const confirmButtons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]!); // dialog confirm
+    await user.click(confirmButtons[confirmButtons.length - 1]!); // dialog confirm
     expect(del.mutate).toHaveBeenCalledWith("t1", expect.any(Object));
   });
 
-  it("deletes an entire recurring group", () => {
+  it("deletes an entire recurring group", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByLabelText("Delete: Restaurant")); // recurring
-    fireEvent.click(
+    await user.click(screen.getByLabelText("Delete: Restaurant")); // recurring
+    await user.click(
       screen.getByRole("button", { name: "Delete the whole series (including paid months)" }),
     );
     expect(delRecurring.mutate).toHaveBeenCalledWith("rg-1", expect.any(Object));
   });
 
-  it("filters by search term", () => {
+  it("filters by search term", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.change(screen.getByLabelText("Search transactions..."), {
-      target: { value: "Groceries" },
-    });
+    await user.type(screen.getByLabelText("Search transactions..."), "Groceries");
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.queryByText("Restaurant")).not.toBeInTheDocument();
   });
 
-  it("filters by status and then clears filters", () => {
+  it("filters by status and then clears filters", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.change(screen.getByLabelText("Status"), {
-      target: { value: TransactionStatus.PAID },
-    });
+    await user.selectOptions(screen.getByLabelText("Status"), TransactionStatus.PAID);
     expect(screen.getByText("Groceries")).toBeInTheDocument(); // PAID stays
     expect(screen.queryByText("Restaurant")).not.toBeInTheDocument(); // PLANNED filtered out
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await user.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Restaurant")).toBeInTheDocument(); // restored
   });
 
@@ -557,89 +568,96 @@ describe("TransactionList", () => {
     expect(screen.getByLabelText("Mark as paid: Restaurant")).toBeInTheDocument();
   });
 
-  it("offers only the statuses the active tab can have", () => {
+  it("offers only the statuses the active tab can have", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
     const options = () =>
       Array.from(screen.getByLabelText<HTMLSelectElement>("Status").options).map((o) => o.value);
     expect(options()).toEqual(["ALL", "PLANNED", "PAID", "OVERDUE"]);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+    await user.click(screen.getByRole("tab", { name: "Income" }));
     expect(options()).toEqual(["ALL", "PLANNED", "RECEIVED", "OVERDUE"]);
   });
 
-  it("drops a status the new tab can't have, keeps one it can", () => {
+  it("drops a status the new tab can't have, keeps one it can", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
     const status = () => screen.getByLabelText<HTMLSelectElement>("Status");
 
-    fireEvent.change(status(), { target: { value: TransactionStatus.PAID } });
-    fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+    await user.selectOptions(status(), TransactionStatus.PAID);
+    await user.click(screen.getByRole("tab", { name: "Income" }));
     expect(status().value).toBe("ALL");
 
-    fireEvent.change(status(), { target: { value: TransactionStatus.OVERDUE } });
-    fireEvent.click(screen.getByRole("tab", { name: "Expenses" }));
+    await user.selectOptions(status(), TransactionStatus.OVERDUE);
+    await user.click(screen.getByRole("tab", { name: "Expenses" }));
     expect(status().value).toBe(TransactionStatus.OVERDUE);
   });
 
-  it("switches to the table view, dropping the category grouping", () => {
+  it("switches to the table view, dropping the category grouping", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
     // Grouped view starts out with a collapsible category header.
     expect(screen.getByRole("button", { name: /Food/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    await user.click(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByRole("button", { name: /Sort by Date/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Food/ })).not.toBeInTheDocument();
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.getByText("Restaurant")).toBeInTheDocument();
   });
 
-  it("keeps the filters applied in the table view", () => {
+  it("keeps the filters applied in the table view", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    fireEvent.change(screen.getByLabelText("Search transactions..."), {
-      target: { value: "Groceries" },
-    });
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    await user.type(screen.getByLabelText("Search transactions..."), "Groceries");
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.queryByText("Restaurant")).not.toBeInTheDocument();
   });
 
-  it("marks a planned transaction as paid from a table row", () => {
+  it("marks a planned transaction as paid from a table row", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    fireEvent.click(screen.getByLabelText("Mark as paid: Restaurant"));
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    await user.click(screen.getByLabelText("Mark as paid: Restaurant"));
     expect(update.mutate).toHaveBeenCalledWith(
       { id: "t2", data: { status: TransactionStatus.PAID } },
       expect.any(Object),
     );
   });
 
-  it("returns to the grouped view", () => {
+  it("returns to the grouped view", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    fireEvent.click(screen.getByRole("button", { name: "Grouped" }));
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    await user.click(screen.getByRole("button", { name: "Grouped" }));
     expect(screen.getByRole("button", { name: /Food/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Sort by Date/ })).not.toBeInTheDocument();
   });
 
   describe("category history", () => {
-    it("offers the all-months view only once a specific category is picked", () => {
+    it("offers the all-months view only once a specific category is picked", async () => {
+      const user = userEvent.setup();
       render(<TransactionList />);
       expect(screen.queryByRole("button", { name: "See all months" })).not.toBeInTheDocument();
 
-      fireEvent.change(screen.getByLabelText("Category"), { target: { value: "cat-1" } });
+      await user.selectOptions(screen.getByLabelText("Category"), "cat-1");
       expect(screen.getByRole("button", { name: "See all months" })).toBeInTheDocument();
     });
 
-    it("withdraws the option when the category filter is cleared again", () => {
+    it("withdraws the option when the category filter is cleared again", async () => {
+      const user = userEvent.setup();
       render(<TransactionList />);
-      fireEvent.change(screen.getByLabelText("Category"), { target: { value: "cat-1" } });
-      fireEvent.change(screen.getByLabelText("Category"), { target: { value: "ALL" } });
+      await user.selectOptions(screen.getByLabelText("Category"), "cat-1");
+      await user.selectOptions(screen.getByLabelText("Category"), "ALL");
       expect(screen.queryByRole("button", { name: "See all months" })).not.toBeInTheDocument();
     });
 
-    it("opens the picked category's full history", () => {
+    it("opens the picked category's full history", async () => {
+      const user = userEvent.setup();
       render(<TransactionList />);
-      fireEvent.change(screen.getByLabelText("Category"), { target: { value: "cat-1" } });
-      fireEvent.click(screen.getByRole("button", { name: "See all months" }));
+      await user.selectOptions(screen.getByLabelText("Category"), "cat-1");
+      await user.click(screen.getByRole("button", { name: "See all months" }));
       expect(screen.getByText(/Food — all months/)).toBeInTheDocument();
     });
   });

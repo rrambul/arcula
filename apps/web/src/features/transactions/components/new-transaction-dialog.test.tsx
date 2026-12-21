@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TransactionType } from "@arcula/shared-types";
 import { NewTransactionDialog } from "./new-transaction-dialog";
 import { useUiStore } from "@/lib/stores/ui-store";
@@ -56,11 +57,12 @@ describe("NewTransactionDialog", () => {
     expect(screen.getByText("month:2026-03")).toBeInTheDocument();
   });
 
-  it("closes through the store and stays mounted for the close animation", () => {
+  it("closes through the store and stays mounted for the close animation", async () => {
+    const user = userEvent.setup();
     render(<NewTransactionDialog />);
     act(() => useUiStore.getState().openNewTransaction(TransactionType.EXPENSE));
 
-    fireEvent.click(screen.getByText("close"));
+    await user.click(screen.getByRole("button", { name: "close" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(useUiStore.getState().newTransaction).toMatchObject({

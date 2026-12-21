@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TransactionFormDialog } from "./transaction-form-dialog";
 import { makeTransaction, makeCategory } from "@/test-utils";
+
+type User = ReturnType<typeof userEvent.setup>;
 
 // Vision on, so the receipt scan button shows.
 vi.mock("@/features/ai-status", () => ({
@@ -68,8 +71,9 @@ describe("TransactionFormDialog", () => {
   });
 
   it("blocks submit and flags the title when it is empty", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "true"),
     );
@@ -77,9 +81,10 @@ describe("TransactionFormDialog", () => {
   });
 
   it("asks for an amount when it is left blank", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Supermarket" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await user.type(screen.getByLabelText("Title"), "Supermarket");
+    await user.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Enter an amount greater than zero")).toBeInTheDocument();
     expect(create.mutate).not.toHaveBeenCalled();
   });
@@ -113,30 +118,34 @@ describe("TransactionFormDialog", () => {
     );
   });
 
-  it("closes via Cancel without submitting", () => {
+  it("closes via Cancel without submitting", async () => {
+    const user = userEvent.setup();
     const onOpenChange = vi.fn();
     render(<TransactionFormDialog open onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(create.mutate).not.toHaveBeenCalled();
   });
 
-  it("reveals recurrence options when 'repeat' is toggled", () => {
+  it("reveals recurrence options when 'repeat' is toggled", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
+    await user.click(screen.getByLabelText("Repeat this transaction"));
     expect(screen.getByLabelText("Frequency")).toBeInTheDocument();
   });
 
   it("offers an AI category suggestion and applies it", async () => {
+    const user = userEvent.setup();
     suggest.mutate.mockImplementation(
       (_input: unknown, opts: { onSuccess: (r: unknown) => void }) =>
         opts.onSuccess({ categoryId: catId, categoryName: "Food" }),
     );
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
     const title = screen.getByLabelText("Title");
-    fireEvent.change(title, { target: { value: "Restaurant" } });
-    fireEvent.blur(title);
-    fireEvent.click(await screen.findByRole("button", { name: /Suggested: Food/i }));
+    await user.type(title, "Restaurant");
+    // Tabbing away blurs the title, which asks for the suggestion.
+    await user.tab();
+    await user.click(await screen.findByRole("button", { name: /Suggested: Food/i }));
     expect(screen.getByLabelText("Category")).toHaveValue(catId);
   });
 });
@@ -147,20 +156,22 @@ describe("TransactionFormDialog submission", () => {
     cards.data = [];
   });
 
-  const submit = () => fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
+  const submit = (user: User, name = "Create") => user.click(screen.getByRole("button", { name }));
 
-  function fillNewTransaction() {
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Supermarket" } });
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "43" } });
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: catId } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-07-15" } });
+  async function fillNewTransaction(user: User) {
+    await user.type(screen.getByLabelText("Title"), "Supermarket");
+    await user.type(screen.getByLabelText("Amount"), "43");
+    await user.selectOptions(screen.getByLabelText("Category"), catId);
+    await user.clear(screen.getByLabelText("Date"));
+    await user.type(screen.getByLabelText("Date"), "2026-07-15");
   }
 
   it("creates with the typed fields, split tags and a null recurrence while repeat is off", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fillNewTransaction();
-    fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "groceries, work" } });
-    submit();
+    await fillNewTransaction(user);
+    await user.type(screen.getByLabelText("Tags"), "groceries, work");
+    await submit(user);
     await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
     expect(create.mutate.mock.calls[0]![0]).toEqual({
       title: "Supermarket",
@@ -179,11 +190,12 @@ describe("TransactionFormDialog submission", () => {
   });
 
   it("falls back to a monthly recurrence when repeat is on but the frequency was never touched", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fillNewTransaction();
-    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
-    fireEvent.change(screen.getByLabelText("Repeat until"), { target: { value: "2026-12-31" } });
-    submit();
+    await fillNewTransaction(user);
+    await user.click(screen.getByLabelText("Repeat this transaction"));
+    await user.type(screen.getByLabelText("Repeat until"), "2026-12-31");
+    await submit(user);
     await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({
       recurrenceFrequency: "MONTHLY",
@@ -192,23 +204,25 @@ describe("TransactionFormDialog submission", () => {
   });
 
   it("keeps a yearly frequency the user picked instead of overwriting it with the default", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fillNewTransaction();
-    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
-    fireEvent.change(screen.getByLabelText("Frequency"), { target: { value: "YEARLY" } });
-    submit();
+    await fillNewTransaction(user);
+    await user.click(screen.getByLabelText("Repeat this transaction"));
+    await user.selectOptions(screen.getByLabelText("Frequency"), "YEARLY");
+    await submit(user);
     await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ recurrenceFrequency: "YEARLY" });
   });
 
   it("drops the recurrence again when repeat is toggled back off after a date was chosen", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fillNewTransaction();
+    await fillNewTransaction(user);
     const repeat = screen.getByLabelText("Repeat this transaction");
-    fireEvent.click(repeat);
-    fireEvent.change(screen.getByLabelText("Repeat until"), { target: { value: "2026-12-31" } });
-    fireEvent.click(repeat);
-    submit();
+    await user.click(repeat);
+    await user.type(screen.getByLabelText("Repeat until"), "2026-12-31");
+    await user.click(repeat);
+    await submit(user);
     await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({
       recurrenceFrequency: null,
@@ -217,6 +231,7 @@ describe("TransactionFormDialog submission", () => {
   });
 
   it("updates by id — and never creates — when editing an existing transaction", async () => {
+    const user = userEvent.setup();
     render(
       <TransactionFormDialog
         open
@@ -231,11 +246,12 @@ describe("TransactionFormDialog submission", () => {
         })}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Groceries (weekly)" } });
+    await user.type(screen.getByLabelText("Title"), " (weekly)");
     // The stored amount shows with two decimals.
     expect(screen.getByLabelText("Amount")).toHaveValue("150.00");
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "175" } });
-    submit();
+    await user.clear(screen.getByLabelText("Amount"));
+    await user.type(screen.getByLabelText("Amount"), "175");
+    await submit(user, "Update");
     await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
     expect(update.mutate.mock.calls[0]![0]).toEqual({
       id: "3f4b8c0e-1111-4c2d-9f1a-aaaaaaaaaaaa",
@@ -258,6 +274,7 @@ describe("TransactionFormDialog submission", () => {
   });
 
   it("keeps a recurring transaction in its series when it is edited", async () => {
+    const user = userEvent.setup();
     render(
       <TransactionFormDialog
         open
@@ -270,12 +287,13 @@ describe("TransactionFormDialog submission", () => {
       />,
     );
     expect(screen.getByLabelText("Repeat this transaction")).toBeChecked();
-    submit();
+    await submit(user, "Update");
     await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
     expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: "YEARLY" });
   });
 
   it("opens an older series row without a frequency as recurring too", async () => {
+    const user = userEvent.setup();
     render(
       <TransactionFormDialog
         open
@@ -288,12 +306,13 @@ describe("TransactionFormDialog submission", () => {
       />,
     );
     expect(screen.getByLabelText("Repeat this transaction")).toBeChecked();
-    submit();
+    await submit(user, "Update");
     await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
     expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: "MONTHLY" });
   });
 
   it("makes a recurring transaction one-time only when repeat is turned off", async () => {
+    const user = userEvent.setup();
     render(
       <TransactionFormDialog
         open
@@ -305,31 +324,33 @@ describe("TransactionFormDialog submission", () => {
         })}
       />,
     );
-    fireEvent.click(screen.getByLabelText("Repeat this transaction"));
-    submit();
+    await user.click(screen.getByLabelText("Repeat this transaction"));
+    await submit(user, "Update");
     await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
     expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: null });
   });
 
-  it("offers only the statuses the type can have, and moves a done status across", () => {
+  it("offers only the statuses the type can have, and moves a done status across", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
     const status = screen.getByLabelText<HTMLSelectElement>("Status");
     const options = () => Array.from(status.options).map((o) => o.value);
 
     expect(options()).toEqual(["PLANNED", "PAID", "OVERDUE"]);
-    fireEvent.change(status, { target: { value: "PAID" } });
+    await user.selectOptions(status, "PAID");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Income" }));
+    await user.click(screen.getByRole("radio", { name: "Income" }));
     expect(options()).toEqual(["PLANNED", "RECEIVED", "OVERDUE"]);
     expect(status.value).toBe("RECEIVED");
   });
 
   it("puts a purchase on the card picked", async () => {
+    const user = userEvent.setup();
     cards.data = [{ id: cardId, name: "Nubank" }];
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-    fillNewTransaction();
-    fireEvent.change(screen.getByLabelText("Credit card"), { target: { value: cardId } });
-    submit();
+    await fillNewTransaction(user);
+    await user.selectOptions(screen.getByLabelText("Credit card"), cardId);
+    await submit(user);
     await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ creditCardId: cardId });
   });
@@ -340,13 +361,15 @@ describe("TransactionFormDialog submission", () => {
   });
 
   it("reads an amount typed with a comma in Portuguese", async () => {
+    const user = userEvent.setup();
     const { useLocale } = await import("next-intl");
     vi.mocked(useLocale).mockReturnValue("pt-BR");
     try {
       render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
-      fillNewTransaction();
-      fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1.250,50" } });
-      submit();
+      await fillNewTransaction(user);
+      await user.clear(screen.getByLabelText("Amount"));
+      await user.type(screen.getByLabelText("Amount"), "1.250,50");
+      await submit(user);
       await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
       expect(create.mutate.mock.calls[0]![0]).toMatchObject({ amount: 1250.5 });
     } finally {
@@ -355,14 +378,15 @@ describe("TransactionFormDialog submission", () => {
   });
 
   it("closes only once the create mutation reports success", async () => {
+    const user = userEvent.setup();
     create.mutate.mockImplementationOnce((_payload: unknown, opts?: { onSuccess?: () => void }) =>
       opts?.onSuccess?.(),
     );
     const onOpenChange = vi.fn();
     render(<TransactionFormDialog open onOpenChange={onOpenChange} />);
-    fillNewTransaction();
+    await fillNewTransaction(user);
     expect(onOpenChange).not.toHaveBeenCalled();
-    submit();
+    await submit(user);
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { TransactionFormDialog } from "./transaction-form-dialog";
 
@@ -31,6 +32,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 beforeEach(() => vi.clearAllMocks());
 
 function fileInput(): HTMLInputElement {
+  // No accessible handle: the file input is hidden and aria-hidden; the "Scan receipt" button opens it.
   return document.querySelector('input[type="file"]') as HTMLInputElement;
 }
 
@@ -41,6 +43,7 @@ describe("TransactionFormDialog — receipt scan", () => {
   });
 
   it("pre-fills editable fields and suggests a category from the extraction (no auto-save)", async () => {
+    const user = userEvent.setup();
     scanMutate.mockImplementation((_args, opts) =>
       opts.onSuccess({
         merchant: "Uber",
@@ -54,7 +57,7 @@ describe("TransactionFormDialog — receipt scan", () => {
     render(<TransactionFormDialog open onOpenChange={onOpenChange} />);
 
     const file = new File(["x"], "receipt.png", { type: "image/png" });
-    fireEvent.change(fileInput(), { target: { files: [file] } });
+    await user.upload(fileInput(), file);
 
     await waitFor(() => expect(scanMutate).toHaveBeenCalled());
     // base64 + mediaType were posted
@@ -72,30 +75,35 @@ describe("TransactionFormDialog — receipt scan", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it("rejects a file that is not a supported image and never uploads it", () => {
+  it("rejects a file that is not a supported image and never uploads it", async () => {
+    // applyAccept off: the input's accept="image/*" would drop the PDF before the
+    // component's own type check, which is what this test proves.
+    const user = userEvent.setup({ applyAccept: false });
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
     const file = new File(["%PDF"], "receipt.pdf", { type: "application/pdf" });
-    fireEvent.change(fileInput(), { target: { files: [file] } });
+    await user.upload(fileInput(), file);
 
     expect(toast.error).toHaveBeenCalledWith("Use a JPEG, PNG, WebP or GIF image");
     expect(scanMutate).not.toHaveBeenCalled();
   });
 
-  it("rejects an image over 5 MB before reading it", () => {
+  it("rejects an image over 5 MB before reading it", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
     const file = new File(["x"], "huge.png", { type: "image/png" });
     Object.defineProperty(file, "size", { value: 5 * 1024 * 1024 + 1 });
-    fireEvent.change(fileInput(), { target: { files: [file] } });
+    await user.upload(fileInput(), file);
 
     expect(toast.error).toHaveBeenCalledWith("That image is over 5 MB — pick a smaller one");
     expect(scanMutate).not.toHaveBeenCalled();
   });
 
   it("accepts an image of exactly 5 MB", async () => {
+    const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
     const file = new File(["x"], "ok.webp", { type: "image/webp" });
     Object.defineProperty(file, "size", { value: 5 * 1024 * 1024 });
-    fireEvent.change(fileInput(), { target: { files: [file] } });
+    await user.upload(fileInput(), file);
 
     await waitFor(() => expect(scanMutate).toHaveBeenCalled());
     expect(scanMutate.mock.calls[0]![0]).toMatchObject({ mediaType: "image/webp" });
