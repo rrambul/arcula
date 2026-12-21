@@ -7,7 +7,7 @@ import { formatCurrency } from "@arcula/shared-utils";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { reviewAmountClass, type EditableRow, type ImportRowHandlers } from "../lib/import-wizard";
+import { reviewAmountClass, type EditableRow, type ImportRowHandlers } from "../lib/import-rows";
 import { ImportTypeSelect } from "./import-type-select";
 import { ImportCategorySelect } from "./import-category-select";
 

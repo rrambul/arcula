@@ -9,12 +9,12 @@ import {
   similarRowIds,
   type EditableRow,
   type ImportRowHandlers,
-} from "../lib/import-wizard";
+} from "../lib/import-rows";
 import { ImportIncludeAll } from "./import-include-all";
 import { ImportReviewTableRow } from "./import-review-table-row";
 import { ImportReviewCard } from "./import-review-card";
 
-export type { EditableRow } from "../lib/import-wizard";
+export type { EditableRow } from "../lib/import-rows";
 
 /** Below `md` the six columns do not fit, so each row becomes a card. */
 const TABLE_MIN_WIDTH = 768;

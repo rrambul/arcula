@@ -11,12 +11,10 @@ import {
   INITIAL_IMPORT_WIZARD,
   TARGET_NEW,
   TARGET_NONE,
-  buildCommitPayload,
-  categorySelectId,
-  importedMonths,
   importWizardReducer,
-  isCsvFile,
 } from "../lib/import-wizard";
+import { categorySelectId, importedMonths, isCsvFile } from "../lib/import-rows";
+import { buildCommitPayload } from "../lib/import-commit";
 import { ImportReviewTable } from "./import-review-table";
 import { ImportNewCardFields } from "./import-new-card-fields";
 import { ImportDone } from "./import-done";
