@@ -20,13 +20,11 @@ const EXEMPT = {
 
 const OVERSIZE = {
   "apps/web/src/features/installments/components/installment-form-dialog.tsx": 393,
-  "apps/api/src/modules/allowance/application/queries/get-monthly-allowance.use-case.ts": 383,
   "apps/web/src/features/transactions/lib/monthly-report-pdf.ts": 375,
   "apps/web/src/app/(dashboard)/page.tsx": 333,
   "apps/web/src/features/import/lib/import-wizard.ts": 332,
   "apps/web/src/features/guides/tour/tour-overlay.tsx": 329,
   "apps/web/src/features/investments/components/movement-form-dialog.tsx": 318,
-  "apps/api/src/infrastructure/ledger/linked-transactions.service.ts": 315,
   "apps/web/src/features/transactions/components/transaction-form-dialog.tsx": 305,
   "apps/web/src/features/budget-groups/components/budget-group-form-dialog.tsx": 303,
 };
