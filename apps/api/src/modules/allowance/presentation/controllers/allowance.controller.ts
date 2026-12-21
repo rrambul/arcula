@@ -1,8 +1,7 @@
+import { MONTH_REGEX } from "@arcula/shared-validators";
 import { Controller, Get, Query, BadRequestException } from "@nestjs/common";
 import { CurrentUserId } from "../../../../infrastructure/auth/current-user.decorator";
 import { GetMonthlyAllowanceUseCase } from "../../application/queries/get-monthly-allowance.use-case";
-
-const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
 /**
  * The wishlist asks about every month it lists, so a batch form exists to keep
@@ -35,7 +34,7 @@ export class AllowanceController {
       };
     }
 
-    if (!month || !MONTH_PATTERN.test(month)) {
+    if (!month || !MONTH_REGEX.test(month)) {
       throw new BadRequestException("Query parameter 'month' is required in YYYY-MM format");
     }
 
@@ -48,7 +47,7 @@ export class AllowanceController {
       .map((m) => m.trim())
       .filter((m) => m !== "");
 
-    if (parsed.length === 0 || parsed.some((m) => !MONTH_PATTERN.test(m))) {
+    if (parsed.length === 0 || parsed.some((m) => !MONTH_REGEX.test(m))) {
       throw new BadRequestException(
         "Query parameter 'months' must be a comma-separated list of YYYY-MM values",
       );

@@ -18,8 +18,7 @@ const EXEMPT = {
     "data: the entity type declarations (exempt in CLAUDE.md)",
 };
 
-const OVERSIZE = {
-};
+const OVERSIZE = {};
 
 const files = execFileSync(
   "git",

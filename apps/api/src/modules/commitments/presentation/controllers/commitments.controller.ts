@@ -1,3 +1,4 @@
+import { MONTH_REGEX } from "@arcula/shared-validators";
 import { Controller, Get, Query, BadRequestException } from "@nestjs/common";
 import { CurrentUserId } from "../../../../infrastructure/auth/current-user.decorator";
 import { GetIncomeCommitmentUseCase } from "../../application/queries/get-income-commitment.use-case";
@@ -12,7 +13,7 @@ export class CommitmentsController {
     @Query("from") from: string,
     @Query("months") months?: string,
   ) {
-    if (!from || !/^\d{4}-\d{2}$/.test(from)) {
+    if (!from || !MONTH_REGEX.test(from)) {
       throw new BadRequestException("Query parameter 'from' is required in YYYY-MM format");
     }
 

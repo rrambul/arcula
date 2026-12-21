@@ -30,6 +30,8 @@ describe("AllowanceController", () => {
 
     it("rejects a malformed month", async () => {
       await expect(controller.get("user-1", "9/2026")).rejects.toThrow(BadRequestException);
+      await expect(controller.get("user-1", "2026-13")).rejects.toThrow(BadRequestException);
+      await expect(controller.get("user-1", "2026-00")).rejects.toThrow(BadRequestException);
     });
 
     it("rejects an out-of-range margin", async () => {

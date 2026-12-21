@@ -1,3 +1,4 @@
+import { MONTH_REGEX } from "@arcula/shared-validators";
 import { getMonthRange, parseMonthString } from "@arcula/shared-utils";
 import type { AiToolDefinition } from "../../../../infrastructure/ai/ai-provider.interface";
 import type { GetMonthlySummaryUseCase } from "../../../summary/application/queries/get-monthly-summary.use-case";
@@ -100,7 +101,7 @@ export class ChatReadTools {
   }
 
   private async monthlySummaryTool(userId: string, month: string): Promise<string> {
-    if (!/^\d{4}-\d{2}$/.test(month)) return 'Error: "month" must be YYYY-MM';
+    if (!MONTH_REGEX.test(month)) return 'Error: "month" must be YYYY-MM';
     const s = await this.monthlySummary.execute(userId, month);
     return JSON.stringify({
       month: s.month,
@@ -123,7 +124,7 @@ export class ChatReadTools {
   private async queryTransactions(userId: string, input: Record<string, unknown>): Promise<string> {
     const startMonth = textInput(input.startMonth) ?? "";
     const endMonth = textInput(input.endMonth) ?? startMonth;
-    if (!/^\d{4}-\d{2}$/.test(startMonth) || !/^\d{4}-\d{2}$/.test(endMonth)) {
+    if (!MONTH_REGEX.test(startMonth) || !MONTH_REGEX.test(endMonth)) {
       return 'Error: "startMonth"/"endMonth" must be YYYY-MM';
     }
     const startParts = parseMonthString(startMonth);
