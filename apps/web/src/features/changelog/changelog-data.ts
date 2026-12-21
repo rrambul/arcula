@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.1.1-beta.1",
+    date: "2026-12-21",
+    items: [
+      {
+        type: "fixed",
+        en: "The returns table no longer shows +0% for a position with nothing invested in it.",
+        pt: "A tabela de rentabilidade não mostra mais +0% para uma posição sem nada investido.",
+      },
+    ],
+  },
+  {
     version: "0.1.0-beta.1",
     date: "2026-12-20",
     items: [
