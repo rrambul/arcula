@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import { PurchaseListsPage } from "./purchase-lists-page";
 import {
   makePurchaseList,
   makePurchaseListItem,
+  renderWithUser,
   useMutationStub,
   useQueryErrorStub,
   useQueryLoadingStub,
@@ -66,21 +67,21 @@ describe("PurchaseListsPage", () => {
     expect(screen.queryByText("Birthday party")).not.toBeInTheDocument();
   });
 
-  it("shows the error with a retry", () => {
+  it("shows the error with a retry", async () => {
     lists.current = useQueryErrorStub("boom");
-    render(<PurchaseListsPage />);
+    const { user } = renderWithUser(<PurchaseListsPage />);
     // The page keeps its header; the failure is an alert with a way to retry.
     expect(screen.getByRole("heading", { level: 1, name: "Purchase lists" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/boom/);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(lists.current.refetch).toHaveBeenCalled();
   });
 
-  it("invites the first list when there are none", () => {
+  it("invites the first list when there are none", async () => {
     lists.current = useQueryStub([]);
-    render(<PurchaseListsPage />);
+    const { user } = renderWithUser(<PurchaseListsPage />);
     expect(screen.getByText("No purchase lists yet")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Create your first list" }));
+    await user.click(screen.getByRole("button", { name: "Create your first list" }));
     expect(screen.getByRole("heading", { name: "New list" })).toBeInTheDocument();
   });
 
@@ -111,12 +112,13 @@ describe("PurchaseListsPage", () => {
 
   it("plans an unplanned list from its card", async () => {
     plan.mutateAsync.mockResolvedValue(party);
-    render(<PurchaseListsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Add to month" }));
+    const { user } = renderWithUser(<PurchaseListsPage />);
+    await user.click(screen.getByRole("button", { name: "Add to month" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Birthday party")).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText("Month"), { target: { value: "2027-05" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add to month" }));
+    await user.clear(within(dialog).getByLabelText("Month"));
+    await user.type(within(dialog).getByLabelText("Month"), "2027-05");
+    await user.click(within(dialog).getByRole("button", { name: "Add to month" }));
     await waitFor(() =>
       expect(plan.mutateAsync).toHaveBeenCalledWith({
         id: "party",
@@ -127,10 +129,10 @@ describe("PurchaseListsPage", () => {
 
   it("opens a newly created list", async () => {
     create.mutateAsync.mockResolvedValue(makePurchaseList({ id: "new-list" }));
-    render(<PurchaseListsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "New list" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Trip" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create list" }));
+    const { user } = renderWithUser(<PurchaseListsPage />);
+    await user.click(screen.getByRole("button", { name: "New list" }));
+    await user.type(screen.getByLabelText("Name"), "Trip");
+    await user.click(screen.getByRole("button", { name: "Create list" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/purchase-lists/new-list"));
     expect(create.mutateAsync).toHaveBeenCalledWith({ name: "Trip", notes: null });
   });
