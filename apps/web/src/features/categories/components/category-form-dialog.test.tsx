@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { CategoryFormDialog } from "./category-form-dialog";
-import { makeCategory } from "@/test-utils";
+import { makeCategory, renderWithUser } from "@/test-utils";
 import { CategoryType } from "@arcula/shared-types";
 
 const { create, update } = vi.hoisted(() => ({
@@ -48,18 +48,18 @@ describe("CategoryFormDialog", () => {
   });
 
   it("blocks submit and flags the name when it is empty", async () => {
-    render(<CategoryFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    const { user } = renderWithUser(<CategoryFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true"),
     );
     expect(create.mutate).not.toHaveBeenCalled();
   });
 
-  it("closes via Cancel without submitting", () => {
+  it("closes via Cancel without submitting", async () => {
     const onOpenChange = vi.fn();
-    render(<CategoryFormDialog open onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(<CategoryFormDialog open onOpenChange={onOpenChange} />);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(create.mutate).not.toHaveBeenCalled();
   });
@@ -70,14 +70,15 @@ describe("CategoryFormDialog", () => {
     const hexField = () => screen.getByPlaceholderText("#6366f1");
 
     it("sends name, type, icon and color as one create payload", async () => {
-      render(<CategoryFormDialog open onOpenChange={vi.fn()} />);
+      const { user } = renderWithUser(<CategoryFormDialog open onOpenChange={vi.fn()} />);
 
-      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Groceries" } });
-      fireEvent.change(screen.getByLabelText("Type"), { target: { value: "RECEIVABLE" } });
-      fireEvent.click(screen.getByLabelText("Icon"));
-      fireEvent.click(screen.getByRole("button", { name: "🛒" }));
-      fireEvent.change(hexField(), { target: { value: "#22c55e" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.type(screen.getByLabelText("Name"), "Groceries");
+      await user.selectOptions(screen.getByLabelText("Type"), "RECEIVABLE");
+      await user.click(screen.getByLabelText("Icon"));
+      await user.click(screen.getByRole("button", { name: "🛒" }));
+      await user.clear(hexField());
+      await user.type(hexField(), "#22c55e");
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(create.mutate).toHaveBeenCalled());
       expect(create.mutate.mock.calls[0]![0]).toEqual({
@@ -90,10 +91,10 @@ describe("CategoryFormDialog", () => {
 
     it("toasts and closes the dialog once the create succeeds", async () => {
       const onOpenChange = vi.fn();
-      render(<CategoryFormDialog open onOpenChange={onOpenChange} />);
+      const { user } = renderWithUser(<CategoryFormDialog open onOpenChange={onOpenChange} />);
 
-      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Groceries" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.type(screen.getByLabelText("Name"), "Groceries");
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Category created"));
       expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -108,10 +109,13 @@ describe("CategoryFormDialog", () => {
         icon: "utensils",
         color: "#ff6b6b",
       });
-      render(<CategoryFormDialog open onOpenChange={onOpenChange} category={category} />);
+      const { user } = renderWithUser(
+        <CategoryFormDialog open onOpenChange={onOpenChange} category={category} />,
+      );
 
-      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Dining out" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.clear(screen.getByLabelText("Name"));
+      await user.type(screen.getByLabelText("Name"), "Dining out");
+      await user.click(screen.getByRole("button", { name: "Update" }));
 
       await waitFor(() => expect(update.mutate).toHaveBeenCalled());
       expect(update.mutate.mock.calls[0]![0]).toEqual({
@@ -126,11 +130,12 @@ describe("CategoryFormDialog", () => {
 
     it("refuses a hex colour that is not six digits and keeps the dialog open", async () => {
       const onOpenChange = vi.fn();
-      render(<CategoryFormDialog open onOpenChange={onOpenChange} />);
+      const { user } = renderWithUser(<CategoryFormDialog open onOpenChange={onOpenChange} />);
 
-      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Groceries" } });
-      fireEvent.change(hexField(), { target: { value: "#12345" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.type(screen.getByLabelText("Name"), "Groceries");
+      await user.clear(hexField());
+      await user.type(hexField(), "#12345");
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(screen.getByText("Use a color like #RRGGBB")).toBeInTheDocument());
       expect(create.mutate).not.toHaveBeenCalled();
@@ -152,9 +157,9 @@ describe("CategoryFormDialog", () => {
       expect(screen.getByText("23 transactions use this category")).toBeInTheDocument();
     });
 
-    it("warns that a used category's transactions keep their type and that it leaves its budget", () => {
+    it("warns that a used category's transactions keep their type and that it leaves its budget", async () => {
       usage.data = new Map([["cat-1", 3]]);
-      render(
+      const { user } = renderWithUser(
         <CategoryFormDialog
           open
           onOpenChange={vi.fn()}
@@ -162,7 +167,7 @@ describe("CategoryFormDialog", () => {
           budgetName="Essenciais"
         />,
       );
-      fireEvent.change(screen.getByLabelText("Type"), { target: { value: "RECEIVABLE" } });
+      await user.selectOptions(screen.getByLabelText("Type"), "RECEIVABLE");
       expect(
         screen.getByText(
           "Changing the type does not change the transactions that already use this category.",
@@ -185,8 +190,8 @@ describe("CategoryFormDialog", () => {
     });
 
     it("translates the name error instead of showing the validator's key", async () => {
-      render(<CategoryFormDialog open onOpenChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      const { user } = renderWithUser(<CategoryFormDialog open onOpenChange={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Create" }));
       await waitFor(() => expect(screen.getByText("Enter a name")).toBeInTheDocument());
     });
   });

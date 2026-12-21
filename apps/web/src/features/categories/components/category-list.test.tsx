@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { CategoryList } from "./category-list";
 import { CategoryType } from "@arcula/shared-types";
-import { makeCategory, useQueryStub, useQueryLoadingStub, useQueryErrorStub } from "@/test-utils";
+import {
+  makeCategory,
+  renderWithUser,
+  useQueryStub,
+  useQueryLoadingStub,
+  useQueryErrorStub,
+} from "@/test-utils";
 
 const mockMutate = vi.fn();
 vi.mock("../api/use-categories", () => ({
@@ -39,15 +45,15 @@ describe("CategoryList", () => {
     expect(screen.getByText("Categories")).toBeInTheDocument();
   });
 
-  it("shows error state with retry button", () => {
+  it("shows error state with retry button", async () => {
     const stub = useQueryErrorStub("Network error");
     mockUseCategories.mockReturnValue(stub as any);
-    render(<CategoryList />);
+    const { user } = renderWithUser(<CategoryList />);
     // The header stays, the server's own message does not.
     expect(screen.getByRole("heading", { level: 1, name: "Categories" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your categories.");
     expect(screen.queryByText(/Network error/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -113,9 +119,9 @@ describe("CategoryList", () => {
     expect(screen.getByText("🍔")).toBeInTheDocument();
   });
 
-  it("opens delete confirmation dialog", () => {
-    render(<CategoryList />);
-    fireEvent.click(screen.getByLabelText("Delete: Food"));
+  it("opens delete confirmation dialog", async () => {
+    const { user } = renderWithUser(<CategoryList />);
+    await user.click(screen.getByRole("button", { name: "Delete: Food" }));
     expect(screen.getByText("Delete category")).toBeInTheDocument();
     expect(
       screen.getByText("Delete “Food”? No transaction uses this category."),
