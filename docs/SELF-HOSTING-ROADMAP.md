@@ -18,14 +18,22 @@ Written 2026-11-14. Arcula (the hosted app) stays as it is. Phase 0 happens in A
 | 9. PWA | Done | Versioned service worker, offline read-only data, update prompt, iOS steps, shortcuts, safe areas; smoke set at 375 px in CI. Lighthouse replaced by manifest and service worker checks |
 | 10. Docs and 1.0 | In progress | README, SELF-HOSTING, CONTRIBUTING, SECURITY, templates, ADRs done; repository still private, no `1.0.0` tag |
 
-Phase 0 items done in the fork: A3 (file-size ratchet), A5 (knip for unused files and
-dependencies; unused exports not checked yet), A4 (module layout), A7 (commitlint), B1
-(`OwnedRefsService` on the unit of work), C1 + C2 (Playwright smoke with axe in CI), C3 (coverage
-gates at 85 for the API and shared-utils), C4 (Stryker on the money math, score 93, in CI; it
-also found that XIRR returned 4950% when every cash flow fell on one day), D2 (Dependabot), D3 (pnpm catalog), E1 (ADRs in `docs/adr`), B8 (semantic color tokens, with an ESLint rule against raw light/dark pairs). Still open:
-B2 (split the 10 files on the size ratchet), B3, B4 (query fan-out), B5 (move rules into
-entities, ADR 0007), B6 (audit against ADR 0008), B7 (`?? 0` audit)
-and C5 (`user-event` migration).
+Phase 0 items done in the fork (2026-12-20 to 2026-12-21):
+- A3 file-size ratchet (the OVERSIZE list is now empty), A4 module layout, A5 knip for unused
+  files and dependencies (unused exports not checked yet), A7 commitlint.
+- B1 `OwnedRefsService` on the unit of work. B2 the 10 oversize files split. B3 one default-values
+  shape in the installment form. B4 fewer queries on the dashboard reads (`/summary` 12 to 7, a
+  12-month allowance batch 52 to 8; pinned by `dashboard-reads.int-spec.ts`). B5 business rules
+  in 9 entities, refused with `DomainRuleViolation` (400). B6 repository writes report a missing
+  row, so a read-then-write race answers 404, not 500. B7 the `?? 0` audit (3 API and 2 web
+  fallbacks fixed). B8 semantic color tokens, with an ESLint rule against raw light/dark pairs.
+- C1 + C2 Playwright smoke with axe in CI. C3 coverage gates at 85 for the API and shared-utils.
+  C4 Stryker on the money math, score 93, in CI (it found that XIRR returned 4950% when every
+  cash flow fell on one day). C5 web tests on `user-event` (994 `fireEvent` calls to 6, each with
+  a reason; an ESLint rule bans new ones).
+- D2 Dependabot (Node majors moved by hand, LTS to LTS). D3 pnpm catalog. E1 ADRs in `docs/adr`.
+
+Still open: knip for unused exports.
 
 ## Decisions
 
