@@ -97,6 +97,16 @@ export class InvestmentEntity {
     return this.props.xirr;
   }
 
+  /**
+   * The `valueUpdatedAt` an edit to `currentValue` writes: re-stamped (to `now`,
+   * or null when the value is cleared) only when the current value actually
+   * changes, and left alone (undefined) otherwise.
+   */
+  valueStampFor(currentValue: number | null | undefined, now: Date): Date | null | undefined {
+    if (currentValue === undefined || currentValue === this.currentValue) return undefined;
+    return currentValue === null ? null : now;
+  }
+
   toPlain(): InvestmentProps {
     return { ...this.props };
   }

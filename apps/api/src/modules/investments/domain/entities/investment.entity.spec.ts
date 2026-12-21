@@ -72,4 +72,25 @@ describe("InvestmentEntity", () => {
 
     expect(plain).toEqual(baseProps);
   });
+
+  describe("valueStampFor", () => {
+    const now = new Date("2026-06-01T12:00:00.000Z");
+    const valued = () => new InvestmentEntity({ ...baseProps, currentValue: 1000 });
+
+    it("stamps now when the current value changes", () => {
+      expect(valued().valueStampFor(1100, now)).toBe(now);
+      expect(new InvestmentEntity({ ...baseProps, currentValue: null }).valueStampFor(5, now)).toBe(
+        now,
+      );
+    });
+
+    it("clears the stamp when the value is cleared", () => {
+      expect(valued().valueStampFor(null, now)).toBeNull();
+    });
+
+    it("leaves the stamp alone when the value is unchanged or not sent", () => {
+      expect(valued().valueStampFor(1000, now)).toBeUndefined();
+      expect(valued().valueStampFor(undefined, now)).toBeUndefined();
+    });
+  });
 });

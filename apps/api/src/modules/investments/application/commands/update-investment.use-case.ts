@@ -18,10 +18,7 @@ export class UpdateInvestmentUseCase {
 
     // Re-stamp valueUpdatedAt only when the current value actually changes.
     const currentValue = input.currentValue;
-    let valueUpdatedAt: Date | null | undefined;
-    if (currentValue !== undefined && currentValue !== existing.currentValue) {
-      valueUpdatedAt = currentValue === null ? null : new Date();
-    }
+    const valueUpdatedAt = existing.valueStampFor(currentValue, new Date());
 
     const investment = await this.repo.update(id, userId, {
       name: input.name,
