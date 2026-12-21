@@ -65,10 +65,7 @@ export function PlanStatusRow({ item }: { item: PlanStatusItem }) {
       >
         <AlertTriangle
           aria-hidden
-          className={cn(
-            "mt-0.5 h-4 w-4 shrink-0",
-            danger ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400",
-          )}
+          className={cn("mt-0.5 h-4 w-4 shrink-0", danger ? "text-negative" : "text-warning")}
         />
         <span className="min-w-0 flex-1">{text}</span>
         <ChevronRight

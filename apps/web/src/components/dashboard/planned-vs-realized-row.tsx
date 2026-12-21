@@ -78,13 +78,11 @@ export function PlannedVsRealizedRow({
           </div>
           {overdue > 0 && (
             <div className="space-y-0.5">
-              <p className="text-amber-700 dark:text-amber-400 flex items-center gap-1">
+              <p className="text-warning flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 {tc("overdue")}
               </p>
-              <p className="font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                {formatCurrency(overdue)}
-              </p>
+              <p className="font-semibold tabular-nums text-warning">{formatCurrency(overdue)}</p>
             </div>
           )}
         </div>

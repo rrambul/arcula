@@ -21,10 +21,7 @@ export function PlanStatusCard({ items }: { items: PlanStatusItem[] }) {
         <h3 className="text-sm font-medium text-muted-foreground">{t("planTitle")}</h3>
         {onTrack ? (
           <div className="mt-3 flex items-start gap-2.5">
-            <CircleCheck
-              aria-hidden
-              className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400"
-            />
+            <CircleCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-positive" />
             <div>
               <p className="font-semibold">{t("planOnTrack")}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{t("planOnTrackDesc")}</p>

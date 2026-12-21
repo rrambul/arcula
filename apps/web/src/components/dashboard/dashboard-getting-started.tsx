@@ -32,7 +32,7 @@ export function DashboardGettingStarted({ hasIncome, hasExpense, hasBudget }: Pr
     {
       key: "income",
       icon: TrendingUp,
-      iconClass: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400",
+      iconClass: "bg-positive-muted text-positive",
       title: t("gsIncomeTitle"),
       description: t("gsIncomeDesc"),
       href: "/transactions?new=1&type=income",
@@ -42,7 +42,7 @@ export function DashboardGettingStarted({ hasIncome, hasExpense, hasBudget }: Pr
     {
       key: "expense",
       icon: TrendingDown,
-      iconClass: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
+      iconClass: "bg-negative-muted text-negative",
       title: t("gsExpenseTitle"),
       description: t("gsExpenseDesc"),
       href: "/transactions?new=1",
@@ -94,9 +94,7 @@ export function DashboardGettingStarted({ hasIncome, hasExpense, hasBudget }: Pr
             <span
               className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                step.done
-                  ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400"
-                  : step.iconClass,
+                step.done ? "bg-positive-muted text-positive" : step.iconClass,
               )}
             >
               {step.done ? (
@@ -117,9 +115,7 @@ export function DashboardGettingStarted({ hasIncome, hasExpense, hasBudget }: Pr
               <p className="truncate text-xs text-muted-foreground">{step.description}</p>
             </div>
             {step.done ? (
-              <span className="shrink-0 text-xs font-medium text-green-600 dark:text-green-400">
-                {t("gsDone")}
-              </span>
+              <span className="shrink-0 text-xs font-medium text-positive">{t("gsDone")}</span>
             ) : (
               <Button asChild size="sm" variant={i === firstPending ? "default" : "outline"}>
                 <Link href={step.href}>
