@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useMonthStore } from "@/lib/stores/month-store";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { AllowanceCard } from "./allowance-card";
-import { makeAllowance } from "@/test-utils";
+import { makeAllowance, renderWithUser } from "@/test-utils";
 import type { MonthlyAllowance } from "@arcula/shared-types";
 
 const query = (over: Record<string, unknown> = {}) => ({
@@ -55,11 +55,11 @@ describe("AllowanceCard", () => {
     );
   });
 
-  it("remembers that the breakdown was opened", () => {
+  it("remembers that the breakdown was opened", async () => {
     mockUse.mockReturnValue(query({ data: data() }) as any);
-    const { unmount } = render(<AllowanceCard />);
+    const { user, unmount } = renderWithUser(<AllowanceCard />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Show the breakdown" }));
+    await user.click(screen.getByRole("button", { name: "Show the breakdown" }));
     expect(window.localStorage.getItem("arcula:allowance:breakdown")).toBe("1");
     unmount();
 
@@ -67,10 +67,10 @@ describe("AllowanceCard", () => {
     expect(screen.getByText("Expected income")).toBeInTheDocument();
   });
 
-  it("shows the full pay-yourself-first breakdown", () => {
+  it("shows the full pay-yourself-first breakdown", async () => {
     mockUse.mockReturnValue(query({ data: data() }) as any);
-    render(<AllowanceCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Show the breakdown" }));
+    const { user } = renderWithUser(<AllowanceCard />);
+    await user.click(screen.getByRole("button", { name: "Show the breakdown" }));
 
     expect(screen.getByText("Expected income")).toBeInTheDocument();
     expect(screen.getByText("Fixed costs and installments")).toBeInTheDocument();
@@ -102,12 +102,12 @@ describe("AllowanceCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps its title and offers a retry when the allowance fails to load", () => {
+  it("keeps its title and offers a retry when the allowance fails to load", async () => {
     const refetch = vi.fn();
     mockUse.mockReturnValue(query({ isError: true, refetch }) as any);
-    render(<AllowanceCard />);
+    const { user } = renderWithUser(<AllowanceCard />);
     expect(screen.getByRole("heading", { name: "Still available to spend" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalled();
   });
 
@@ -182,24 +182,24 @@ describe("AllowanceCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("refetches with the buffer the user picks and remembers it", () => {
+  it("refetches with the buffer the user picks and remembers it", async () => {
     mockUse.mockReturnValue(query({ data: data() }) as any);
-    render(<AllowanceCard />);
+    const { user } = renderWithUser(<AllowanceCard />);
 
-    fireEvent.change(screen.getByLabelText("Keep a buffer of"), { target: { value: "10" } });
+    await user.selectOptions(screen.getByLabelText("Keep a buffer of"), "10");
 
     expect(mockUse).toHaveBeenLastCalledWith("2026-09", 10);
     expect(window.localStorage.getItem("arcula:allowance:margin")).toBe("10");
   });
 
-  it("spreads what is left only up to the day the user picks, and remembers it", () => {
+  it("spreads what is left only up to the day the user picks, and remembers it", async () => {
     // September has 30 days; 12 remaining means today is the 19th.
     mockUse.mockReturnValue(
       query({ data: data({ stillAvailable: 940, daysRemaining: 12 }) }) as any,
     );
-    render(<AllowanceCard />);
+    const { user } = renderWithUser(<AllowanceCard />);
 
-    fireEvent.change(screen.getByLabelText("Pace until"), { target: { value: "23" } });
+    await user.selectOptions(screen.getByLabelText("Pace until"), "23");
 
     expect(screen.getByText("R$188 a day for the 5 days until day 23")).toBeInTheDocument();
     expect(window.localStorage.getItem("arcula:allowance:end-day")).toBe("23");
@@ -238,6 +238,7 @@ describe("AllowanceCard", () => {
   it("renders a skeleton while loading", () => {
     mockUse.mockReturnValue(query({ isLoading: true }) as any);
     const { container } = render(<AllowanceCard />);
+    // No accessible handle: the skeleton is grey bars in a region with aria-busy, no role or text.
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
   });
 
