@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/manifest.webmanifest",
   "/offline",
   "/pwa-icon",
+  "/icon",
   "/apple-icon",
   "/robots.txt",
 ];

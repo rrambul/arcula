@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Manrope } from "next/font/google";
+import { Manrope } from "next/font/google";
 import "@/styles/globals.css";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -8,7 +8,6 @@ import { Toaster } from "@/components/ui/sonner";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap" });
 const manrope = Manrope({
   subsets: ["latin"],
   display: "swap",
@@ -32,7 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#047857",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#15171c" },
+  ],
   // Lets the layout reach the screen edges on notched phones; the bottom nav
   // and the floating notices pad themselves with env(safe-area-inset-*).
   viewportFit: "cover",
@@ -44,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale} suppressHydrationWarning>
-      <body className={`${jakarta.className} ${manrope.variable}`}>
+      <body className={`${manrope.className} ${manrope.variable}`}>
         <NextIntlClientProvider messages={messages}>
           <ThemeProvider>
             <QueryProvider>

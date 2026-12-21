@@ -8,7 +8,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AuthBrandPanel } from "./auth-brand-panel";
 
 /**
- * Split-screen auth layout: a branded emerald panel (lg+) beside the form.
+ * Split-screen auth layout: the ink brand panel (lg+) beside the form.
  * Pages pass their heading, subtitle, the form (children) and a footer link.
  *
  * `view` names the page's state (form, link sent, link expired…). When it

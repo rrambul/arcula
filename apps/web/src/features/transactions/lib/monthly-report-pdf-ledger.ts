@@ -4,7 +4,7 @@ import { formatCurrency } from "@arcula/shared-utils";
 import { pdfSafeText, type MonthlyReportLabels, type MonthlyReportRow } from "./monthly-report";
 import {
   BORDER,
-  EMERALD,
+  POSITIVE,
   EXPENSE,
   FONT,
   INK,
@@ -16,7 +16,7 @@ import {
 function amountCell(r: MonthlyReportRow): CellInput {
   // A bank statement's sign: money out is negative. Red marks only what is
   // late and green only income that arrived, as on the transactions page.
-  const color = r.overdue ? EXPENSE : r.kind === "income" && r.settled ? EMERALD : INK;
+  const color = r.overdue ? EXPENSE : r.kind === "income" && r.settled ? POSITIVE : INK;
   return {
     content: formatCurrency(r.kind === "expense" ? -r.amount : r.amount),
     styles: { textColor: color },
@@ -107,7 +107,7 @@ export function drawFooters(doc: jsPDF, footerText: string): void {
     doc.setDrawColor(...BORDER);
     doc.setLineWidth(0.3);
     doc.line(MARGIN_X, pageH - 14, pageW - MARGIN_X, pageH - 14);
-    setText(doc, 8, EMERALD, "bold");
+    setText(doc, 8, INK, "bold");
     doc.text("Arcula", MARGIN_X, pageH - 9);
     const brandW = doc.getTextWidth("Arcula");
     setText(doc, 8, MUTED);

@@ -23,7 +23,7 @@ export function PwaNotice({
       role="status"
       className="animate-fade-up fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 md:bottom-4 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-lg sm:left-auto sm:right-4"
     >
-      <LogoMark className="h-9 w-9 shrink-0" />
+      <LogoMark size={36} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{title}</p>
         <p className="text-xs text-muted-foreground">{description}</p>

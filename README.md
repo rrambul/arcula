@@ -1,4 +1,9 @@
-# Arcula
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/arcula-lockup-dark.png">
+    <img src="docs/brand/arcula-lockup-light.png" alt="Arcula" width="281">
+  </picture>
+</h1>
 
 A personal finance app you run on your own server. Track spending, income, credit cards,
 installment purchases (parcelas), budgets, savings goals and investments month by month, for one

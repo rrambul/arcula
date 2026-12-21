@@ -134,9 +134,9 @@ describe("downloadMonthlyReportPdf", () => {
     expect(head[0]).toHaveLength(5);
     const [expense, income] = body;
     expect(expense![1]).toBe("Groceries");
-    expect(expense![3]).toMatchObject({ content: "Overdue", styles: { textColor: [185, 28, 28] } });
+    expect(expense![3]).toMatchObject({ content: "Overdue", styles: { textColor: [138, 28, 22] } });
     expect((expense![4] as { content: string }).content).toMatch(/^-R\$/);
-    expect(income![4]).toMatchObject({ styles: { textColor: [4, 120, 87] } });
+    expect(income![4]).toMatchObject({ styles: { textColor: [17, 122, 70] } });
     expect((income![4] as { content: string }).content).toMatch(/^R\$/);
     expect(foot?.[0]?.[0]).toMatchObject({ content: "Projected balance", colSpan: 4 });
     expect(columnStyles[4]?.cellWidth).toBeGreaterThan(0);

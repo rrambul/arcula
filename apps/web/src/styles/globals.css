@@ -32,67 +32,73 @@
   --radius: 0.6rem;
 }
 
-/* Brand: "Emerald & Ink" — emerald primary, warm off-white surfaces, ink text. */
+/* Brand: ink and one ultramarine accent on warm paper (docs/BRAND.md). Ink is
+   the primary (buttons, text); ultramarine marks the interactive layer (links,
+   focus, the active nav item) and the logo's hasp, and is never used for money.
+   Every text pair here passes 4.5:1; the money colours differ in lightness by
+   at least 15 L* so they stay apart with colour blindness. */
 :root {
-  --background: #fafaf7;
-  --foreground: #0a0f0d;
-  --muted: #eef1ec;
-  --muted-foreground: #54635c;
-  --border: #e4e7e0;
-  --primary: #047857;
+  --background: #f7f6f3;
+  --foreground: #15171c;
+  --muted: #efeeea;
+  --muted-foreground: #5b5f69;
+  --border: #e5e3dd;
+  --primary: #15171c;
   --primary-foreground: #ffffff;
-  --secondary: #eff1ec;
-  --secondary-foreground: #11201a;
-  --accent: #e6f5ee;
-  --accent-foreground: #064e3b;
-  --destructive: #dc2626;
-  --destructive-foreground: #fafafa;
-  --ring: #10b981;
+  --secondary: #efeeea;
+  --secondary-foreground: #15171c;
+  --accent: #e8eafa;
+  --accent-foreground: #2d3aae;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --ring: #2d3aae;
   --card: #ffffff;
-  --card-foreground: #0a0f0d;
+  --card-foreground: #15171c;
   --popover: #ffffff;
-  --popover-foreground: #0a0f0d;
-  /* Meaning colors: income/gain, expense/loss/overdue, caution, neutral info.
-     Light uses the Tailwind 700 shade (600 for info) so text keeps 4.5:1 on
-     card, background and muted; -muted is the tinted chip background (100). */
-  --positive: #047857; /* emerald-700 */
-  --positive-muted: #d1fae5; /* emerald-100 */
-  --negative: #b91c1c; /* red-700 */
-  --negative-muted: #fee2e2; /* red-100 */
-  --warning: #b45309; /* amber-700 */
-  --warning-muted: #fef3c7; /* amber-100 */
-  --info: #2563eb; /* blue-600 */
-  --info-muted: #dbeafe; /* blue-100 */
+  --popover-foreground: #15171c;
+  /* The logo's hasp (components/ui/logo.tsx). */
+  --brand-hasp: #2d3aae;
+  /* Meaning colours: income/gain; a real problem or a loss (ordinary spending
+     is ink with a minus sign); caution; neutral info. -muted is the tinted chip
+     background, and each colour keeps 4.5:1 on it. */
+  --positive: #117a46;
+  --positive-muted: #e3f1e9;
+  --negative: #8a1c16;
+  --negative-muted: #f8e6e4;
+  --warning: #6b3a00;
+  --warning-muted: #f6ead9;
+  --info: #2d3aae;
+  --info-muted: #e8eafa;
 }
 
 .dark {
-  --background: #0b0f0e;
-  --foreground: #ecefec;
-  --muted: #1a211e;
-  --muted-foreground: #9da8a2;
-  --border: #232b27;
-  --primary: #10b981;
-  --primary-foreground: #04140e;
-  --secondary: #1a211e;
-  --secondary-foreground: #ecefec;
-  --accent: #16271f;
-  --accent-foreground: #6ee7b7;
-  --destructive: #ef4444;
-  --destructive-foreground: #fafafa;
-  --ring: #34d399;
-  --card: #111614;
-  --card-foreground: #ecefec;
-  --popover: #111614;
-  --popover-foreground: #ecefec;
-  /* Dark uses the 400 shade on the 950 chip background. */
-  --positive: #34d399; /* emerald-400 */
-  --positive-muted: #022c22; /* emerald-950 */
-  --negative: #f87171; /* red-400 */
-  --negative-muted: #450a0a; /* red-950 */
-  --warning: #fbbf24; /* amber-400 */
-  --warning-muted: #451a03; /* amber-950 */
-  --info: #60a5fa; /* blue-400 */
-  --info-muted: #172554; /* blue-950 */
+  --background: #15171c;
+  --foreground: #f7f6f3;
+  --muted: #23262e;
+  --muted-foreground: #a3a7b0;
+  --border: #2c3039;
+  --primary: #f7f6f3;
+  --primary-foreground: #15171c;
+  --secondary: #23262e;
+  --secondary-foreground: #f7f6f3;
+  --accent: #262b45;
+  --accent-foreground: #c3c8ff;
+  --destructive: #f26b61;
+  --destructive-foreground: #15171c;
+  --ring: #9aa3ff;
+  --card: #1e2128;
+  --card-foreground: #f7f6f3;
+  --popover: #1e2128;
+  --popover-foreground: #f7f6f3;
+  --brand-hasp: #9aa3ff;
+  --positive: #5fe0a3;
+  --positive-muted: #0f2d20;
+  --negative: #f26b61;
+  --negative-muted: #3a1513;
+  --warning: #f2b35b;
+  --warning-muted: #33240f;
+  --info: #9aa3ff;
+  --info-muted: #23284a;
 }
 
 @layer base {

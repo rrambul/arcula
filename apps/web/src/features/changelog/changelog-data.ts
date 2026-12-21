@@ -47,6 +47,22 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.0-beta.1",
+    date: "2026-12-21",
+    items: [
+      {
+        type: "improved",
+        en: "Arcula has its own look: a little chest with its lock on the lid, in ink and ultramarine, with the Manrope typeface throughout. The app icon, favicon, sign-in screen, monthly PDF and assistant all use it, in light and dark.",
+        pt: "O Arcula ganhou visual próprio: um pequeno baú com a fechadura na tampa, em tinta e azul-ultramar, com a fonte Manrope em tudo. O ícone do app, o favicon, a tela de entrada, o PDF mensal e o assistente usam o novo visual, no claro e no escuro.",
+      },
+      {
+        type: "improved",
+        en: "The assistant is now the chest itself; its lid lifts while it thinks.",
+        pt: "O assistente agora é o próprio baú; a tampa se levanta enquanto ele pensa.",
+      },
+    ],
+  },
+  {
     version: "0.1.1-beta.1",
     date: "2026-12-21",
     items: [

@@ -3,61 +3,68 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { IS_BETA } from "@/lib/app-version";
+import { markTree } from "@/lib/brand/mark";
+import { renderSvgNode } from "@/lib/brand/render-svg";
 
 /**
- * Arcula logo mark: an emerald "coin" with a rising line and a fortune spark.
- * The gradient id is unique per instance (useId) — the sidebar renders the
- * mark in two <aside>s (one display:none), and a shared id made the fill
- * resolve to the hidden one, breaking the coin in light mode. A caller that
- * renders several marks at fixed places (the sidebar) passes its own
- * `gradientId`, which is the same on the server and the client whatever the
- * tree above looks like.
+ * Arcula logo mark: a flat household chest with its lock on a hasp across the
+ * seam ("arcula" is Latin for little chest). The drawing comes from
+ * `lib/brand/mark.ts`, which picks a pixel drawing below 40 px. The chest
+ * takes the text colour; the hasp takes `--brand-hasp`, so both follow the
+ * theme. The mask ids are unique per instance (useId): the sidebar renders the
+ * mark in two <aside>s (one display:none), and a shared id made the mask
+ * resolve to the hidden one. A caller that renders several marks at fixed
+ * places (the sidebar) passes its own `idPrefix`, which is the same on the
+ * server and the client whatever the tree above looks like.
  */
-export function LogoMark({ className, gradientId }: { className?: string; gradientId?: string }) {
-  const generated = `arcula-${useId().replace(/:/g, "")}`;
-  const gid = gradientId ?? generated;
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className={cn("h-7 w-7", className)} aria-hidden="true">
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#10b981" />
-          <stop offset="1" stopColor="#047857" />
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="16" fill={`url(#${gid})`} />
-      <circle cx="16" cy="16" r="12.5" fill="none" stroke="#ffffff" strokeOpacity="0.22" />
-      <polyline
-        points="8.5,20.5 13.5,15.5 18.5,18 23,10.8"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="23" cy="10.8" r="2.4" fill="#6ee7b7" />
-    </svg>
-  );
+export function LogoMark({
+  size = 28,
+  className,
+  idPrefix,
+}: {
+  /** Rendered width and height in px. */
+  size?: number;
+  className?: string;
+  /** A fixed prefix for the mark's mask ids; see above. */
+  idPrefix?: string;
+}) {
+  const generated = `arcula-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const tree = markTree({
+    size,
+    body: "currentColor",
+    accent: "var(--brand-hasp)",
+    idPrefix: idPrefix ?? generated,
+  });
+  return renderSvgNode({
+    ...tree,
+    attrs: {
+      ...tree.attrs,
+      class: cn("shrink-0", className),
+      "aria-hidden": "true",
+      focusable: "false",
+    },
+  });
 }
 
 export function Logo({
   className,
   wordmark = true,
-  gradientId,
+  idPrefix,
   badgeClassName,
 }: {
   className?: string;
   wordmark?: boolean;
-  /** A fixed id for the mark's gradient; see LogoMark. */
-  gradientId?: string;
+  /** A fixed prefix for the mark's mask ids; see LogoMark. */
+  idPrefix?: string;
   /** Extra classes for the Beta badge (the landing header hides it on narrow phones). */
   badgeClassName?: string;
 }) {
   return (
     <span className={cn("flex items-center gap-2", className)}>
-      <LogoMark gradientId={gradientId} />
+      <LogoMark size={32} idPrefix={idPrefix} />
       {wordmark && (
         <span className="flex items-center gap-1.5">
-          <span className="font-display text-xl font-semibold tracking-tight">Arcula</span>
+          <span className="font-display text-xl font-extrabold tracking-[-0.035em]">Arcula</span>
           {IS_BETA && <BetaBadge className={badgeClassName} />}
         </span>
       )}

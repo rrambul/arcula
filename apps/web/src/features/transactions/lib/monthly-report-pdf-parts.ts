@@ -3,45 +3,36 @@ import { formatCurrency } from "@arcula/shared-utils";
 import { pdfSafeText, type CategoryShare } from "./monthly-report";
 import {
   BORDER,
-  EMERALD,
   INK,
   MARGIN_X,
-  MINT,
   MUTED,
+  ULTRAMARINE,
   WHITE,
   fitLine,
   setText,
   type RGB,
 } from "./monthly-report-pdf-style";
 
-/** The Arcula coin mark: an emerald token with the white rising line and the mint spark. */
-export function drawLogo(doc: jsPDF, cx: number, cy: number, r: number): void {
-  doc.setFillColor(...EMERALD);
-  doc.circle(cx, cy, r, "F");
-
-  // Map the logo's 32×32 viewBox polyline into the coin.
-  const s = r / 16;
-  const pts: Array<[number, number]> = (
-    [
-      [8.5, 20.5],
-      [13.5, 15.5],
-      [18.5, 18],
-      [23, 10.8],
-    ] as Array<[number, number]>
-  ).map(([px, py]) => [cx + (px - 16) * s, cy + (py - 16) * s]);
-
-  doc.setDrawColor(...WHITE);
-  doc.setLineWidth(r * 0.18);
-  pts.slice(1).forEach(([x2, y2], i) => {
-    const prev = pts[i];
-    if (prev) doc.line(prev[0], prev[1], x2, y2);
-  });
-
-  const end = pts.at(-1);
-  if (end) {
-    doc.setFillColor(...MINT);
-    doc.circle(end[0], end[1], r * 0.16, "F");
-  }
+/**
+ * The Arcula chest (lib/brand/mark.ts, full drawing), centred on (cx, cy) and
+ * `size` wide. The page is white, so the gap around the hasp and the keyhole
+ * are painted white rather than cut out.
+ */
+export function drawLogo(doc: jsPDF, cx: number, cy: number, size: number): void {
+  const u = size / 48;
+  const x = (v: number) => cx + (v - 24) * u;
+  const y = (v: number) => cy + (v - 24.5) * u;
+  const box = (bx: number, by: number, w: number, h: number, r: number, color: RGB) => {
+    doc.setFillColor(...color);
+    doc.roundedRect(x(bx), y(by), w * u, h * u, r * u, r * u, "F");
+  };
+  box(8, 23, 32, 15, 3, INK);
+  box(6, 11, 36, 10, 3, INK);
+  box(17, 14, 14, 18, 4.5, WHITE);
+  box(19, 16, 10, 14, 3, ULTRAMARINE);
+  doc.setFillColor(...WHITE);
+  doc.circle(x(24), y(21.5), 2.5 * u, "F");
+  box(23, 22, 2, 5, 1, WHITE);
 }
 
 /**
@@ -113,7 +104,7 @@ export function drawCategories(
     doc.setFillColor(...BORDER);
     doc.roundedRect(barX, y - 2.3, barW, 2.4, 0.6, 0.6, "F");
     if (c.share > 0) {
-      doc.setFillColor(...EMERALD);
+      doc.setFillColor(...INK);
       doc.roundedRect(barX, y - 2.3, Math.max(barW * c.share, 1.2), 2.4, 0.6, 0.6, "F");
     }
 

@@ -23,8 +23,8 @@ export function useChartTheme() {
 }
 
 /**
- * Cohesive, emerald-anchored categorical palette (used when a category has no
- * explicit color). Income leads with the brand emerald; expenses lead warm.
+ * Cohesive categorical palette (used when a category has no explicit color).
+ * Income leads with green, the positive meaning colour; expenses lead warm.
  * Harmonious jewel tones rather than clashing primaries.
  */
 export const CHART_COLORS = {

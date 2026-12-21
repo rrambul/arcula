@@ -13,6 +13,7 @@ describe("decideRoute", () => {
       "/manifest.webmanifest",
       "/offline",
       "/pwa-icon/192",
+      "/icon/16",
       "/robots.txt",
     ]) {
       expect(signedOut(path)).toEqual({ kind: "next" });

@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { pdfSafeText, type MonthlyReportData } from "./monthly-report";
 import {
-  EMERALD,
+  ULTRAMARINE,
   EXPENSE,
   INK,
   MARGIN_X,
@@ -33,8 +33,8 @@ export function buildMonthlyReportDoc(data: MonthlyReportData): jsPDF {
   doc.setLanguage(locale as Parameters<jsPDF["setLanguage"]>[0]);
 
   // ── Header: the mark, then the month as the page's title ──
-  drawLogo(doc, MARGIN_X + 3.5, 15, 3.5);
-  setText(doc, 11, EMERALD, "bold");
+  drawLogo(doc, MARGIN_X + 3.5, 15, 7.5);
+  setText(doc, 11, INK, "bold");
   doc.text("Arcula", MARGIN_X + 9.5, 16.6);
   setText(doc, 9, MUTED);
   doc.text(title, pageW - MARGIN_X, 16.6, { align: "right" });
@@ -44,7 +44,7 @@ export function buildMonthlyReportDoc(data: MonthlyReportData): jsPDF {
   setText(doc, 9.5, MUTED);
   doc.text(labels.rowCount, MARGIN_X, 37.5);
 
-  doc.setDrawColor(...EMERALD);
+  doc.setDrawColor(...ULTRAMARINE);
   doc.setLineWidth(0.5);
   doc.line(MARGIN_X, 42, pageW - MARGIN_X, 42);
 

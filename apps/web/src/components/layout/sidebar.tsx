@@ -161,7 +161,7 @@ export function Sidebar() {
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
-          <Logo gradientId="arcula-logo-drawer" />
+          <Logo idPrefix="arcula-logo-drawer" />
           <Button
             variant="ghost"
             size="icon"
@@ -181,7 +181,7 @@ export function Sidebar() {
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
-          {!collapsed && <Logo gradientId="arcula-logo-rail" />}
+          {!collapsed && <Logo idPrefix="arcula-logo-rail" />}
           <Button
             variant="ghost"
             size="icon"
