@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Pwa } from "./pwa";
 
 beforeEach(() => {
@@ -25,18 +26,20 @@ describe("Pwa", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows the install banner on beforeinstallprompt and installs on click", () => {
+  it("shows the install banner on beforeinstallprompt and installs on click", async () => {
+    const user = userEvent.setup();
     render(<Pwa />);
     const e = fireInstallable();
     expect(screen.getByText("Install Arcula")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^install$/i }));
+    await user.click(screen.getByRole("button", { name: /^install$/i }));
     expect(e.prompt).toHaveBeenCalled();
   });
 
-  it("can be dismissed and persists the dismissal for the session", () => {
+  it("can be dismissed and persists the dismissal for the session", async () => {
+    const user = userEvent.setup();
     render(<Pwa />);
     fireInstallable();
-    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+    await user.click(screen.getByRole("button", { name: /dismiss/i }));
     expect(screen.queryByText("Install Arcula")).not.toBeInTheDocument();
     expect(sessionStorage.getItem("arcula:install-dismissed")).toBe("1");
   });

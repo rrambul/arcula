@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { makeInstallmentPurchase, useQueryStub } from "@/test-utils";
 import CreditCardsPage from "./page";
 
@@ -95,10 +96,11 @@ describe("CreditCardsPage", () => {
     expect(screen.getByTestId("nubank")).not.toHaveTextContent("Phone");
   });
 
-  it("opens a new purchase already on the card it was asked from", () => {
+  it("opens a new purchase already on the card it was asked from", async () => {
+    const user = userEvent.setup();
     vi.mocked(useInstallmentPurchases).mockReturnValue(useQueryStub([]) as never);
     render(<CreditCardsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "New installment purchase" }));
+    await user.click(screen.getByRole("button", { name: "New installment purchase" }));
     expect(screen.getByText("new purchase on nu")).toBeInTheDocument();
   });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { BetaNotice } from "./beta-notice";
 
 // IS_BETA is read inside the mount effect; a hoisted mutable lets each test flip
@@ -26,9 +27,10 @@ describe("BetaNotice", () => {
     expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
   });
 
-  it("dismisses, persists the choice, and hides the banner", () => {
+  it("dismisses, persists the choice, and hides the banner", async () => {
+    const user = userEvent.setup();
     render(<BetaNotice />);
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText(/Arcula is in beta/)).not.toBeInTheDocument();
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe("1");
   });
