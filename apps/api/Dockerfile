@@ -1,5 +1,5 @@
 # ── Stage 1: Install dependencies ───────────────────────
-FROM node:22-alpine AS deps
+FROM node:24-alpine AS deps
 RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
 WORKDIR /app
 
@@ -13,7 +13,7 @@ COPY packages/shared-validators/package.json ./packages/shared-validators/
 RUN pnpm install --frozen-lockfile
 
 # ── Stage 2: Generate Prisma client & build ─────────────
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
 WORKDIR /app
 
@@ -37,7 +37,7 @@ RUN mkdir -p /generated-prisma && \
     cp -r "$(find /app/node_modules/.pnpm -path '*/.prisma/client' -type d | head -1)" /generated-prisma/client
 
 # ── Stage 3: Production runner ──────────────────────────
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

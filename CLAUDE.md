@@ -10,7 +10,7 @@
 
 | Layer | Technology |
 |---|---|
-| Monorepo | Turborepo + pnpm workspaces (pnpm 10.12.3, Node >=20) |
+| Monorepo | Turborepo + pnpm workspaces (pnpm 10.12.3, Node >=22; CI and images on 24 LTS) |
 | Language | TypeScript 5.7+ (strict mode, ES2022 target) |
 | Web frontend | Next.js 15 (App Router) + React 19, PWA (manifest + versioned service worker) |
 | UI | Tailwind CSS v4 + shadcn/ui + Recharts + **@tabler/icons-react** (not lucide or Phosphor) |
@@ -25,7 +25,7 @@
 | Validation | Zod (shared between frontend and backend) |
 | Observability | Optional Sentry or GlitchTip (web + api), pino logs with `x-request-id`. No analytics |
 | Container | Docker + Docker Compose (`compose.yml`); multi-arch images on GHCR |
-| CI | GitHub Actions (Node 22), Dependabot |
+| CI | GitHub Actions (Node 24), Dependabot |
 
 ## Project Structure
 

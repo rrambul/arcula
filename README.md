@@ -71,7 +71,7 @@ Serve Arcula over HTTPS first (the guide shows three ways). Then:
 
 ## Develop
 
-Needs Node 22, pnpm 10 and Docker. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Needs Node 22 or later (CI and the images use Node 24 LTS), pnpm 10 and Docker. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 pnpm install && pnpm db:generate

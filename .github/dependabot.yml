@@ -30,6 +30,11 @@ updates:
     directories: [/apps/api, /apps/web]
     schedule:
       interval: weekly
+    # Node majors are moved by hand, from one LTS line to the next: an odd
+    # release (23, 25) is supported for only six months.
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
     groups:
       base-images:
         patterns: ["*"]

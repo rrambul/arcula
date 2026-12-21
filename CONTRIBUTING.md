@@ -11,7 +11,7 @@ unless the admin turns them on. A change that keeps it that way is easy to merge
 
 ## Set up
 
-Needs Node 22, pnpm 10 and Docker.
+Needs Node 22 or later (CI and the images use Node 24 LTS), pnpm 10 and Docker.
 
 ```bash
 pnpm install
