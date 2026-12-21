@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { GlobalSearch } from "./global-search";
 
 const push = vi.fn();
@@ -23,70 +24,67 @@ vi.mock("@/features/purchase-wishlist", () => ({
 
 beforeEach(() => vi.clearAllMocks());
 
-function openSearch() {
+async function openSearch(user: ReturnType<typeof userEvent.setup>) {
   render(<GlobalSearch />);
-  fireEvent.click(screen.getByRole("button", { name: /search/i }));
+  await user.click(screen.getByRole("button", { name: /search/i }));
 }
 
 describe("GlobalSearch", () => {
-  it("opens the dialog from the trigger and shows the input", () => {
-    openSearch();
+  it("opens the dialog from the trigger and shows the input", async () => {
+    const user = userEvent.setup();
+    await openSearch(user);
     expect(screen.getByPlaceholderText(/search categories/i)).toBeInTheDocument();
   });
 
-  it("shows matching results across entities as you type", () => {
-    openSearch();
-    fireEvent.change(screen.getByPlaceholderText(/search categories/i), {
-      target: { value: "food" },
-    });
+  it("shows matching results across entities as you type", async () => {
+    const user = userEvent.setup();
+    await openSearch(user);
+    await user.type(screen.getByPlaceholderText(/search categories/i), "food");
     expect(screen.getByRole("button", { name: "Food" })).toBeInTheDocument();
     // non-matching entity is excluded
     expect(screen.queryByRole("button", { name: "Nubank" })).not.toBeInTheDocument();
   });
 
-  it("navigates and closes when a result is clicked", () => {
-    openSearch();
-    fireEvent.change(screen.getByPlaceholderText(/search categories/i), {
-      target: { value: "emergency" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Emergency" }));
+  it("navigates and closes when a result is clicked", async () => {
+    const user = userEvent.setup();
+    await openSearch(user);
+    await user.type(screen.getByPlaceholderText(/search categories/i), "emergency");
+    await user.click(screen.getByRole("button", { name: "Emergency" }));
     expect(push).toHaveBeenCalledWith("/funds");
   });
 
-  it("shows a no-results message when nothing matches", () => {
-    openSearch();
-    fireEvent.change(screen.getByPlaceholderText(/search categories/i), {
-      target: { value: "zzzzz" },
-    });
+  it("shows a no-results message when nothing matches", async () => {
+    const user = userEvent.setup();
+    await openSearch(user);
+    await user.type(screen.getByPlaceholderText(/search categories/i), "zzzzz");
     expect(screen.getByText(/no transactions match/i)).toBeInTheDocument();
   });
 
-  it("toggles open with the Cmd+K shortcut", () => {
+  it("toggles open with the Cmd+K shortcut", async () => {
+    const user = userEvent.setup();
     render(<GlobalSearch />);
     expect(screen.queryByPlaceholderText(/search categories/i)).not.toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    await user.keyboard("{Meta>}k{/Meta}");
     expect(screen.getByPlaceholderText(/search categories/i)).toBeInTheDocument();
   });
 
-  it("shows a Learn entry per guide that routes to its page with ?guide=", () => {
-    openSearch();
-    fireEvent.change(screen.getByPlaceholderText(/search categories/i), {
-      target: { value: "transactions" },
-    });
+  it("shows a Learn entry per guide that routes to its page with ?guide=", async () => {
+    const user = userEvent.setup();
+    await openSearch(user);
+    await user.type(screen.getByPlaceholderText(/search categories/i), "transactions");
     const learnBtn = screen.getByRole("button", { name: "Learn: Transactions" });
     expect(learnBtn).toBeInTheDocument();
-    fireEvent.click(learnBtn);
+    await user.click(learnBtn);
     expect(push).toHaveBeenCalledWith("/transactions?guide=transactions");
   });
 
-  it("shows the Help center entry routing to /learn", () => {
-    openSearch();
-    fireEvent.change(screen.getByPlaceholderText(/search categories/i), {
-      target: { value: "help" },
-    });
+  it("shows the Help center entry routing to /learn", async () => {
+    const user = userEvent.setup();
+    await openSearch(user);
+    await user.type(screen.getByPlaceholderText(/search categories/i), "help");
     const helpBtn = screen.getByRole("button", { name: "Help center" });
     expect(helpBtn).toBeInTheDocument();
-    fireEvent.click(helpBtn);
+    await user.click(helpBtn);
     expect(push).toHaveBeenCalledWith("/learn");
   });
 });

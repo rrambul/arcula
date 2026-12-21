@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Sidebar } from "./sidebar";
 import { LATEST_CHANGELOG_VERSION } from "@/features/changelog";
 import { signOut } from "@/lib/auth/auth-api";
@@ -49,8 +50,8 @@ beforeEach(() => {
  * The rail and the drawer render one toggle each but share the open state, so
  * one click opens both — clicking every toggle would close it again.
  */
-function openAccountMenu() {
-  fireEvent.click(screen.getAllByRole("button", { name: "Account & settings" })[0]!);
+async function openAccountMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getAllByRole("button", { name: "Account & settings" })[0]!);
 }
 
 describe("Sidebar", () => {
@@ -90,26 +91,29 @@ describe("Sidebar", () => {
     expect(screen.getByLabelText("More")).toBeInTheDocument();
   });
 
-  it("opens mobile drawer when More clicked", () => {
+  it("opens mobile drawer when More clicked", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
-    fireEvent.click(screen.getByLabelText("More"));
+    await user.click(screen.getByLabelText("More"));
     expect(screen.getByLabelText("Close menu")).toBeInTheDocument();
   });
 
-  it("takes the closed mobile drawer out of the tab order", () => {
+  it("takes the closed mobile drawer out of the tab order", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
     const drawer = () =>
       screen.getByLabelText("Close menu", { selector: "button" }).closest("aside");
     // Closed, the drawer is inert: its links can't take focus off screen.
     expect(screen.getAllByText("Dashboard")[0]!.closest("aside")).toHaveAttribute("inert");
-    fireEvent.click(screen.getByLabelText("More"));
+    await user.click(screen.getByLabelText("More"));
     expect(drawer()).not.toHaveAttribute("inert");
   });
 
-  it("closes mobile drawer when close button clicked", () => {
+  it("closes mobile drawer when close button clicked", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
-    fireEvent.click(screen.getByLabelText("More"));
-    fireEvent.click(screen.getByLabelText("Close menu"));
+    await user.click(screen.getByLabelText("More"));
+    await user.click(screen.getByLabelText("Close menu"));
     expect(screen.getByLabelText("More")).toBeInTheDocument();
   });
 
@@ -118,9 +122,10 @@ describe("Sidebar", () => {
     expect(screen.getByLabelText("Collapse sidebar")).toBeInTheDocument();
   });
 
-  it("toggles desktop sidebar collapse state", () => {
+  it("toggles desktop sidebar collapse state", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
-    fireEvent.click(screen.getByLabelText("Collapse sidebar"));
+    await user.click(screen.getByLabelText("Collapse sidebar"));
     expect(screen.getByLabelText("Expand sidebar")).toBeInTheDocument();
   });
 
@@ -131,26 +136,29 @@ describe("Sidebar", () => {
     expect(links.some((l) => l.getAttribute("href") === "/learn")).toBe(true);
   });
 
-  it("renders logout button", () => {
+  it("renders logout button", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
-    openAccountMenu();
+    await openAccountMenu(user);
     expect(screen.getAllByText("Logout").length).toBeGreaterThan(0);
   });
 
-  it("names the icon-only logout button when the rail is collapsed", () => {
+  it("names the icon-only logout button when the rail is collapsed", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
-    fireEvent.click(screen.getByLabelText("Collapse sidebar"));
-    openAccountMenu();
+    await user.click(screen.getByLabelText("Collapse sidebar"));
+    await openAccountMenu(user);
     expect(screen.getAllByRole("button", { name: "Logout" }).length).toBeGreaterThan(0);
   });
 
   it("signs out, clears cached user data and hard-navigates to /login", async () => {
+    const user = userEvent.setup();
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
     vi.mocked(signOut).mockResolvedValue(undefined);
     try {
       render(<Sidebar />);
-      openAccountMenu();
-      fireEvent.click(screen.getAllByText("Logout")[0]!);
+      await openAccountMenu(user);
+      await user.click(screen.getAllByText("Logout")[0]!);
 
       await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
       expect(signOut).toHaveBeenCalledTimes(1);
@@ -163,12 +171,13 @@ describe("Sidebar", () => {
   });
 
   it("still forgets the session and leaves when the sign-out request fails", async () => {
+    const user = userEvent.setup();
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
     vi.mocked(signOut).mockRejectedValue(new TypeError("offline"));
     try {
       render(<Sidebar />);
-      openAccountMenu();
-      fireEvent.click(screen.getAllByText("Logout")[0]!);
+      await openAccountMenu(user);
+      await user.click(screen.getAllByText("Logout")[0]!);
 
       await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
       expect(clearLocalUserData).toHaveBeenCalledWith(mockQueryClient);
@@ -184,14 +193,15 @@ describe("Sidebar", () => {
       expect(screen.queryByText("Logout")).not.toBeInTheDocument();
     });
 
-    it("reveals them when the account row is clicked, and folds them back", () => {
+    it("reveals them when the account row is clicked, and folds them back", async () => {
+      const user = userEvent.setup();
       render(<Sidebar />);
       const toggle = screen.getAllByRole("button", { name: "Account & settings" })[0]!;
-      fireEvent.click(toggle);
+      await user.click(toggle);
       expect(screen.getAllByRole("link", { name: "Settings" }).length).toBeGreaterThan(0);
       expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-      fireEvent.click(toggle);
+      await user.click(toggle);
       expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
     });
 
@@ -220,10 +230,11 @@ describe("Sidebar", () => {
 
   it.each(["/", "/transactions", "/funds"])(
     "quick-add opens the new-transaction form over %s without navigating",
-    (path) => {
+    async (path) => {
+      const user = userEvent.setup();
       mockUsePathname.mockReturnValue(path);
       render(<Sidebar />);
-      fireEvent.click(screen.getAllByRole("button", { name: /quick add/i })[0]!);
+      await user.click(screen.getAllByRole("button", { name: /quick add/i })[0]!);
       expect(useUiStore.getState().newTransaction.open).toBe(true);
       expect(mockPush).not.toHaveBeenCalled();
     },
@@ -238,9 +249,10 @@ describe("Sidebar", () => {
     expect(within(bottomNav).getByRole("link", { name: "Transactions" })).toBeInTheDocument();
   });
 
-  it("opens the drawer from the bottom nav 'More' button", () => {
+  it("opens the drawer from the bottom nav 'More' button", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByLabelText("Close menu")).toBeInTheDocument();
   });
 
@@ -260,10 +272,11 @@ describe("Sidebar", () => {
 
   // Help and the changelog used to hide in the folded account menu or behind
   // a bare version string; they stay in view now, the rail included.
-  it("keeps Help & Learn and What's new in view with the account menu folded", () => {
+  it("keeps Help & Learn and What's new in view with the account menu folded", async () => {
+    const user = userEvent.setup();
     render(<Sidebar />);
     expect(screen.getAllByRole("link", { name: "Help & guides" }).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByLabelText("Collapse sidebar"));
+    await user.click(screen.getByLabelText("Collapse sidebar"));
     const rail = screen.getByLabelText("Expand sidebar").closest("aside")!;
     expect(within(rail).getByRole("link", { name: "Help & guides" })).toHaveAttribute(
       "href",
