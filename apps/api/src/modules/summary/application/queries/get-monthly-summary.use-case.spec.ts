@@ -31,9 +31,8 @@ const group = (over: Partial<SummaryBudgetGroupRow> & { id: string }): SummaryBu
 function makeDao(): jest.Mocked<IMonthlySummaryDao> {
   return {
     listTransactions: jest.fn().mockResolvedValue([]),
-    sumInvested: jest.fn().mockResolvedValue(0),
+    sumInvested: jest.fn().mockResolvedValue({ total: 0, byBudgetGroup: [] }),
     listBudgetGroups: jest.fn().mockResolvedValue([]),
-    sumInvestedByBudgetGroup: jest.fn().mockResolvedValue([]),
     sumGoalDepositsByBudgetGroup: jest.fn().mockResolvedValue([]),
     listMonthlyTargetOverrides: jest.fn().mockResolvedValue([]),
   };
@@ -78,7 +77,7 @@ describe("GetMonthlySummaryUseCase", () => {
         status: TransactionStatus.RECEIVED,
       }),
     ]);
-    dao.sumInvested.mockResolvedValue(150);
+    dao.sumInvested.mockResolvedValue({ total: 150, byBudgetGroup: [] });
 
     const result = await useCase.execute(userId, month);
 
@@ -170,7 +169,7 @@ describe("GetMonthlySummaryUseCase", () => {
         status: TransactionStatus.RECEIVED,
       }),
     ]);
-    dao.sumInvested.mockResolvedValue(1000);
+    dao.sumInvested.mockResolvedValue({ total: 1000, byBudgetGroup: [] });
 
     const result = await useCase.execute(userId, month);
 
@@ -236,12 +235,15 @@ describe("GetMonthlySummaryUseCase - budget group summary", () => {
         sourceType: "INVESTMENTS",
       }),
     ]);
-    dao.sumInvestedByBudgetGroup.mockResolvedValue([{ budgetGroupId: "bg-inv", amount: 6500 }]);
+    dao.sumInvested.mockResolvedValue({
+      total: 7000,
+      byBudgetGroup: [{ budgetGroupId: "bg-inv", amount: 6500 }],
+    });
 
     const result = await useCase.execute(userId, month);
 
-    expect(dao.sumInvestedByBudgetGroup).toHaveBeenCalledWith(userId, april, ["bg-inv"]);
-    expect(dao.sumGoalDepositsByBudgetGroup).toHaveBeenCalledWith(userId, april, []);
+    expect(dao.sumInvested).toHaveBeenCalledWith(userId, april);
+    expect(result.totalInvestments).toBe(7000);
     expect(result.budgetGroupSummary[0]).toMatchObject({ budgetGroupId: "bg-inv", actual: 6500 });
   });
 
@@ -261,7 +263,7 @@ describe("GetMonthlySummaryUseCase - budget group summary", () => {
 
     const result = await useCase.execute(userId, month);
 
-    expect(dao.sumGoalDepositsByBudgetGroup).toHaveBeenCalledWith(userId, april, ["bg-fund"]);
+    expect(dao.sumGoalDepositsByBudgetGroup).toHaveBeenCalledWith(userId, april);
     expect(result.budgetGroupSummary[0]).toMatchObject({ budgetGroupId: "bg-fund", actual: 1200 });
   });
 
@@ -270,10 +272,13 @@ describe("GetMonthlySummaryUseCase - budget group summary", () => {
       group({ id: "bg-a", name: "Retirement", monthlyTarget: 5000, sourceType: "INVESTMENTS" }),
       group({ id: "bg-b", name: "Stocks", monthlyTarget: 5000, sourceType: "INVESTMENTS" }),
     ]);
-    dao.sumInvestedByBudgetGroup.mockResolvedValue([
-      { budgetGroupId: "bg-a", amount: 1000 },
-      { budgetGroupId: "bg-b", amount: 250 },
-    ]);
+    dao.sumInvested.mockResolvedValue({
+      total: 1250,
+      byBudgetGroup: [
+        { budgetGroupId: "bg-a", amount: 1000 },
+        { budgetGroupId: "bg-b", amount: 250 },
+      ],
+    });
 
     const result = await useCase.execute(userId, month);
 
@@ -284,12 +289,31 @@ describe("GetMonthlySummaryUseCase - budget group summary", () => {
     expect(byId["bg-b"]).toBe(250);
   });
 
+  it("starts every read at once, without waiting for the budget groups", async () => {
+    let releaseGroups!: (rows: []) => void;
+    dao.listBudgetGroups.mockReturnValueOnce(
+      new Promise((resolve) => {
+        releaseGroups = resolve;
+      }),
+    );
+
+    const pending = useCase.execute(userId, month);
+    await Promise.resolve();
+
+    expect(dao.listTransactions).toHaveBeenCalledTimes(1);
+    expect(dao.sumInvested).toHaveBeenCalledTimes(1);
+    expect(dao.sumGoalDepositsByBudgetGroup).toHaveBeenCalledTimes(1);
+    expect(dao.listMonthlyTargetOverrides).toHaveBeenCalledTimes(1);
+    releaseGroups([]);
+    await expect(pending).resolves.toMatchObject({ budgetGroupSummary: [] });
+  });
+
   it("propagates a failure of the budget queries instead of reporting an empty budget", async () => {
     dao.listBudgetGroups.mockRejectedValue(new Error("connection reset"));
     await expect(useCase.execute(userId, month)).rejects.toThrow("connection reset");
 
     dao.listBudgetGroups.mockResolvedValue([group({ id: "bg-1", sourceType: "INVESTMENTS" })]);
-    dao.sumInvestedByBudgetGroup.mockRejectedValue(new Error("timeout"));
+    dao.sumInvested.mockRejectedValue(new Error("timeout"));
     await expect(useCase.execute(userId, month)).rejects.toThrow("timeout");
   });
 

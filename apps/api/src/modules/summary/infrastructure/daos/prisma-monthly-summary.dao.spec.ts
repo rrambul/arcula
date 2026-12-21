@@ -5,9 +5,7 @@ describe("PrismaMonthlySummaryDao", () => {
   let dao: PrismaMonthlySummaryDao;
   let db: {
     transaction: { findMany: jest.Mock };
-    investment: { aggregate: jest.Mock; groupBy: jest.Mock };
-    investmentMovement: { aggregate: jest.Mock; findMany: jest.Mock };
-    fund: { findMany: jest.Mock };
+    $queryRaw: jest.Mock;
     budgetGroup: { findMany: jest.Mock };
     budgetGroupMonthlyTarget: { findMany: jest.Mock };
   };
@@ -22,15 +20,7 @@ describe("PrismaMonthlySummaryDao", () => {
   beforeEach(() => {
     db = {
       transaction: { findMany: jest.fn().mockResolvedValue([]) },
-      investment: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }),
-        groupBy: jest.fn().mockResolvedValue([]),
-      },
-      investmentMovement: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }),
-        findMany: jest.fn().mockResolvedValue([]),
-      },
-      fund: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       budgetGroup: { findMany: jest.fn().mockResolvedValue([]) },
       budgetGroupMonthlyTarget: { findMany: jest.fn().mockResolvedValue([]) },
     };
@@ -75,24 +65,51 @@ describe("PrismaMonthlySummaryDao", () => {
   });
 
   describe("sumInvested", () => {
-    it("adds new positions and aportes, planned rows left out", async () => {
-      db.investment.aggregate.mockResolvedValue({ _sum: { amount: 1000 } });
-      db.investmentMovement.aggregate.mockResolvedValue({ _sum: { amount: 500 } });
+    /** The SQL text and the values of the one raw query. */
+    const rawCall = () => {
+      const [strings, ...values] = db.$queryRaw.mock.calls[0]! as [
+        TemplateStringsArray,
+        ...unknown[],
+      ];
+      return { sql: strings.join("?"), values };
+    };
 
-      await expect(dao.sumInvested(userId, april)).resolves.toBe(1500);
+    it("splits the month's invested money by budget group and adds every group into the total", async () => {
+      db.$queryRaw.mockResolvedValue([
+        { budget_group_id: "bg-inv", total: "6500.00" },
+        { budget_group_id: "bg-other", total: "250.00" },
+        { budget_group_id: null, total: "999.50" },
+      ]);
 
-      expect(db.investment.aggregate.mock.calls[0]![0].where).toMatchObject({
-        userId,
-        isPlanned: false,
-        parentId: null,
-        date: inApril,
+      await expect(dao.sumInvested(userId, april)).resolves.toEqual({
+        total: 7749.5,
+        byBudgetGroup: [
+          { budgetGroupId: "bg-inv", amount: 6500 },
+          { budgetGroupId: "bg-other", amount: 250 },
+        ],
       });
-      expect(db.investmentMovement.aggregate.mock.calls[0]![0].where).toMatchObject({
-        userId,
-        type: "APORTE",
-        isPlanned: false,
-        date: inApril,
+    });
+
+    it("reads new positions and aportes of this user in the month's days, planned rows left out, in one query", async () => {
+      await expect(dao.sumInvested(userId, april)).resolves.toEqual({
+        total: 0,
+        byBudgetGroup: [],
       });
+
+      expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+      const { sql, values } = rawCall();
+      expect(values).toEqual([
+        userId,
+        "2026-04-01",
+        "2026-04-30",
+        userId,
+        "2026-04-01",
+        "2026-04-30",
+      ]);
+      expect(sql).toContain('"parent_id" IS NULL');
+      expect(sql).toContain(`"type" = 'APORTE'`);
+      expect(sql.match(/"is_planned" = false/g)).toHaveLength(2);
+      expect(sql).toContain('GROUP BY i."budget_group_id"');
     });
   });
 
@@ -152,83 +169,27 @@ describe("PrismaMonthlySummaryDao", () => {
     });
   });
 
-  describe("sumInvestedByBudgetGroup", () => {
-    it("asks the database nothing when no budget tracks investments", async () => {
-      await expect(dao.sumInvestedByBudgetGroup(userId, april, [])).resolves.toEqual([]);
-
-      expect(db.investment.groupBy).not.toHaveBeenCalled();
-      expect(db.investmentMovement.findMany).not.toHaveBeenCalled();
-    });
-
-    it("adds the opening amount of assigned positions to the aportes on them, per budget", async () => {
-      // groupBy = initial amount of assigned positions created this month
-      db.investment.groupBy.mockResolvedValue([
-        { budgetGroupId: "bg-inv", _sum: { amount: 4000 } },
-        { budgetGroupId: "bg-other", _sum: { amount: 250 } },
-        { budgetGroupId: null, _sum: { amount: 999 } },
-      ]);
-      // findMany = APORTE movements on assigned positions this month
-      db.investmentMovement.findMany.mockResolvedValue([
-        { amount: 1500, investment: { budgetGroupId: "bg-inv" } },
-        { amount: 1000, investment: { budgetGroupId: "bg-inv" } },
-      ]);
-
-      const totals = await dao.sumInvestedByBudgetGroup(userId, april, ["bg-inv", "bg-other"]);
-
-      // 4000 position initials + 2500 aportes = 6500 assigned this month
-      expect(totals).toEqual([
-        { budgetGroupId: "bg-inv", amount: 6500 },
-        { budgetGroupId: "bg-other", amount: 250 },
-      ]);
-    });
-
-    it("leaves planned positions and aportes out, and only looks at the given budgets", async () => {
-      await dao.sumInvestedByBudgetGroup(userId, april, ["bg-inv"]);
-
-      expect(db.investment.groupBy.mock.calls[0]![0]).toMatchObject({
-        by: ["budgetGroupId"],
-        where: {
-          userId,
-          parentId: null,
-          isPlanned: false,
-          date: inApril,
-          budgetGroupId: { in: ["bg-inv"] },
-        },
-        _sum: { amount: true },
-      });
-      expect(db.investmentMovement.findMany.mock.calls[0]![0].where).toEqual({
-        userId,
-        type: "APORTE",
-        isPlanned: false,
-        date: inApril,
-        investment: { budgetGroupId: { in: ["bg-inv"] } },
-      });
-    });
-  });
-
   describe("sumGoalDepositsByBudgetGroup", () => {
-    it("asks the database nothing when no budget tracks goal deposits", async () => {
-      await expect(dao.sumGoalDepositsByBudgetGroup(userId, april, [])).resolves.toEqual([]);
-
-      expect(db.fund.findMany).not.toHaveBeenCalled();
-    });
-
-    it("sums the deposits into assigned goals per budget, planned ones left out", async () => {
-      db.fund.findMany.mockResolvedValue([
-        { amount: 800, parent: { budgetGroupId: "bg-fund" } },
-        { amount: 400, parent: { budgetGroupId: "bg-fund" } },
+    it("sums the month's deposits per budget group of their goal, in one query", async () => {
+      db.$queryRaw.mockResolvedValue([
+        { budget_group_id: "bg-fund", total: "1200.00" },
+        { budget_group_id: "bg-trip", total: "80.10" },
       ]);
 
-      const totals = await dao.sumGoalDepositsByBudgetGroup(userId, april, ["bg-fund"]);
+      await expect(dao.sumGoalDepositsByBudgetGroup(userId, april)).resolves.toEqual([
+        { budgetGroupId: "bg-fund", amount: 1200 },
+        { budgetGroupId: "bg-trip", amount: 80.1 },
+      ]);
 
-      expect(totals).toEqual([{ budgetGroupId: "bg-fund", amount: 1200 }]);
-      expect(db.fund.findMany.mock.calls[0]![0].where).toEqual({
-        userId,
-        parentId: { not: null },
-        isPlanned: false,
-        date: inApril,
-        parent: { budgetGroupId: { in: ["bg-fund"] } },
-      });
+      const [strings, ...values] = db.$queryRaw.mock.calls[0]! as [
+        TemplateStringsArray,
+        ...unknown[],
+      ];
+      const sql = strings.join("?");
+      expect(values).toEqual([userId, "2026-04-01", "2026-04-30"]);
+      expect(sql).toContain('JOIN "funds" p ON p."id" = c."parent_id"');
+      expect(sql).toContain('c."is_planned" = false');
+      expect(sql).toContain('p."budget_group_id" IS NOT NULL');
     });
   });
 

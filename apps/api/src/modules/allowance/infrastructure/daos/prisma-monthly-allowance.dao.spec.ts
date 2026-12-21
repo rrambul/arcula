@@ -7,9 +7,9 @@ describe("PrismaMonthlyAllowanceDao", () => {
     transaction: { findMany: jest.Mock };
     budgetGroup: { findMany: jest.Mock };
     budgetGroupMonthlyTarget: { findMany: jest.Mock };
-    investment: { aggregate: jest.Mock };
-    investmentMovement: { aggregate: jest.Mock };
-    fund: { findMany: jest.Mock; aggregate: jest.Mock };
+    investment: { groupBy: jest.Mock };
+    investmentMovement: { groupBy: jest.Mock };
+    fund: { findMany: jest.Mock; groupBy: jest.Mock };
   };
 
   const userId = "user-1";
@@ -24,11 +24,11 @@ describe("PrismaMonthlyAllowanceDao", () => {
       transaction: { findMany: jest.fn().mockResolvedValue([]) },
       budgetGroup: { findMany: jest.fn().mockResolvedValue([]) },
       budgetGroupMonthlyTarget: { findMany: jest.fn().mockResolvedValue([]) },
-      investment: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
-      investmentMovement: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
+      investment: { groupBy: jest.fn().mockResolvedValue([]) },
+      investmentMovement: { groupBy: jest.fn().mockResolvedValue([]) },
       fund: {
         findMany: jest.fn().mockResolvedValue([]),
-        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
     };
     dao = new PrismaMonthlyAllowanceDao(new PrismaUnitOfWork(db as any));
@@ -153,18 +153,25 @@ describe("PrismaMonthlyAllowanceDao", () => {
   });
 
   describe("listUnlinkedTransactions", () => {
-    it("asks the database for the month's transactions without the ones an investment or a goal wrote", async () => {
-      await dao.listUnlinkedTransactions(userId, september);
+    const october = {
+      start: new Date("2026-10-01T00:00:00.000Z"),
+      end: new Date("2026-10-31T23:59:59.999Z"),
+    };
 
+    it("asks for every month's transactions in one query, without the ones an investment or a goal wrote", async () => {
+      await dao.listUnlinkedTransactions(userId, [september, october]);
+
+      expect(db.transaction.findMany).toHaveBeenCalledTimes(1);
       const [arg] = db.transaction.findMany.mock.calls[0]!;
       expect(arg.where).toEqual({
         userId,
-        date: inSeptember,
+        OR: [{ date: inSeptember }, { date: { gte: october.start, lte: october.end } }],
         investmentId: null,
         investmentMovementId: null,
         fundContributionId: null,
       });
       expect(arg.select).toEqual({
+        date: true,
         type: true,
         amount: true,
         status: true,
@@ -175,9 +182,11 @@ describe("PrismaMonthlyAllowanceDao", () => {
       });
     });
 
-    it("keeps every link the buckets need and turns the amount into a number", async () => {
+    it("keeps the date and every link the buckets need and turns the amount into a number", async () => {
+      const date = new Date("2026-09-30T00:00:00.000Z");
       db.transaction.findMany.mockResolvedValue([
         {
+          date,
           type: "EXPENSE",
           amount: "1700.00",
           status: "PLANNED",
@@ -188,8 +197,9 @@ describe("PrismaMonthlyAllowanceDao", () => {
         },
       ]);
 
-      await expect(dao.listUnlinkedTransactions(userId, september)).resolves.toEqual([
+      await expect(dao.listUnlinkedTransactions(userId, [september])).resolves.toEqual([
         {
+          date,
           type: "EXPENSE",
           amount: 1700,
           status: "PLANNED",
@@ -200,43 +210,58 @@ describe("PrismaMonthlyAllowanceDao", () => {
         },
       ]);
     });
+
+    it("asks nothing for no months", async () => {
+      await expect(dao.listUnlinkedTransactions(userId, [])).resolves.toEqual([]);
+      expect(db.transaction.findMany).not.toHaveBeenCalled();
+    });
   });
 
-  describe("sumInvested", () => {
-    it("adds new positions and aportes made in the month, planned rows left out", async () => {
-      db.investment.aggregate.mockResolvedValue({ _sum: { amount: 2000 } });
-      db.investmentMovement.aggregate.mockResolvedValue({ _sum: { amount: 500 } });
+  describe("sumInvestedByMonth", () => {
+    it("adds new positions and aportes per month, planned rows left out", async () => {
+      db.investment.groupBy.mockResolvedValue([
+        { date: new Date("2026-09-03T00:00:00.000Z"), _sum: { amount: "2000.00" } },
+      ]);
+      db.investmentMovement.groupBy.mockResolvedValue([
+        { date: new Date("2026-09-30T00:00:00.000Z"), _sum: { amount: "500.00" } },
+      ]);
 
-      await expect(dao.sumInvested(userId, september)).resolves.toBe(2500);
+      await expect(dao.sumInvestedByMonth(userId, [september])).resolves.toEqual([
+        { month: "2026-09", amount: 2500 },
+      ]);
 
-      expect(db.investment.aggregate.mock.calls[0]![0].where).toMatchObject({
+      expect(db.investment.groupBy.mock.calls[0]![0].where).toMatchObject({
         userId,
         isPlanned: false,
         parentId: null,
-        date: inSeptember,
+        OR: [{ date: inSeptember }],
       });
-      expect(db.investmentMovement.aggregate.mock.calls[0]![0].where).toMatchObject({
+      expect(db.investmentMovement.groupBy.mock.calls[0]![0].where).toMatchObject({
         userId,
         type: "APORTE",
         isPlanned: false,
-        date: inSeptember,
+        OR: [{ date: inSeptember }],
       });
     });
   });
 
-  describe("sumGoalDeposits", () => {
-    it("sums goal deposits from the month's non-planned goal rows", async () => {
-      db.fund.aggregate.mockResolvedValue({ _sum: { amount: 400 } });
+  describe("sumGoalDepositsByMonth", () => {
+    it("sums goal deposits per month from the non-planned goal rows", async () => {
+      db.fund.groupBy.mockResolvedValue([
+        { date: new Date("2026-09-10T00:00:00.000Z"), _sum: { amount: "400.00" } },
+      ]);
 
-      await expect(dao.sumGoalDeposits(userId, september)).resolves.toBe(400);
+      await expect(dao.sumGoalDepositsByMonth(userId, [september])).resolves.toEqual([
+        { month: "2026-09", amount: 400 },
+      ]);
 
-      const [arg] = db.fund.aggregate.mock.calls[0]!;
-      expect(arg.where).toMatchObject({ userId, isPlanned: false, date: inSeptember });
+      const [arg] = db.fund.groupBy.mock.calls[0]!;
+      expect(arg.where).toMatchObject({ userId, isPlanned: false, OR: [{ date: inSeptember }] });
       expect(arg._sum).toEqual({ amount: true });
     });
 
-    it("turns an empty sum into 0", async () => {
-      await expect(dao.sumGoalDeposits(userId, september)).resolves.toBe(0);
+    it("has no entry for a month with no deposit", async () => {
+      await expect(dao.sumGoalDepositsByMonth(userId, [september])).resolves.toEqual([]);
     });
   });
 });

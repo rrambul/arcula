@@ -27,31 +27,32 @@ export class PrismaFundSummaryDao implements IFundSummaryDao {
       isPlanned: true,
     } as Prisma.FundWhereInput;
 
+    // Each aggregate brings its sum and its row count back together: four
+    // queries where a sum and a count apiece took seven.
     const [
-      // Active totals: sum all parent funds (always active)
-      activeAmounts,
-      // Planned this month: sum planned contributions in the month range
-      plannedMonthAmounts,
-      // All planned: sum all planned contributions
-      allPlannedAmounts,
+      // Active totals and count: parent funds (always active)
+      active,
+      // Planned this month: planned contributions in the month range
+      plannedMonth,
+      // All planned: every planned contribution
+      allPlanned,
       // Spent in month (transactions linked to funds)
       spentAggregate,
-      // Counts: only parent funds (parentId is null)
-      activeParentCount,
-      plannedMonthParentCount,
-      allPlannedParentCount,
     ] = await Promise.all([
       this.uow.client.fund.aggregate({
         where: { userId, parentId: null },
         _sum: { amount: true },
+        _count: true,
       }),
       this.uow.client.fund.aggregate({
         where: plannedMonthWhere,
         _sum: { amount: true },
+        _count: true,
       }),
       this.uow.client.fund.aggregate({
         where: allPlannedWhere,
         _sum: { amount: true },
+        _count: true,
       }),
       this.uow.client.transaction.aggregate({
         where: {
@@ -61,25 +62,16 @@ export class PrismaFundSummaryDao implements IFundSummaryDao {
         },
         _sum: { amount: true },
       }),
-      this.uow.client.fund.count({
-        where: { userId, parentId: null },
-      }),
-      this.uow.client.fund.count({
-        where: plannedMonthWhere,
-      }),
-      this.uow.client.fund.count({
-        where: allPlannedWhere,
-      }),
     ]);
 
     return {
-      totalActive: Number(activeAmounts._sum.amount ?? 0),
-      totalPlanned: Number(plannedMonthAmounts._sum.amount ?? 0),
-      totalAllPlanned: Number(allPlannedAmounts._sum.amount ?? 0),
+      totalActive: Number(active._sum.amount ?? 0),
+      totalPlanned: Number(plannedMonth._sum.amount ?? 0),
+      totalAllPlanned: Number(allPlanned._sum.amount ?? 0),
       totalSpent: Number(spentAggregate._sum.amount ?? 0),
-      activeCount: activeParentCount,
-      plannedCount: plannedMonthParentCount,
-      allPlannedCount: allPlannedParentCount,
+      activeCount: active._count,
+      plannedCount: plannedMonth._count,
+      allPlannedCount: allPlanned._count,
     };
   }
 }

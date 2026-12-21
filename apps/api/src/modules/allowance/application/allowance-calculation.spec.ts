@@ -11,6 +11,7 @@ import type {
 } from "./daos/monthly-allowance.dao.interface";
 
 const txn = (over: Partial<AllowanceTransactionRow>): AllowanceTransactionRow => ({
+  date: new Date("2026-06-15T00:00:00Z"),
   type: "EXPENSE",
   amount: 0,
   status: "PAID",

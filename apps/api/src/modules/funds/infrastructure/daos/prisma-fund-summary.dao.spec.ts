@@ -4,7 +4,7 @@ import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma
 describe("PrismaFundSummaryDao", () => {
   let dao: PrismaFundSummaryDao;
   let mockPrisma: {
-    fund: { aggregate: jest.Mock; count: jest.Mock };
+    fund: { aggregate: jest.Mock };
     transaction: { aggregate: jest.Mock };
   };
 
@@ -17,8 +17,7 @@ describe("PrismaFundSummaryDao", () => {
   beforeEach(() => {
     mockPrisma = {
       fund: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
-        count: jest.fn().mockResolvedValue(0),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 }, _count: 0 }),
       },
       transaction: {
         aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
@@ -29,14 +28,10 @@ describe("PrismaFundSummaryDao", () => {
 
   it("returns each sum and count as a plain number", async () => {
     mockPrisma.fund.aggregate
-      .mockResolvedValueOnce({ _sum: { amount: 10000 } })
-      .mockResolvedValueOnce({ _sum: { amount: 2000 } })
-      .mockResolvedValueOnce({ _sum: { amount: 5000 } });
+      .mockResolvedValueOnce({ _sum: { amount: 10000 }, _count: 3 })
+      .mockResolvedValueOnce({ _sum: { amount: 2000 }, _count: 1 })
+      .mockResolvedValueOnce({ _sum: { amount: 5000 }, _count: 2 });
     mockPrisma.transaction.aggregate.mockResolvedValue({ _sum: { amount: 3000 } });
-    mockPrisma.fund.count
-      .mockResolvedValueOnce(3)
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(2);
 
     await expect(dao.getMonthTotals(mockUserId, june)).resolves.toEqual({
       totalActive: 10000,
@@ -50,7 +45,7 @@ describe("PrismaFundSummaryDao", () => {
   });
 
   it("turns an empty sum into 0", async () => {
-    mockPrisma.fund.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    mockPrisma.fund.aggregate.mockResolvedValue({ _sum: { amount: null }, _count: 0 });
     mockPrisma.transaction.aggregate.mockResolvedValue({ _sum: { amount: null } });
 
     const totals = await dao.getMonthTotals(mockUserId, june);
@@ -75,9 +70,7 @@ describe("PrismaFundSummaryDao", () => {
       expect(mockPrisma.fund.aggregate).toHaveBeenNthCalledWith(1, {
         where: { userId: mockUserId, parentId: null },
         _sum: { amount: true },
-      });
-      expect(mockPrisma.fund.count).toHaveBeenNthCalledWith(1, {
-        where: { userId: mockUserId, parentId: null },
+        _count: true,
       });
     });
 
@@ -87,8 +80,8 @@ describe("PrismaFundSummaryDao", () => {
       expect(mockPrisma.fund.aggregate).toHaveBeenNthCalledWith(2, {
         where: junePlannedWhere,
         _sum: { amount: true },
+        _count: true,
       });
-      expect(mockPrisma.fund.count).toHaveBeenNthCalledWith(2, { where: junePlannedWhere });
     });
 
     it("leaves the all-planned figures unbounded by month", async () => {
@@ -98,8 +91,8 @@ describe("PrismaFundSummaryDao", () => {
       expect(mockPrisma.fund.aggregate).toHaveBeenNthCalledWith(3, {
         where: allPlannedWhere,
         _sum: { amount: true },
+        _count: true,
       });
-      expect(mockPrisma.fund.count).toHaveBeenNthCalledWith(3, { where: allPlannedWhere });
     });
 
     it("subtracts only spending tagged to a Cofrinho, inside the month", async () => {
@@ -113,16 +106,15 @@ describe("PrismaFundSummaryDao", () => {
       expect(where.date).toEqual({ gte: june.start, lte: june.end });
     });
 
-    it("scopes every one of the seven reads to the requesting user", async () => {
+    it("scopes every one of the four reads to the requesting user", async () => {
       await dao.getMonthTotals("someone-else", june);
 
       const wheres = [
         ...mockPrisma.fund.aggregate.mock.calls,
-        ...mockPrisma.fund.count.mock.calls,
         ...mockPrisma.transaction.aggregate.mock.calls,
       ].map((call) => call[0].where);
 
-      expect(wheres).toHaveLength(7);
+      expect(wheres).toHaveLength(4);
       for (const where of wheres) {
         expect(where.userId).toBe("someone-else");
       }
