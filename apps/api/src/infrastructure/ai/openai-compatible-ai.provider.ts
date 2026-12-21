@@ -34,6 +34,8 @@ interface ChatResponse {
     finish_reason?: string | null;
   }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
+  /** Some servers (OpenRouter) report a failure as HTTP 200 with this and no choices. */
+  error?: { message?: string };
 }
 
 /** Local models can take minutes on modest hardware; this bounds one request. */
@@ -191,7 +193,14 @@ export class OpenAiCompatibleAiProvider implements IAiProvider {
       const detail = (await response.text().catch(() => "")).slice(0, 300);
       throw new Error(`AI server answered ${response.status}${detail ? `: ${detail}` : ""}`);
     }
-    return (await response.json()) as ChatResponse;
+    const body = (await response.json()) as ChatResponse;
+    // A reply with no choice is a failure, not an empty answer: passing it on
+    // as "" would store a blank chat reply or a card with nothing in it.
+    if (!body.choices?.length) {
+      const detail = body.error?.message?.slice(0, 300);
+      throw new Error(`AI server answered with no choices${detail ? `: ${detail}` : ""}`);
+    }
+    return body;
   }
 }
 

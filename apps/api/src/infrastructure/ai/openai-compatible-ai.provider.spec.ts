@@ -89,10 +89,23 @@ describe("OpenAiCompatibleAiProvider", () => {
     expect(init.headers).not.toHaveProperty("Authorization");
   });
 
-  it("answers an empty text for an empty reply", async () => {
+  it("answers an empty text for a choice with no content", async () => {
     const { provider, fetchMock } = make();
-    fetchMock.mockResolvedValue(reply({}));
+    fetchMock.mockResolvedValue(reply({ choices: [{ message: { content: null } }] }));
     expect((await provider.complete({ role: "fast", messages: [] })).text).toBe("");
+  });
+
+  it("throws on a reply with no choice instead of passing it on as an empty answer", async () => {
+    const { provider, fetchMock } = make();
+    fetchMock.mockResolvedValueOnce(reply({}));
+    await expect(provider.complete({ role: "fast", messages: [] })).rejects.toThrow(
+      "AI server answered with no choices",
+    );
+    // OpenRouter reports some failures as HTTP 200 with an error body.
+    fetchMock.mockResolvedValueOnce(reply({ error: { message: "Rate limit exceeded" } }));
+    await expect(provider.complete({ role: "fast", messages: [] })).rejects.toThrow(
+      "AI server answered with no choices: Rate limit exceeded",
+    );
   });
 
   it("throws with the server's status and message on an error", async () => {
