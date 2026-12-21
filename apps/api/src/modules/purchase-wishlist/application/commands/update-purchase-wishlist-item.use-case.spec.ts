@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { UpdatePurchaseWishlistItemUseCase } from "./update-purchase-wishlist-item.use-case";
 import {
   PURCHASE_WISHLIST_REPOSITORY,
@@ -195,7 +196,7 @@ describe("UpdatePurchaseWishlistItemUseCase", () => {
       mockRepository.findByIdAndUserId.mockResolvedValue(new PurchaseWishlistItemEntity(listEntry));
 
       await expect(useCase.execute(mockItemId, mockUserId, { price: 4500 })).rejects.toThrow(
-        BadRequestException,
+        DomainRuleViolation,
       );
       expect(mockRepository.update).not.toHaveBeenCalled();
     });
