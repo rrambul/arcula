@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { makeSession, useQueryErrorStub, useQueryLoadingStub, useQueryStub } from "@/test-utils";
 import { SettingsDevicesSection } from "./settings-devices-section";
 
@@ -37,7 +38,8 @@ beforeEach(() => {
 });
 
 describe("SettingsDevicesSection", () => {
-  it("shows a skeleton while loading and a retry on error", () => {
+  it("shows a skeleton while loading and a retry on error", async () => {
+    const user = userEvent.setup();
     vi.mocked(useSessions).mockReturnValue(useQueryLoadingStub() as any);
     const { rerender } = render(<SettingsDevicesSection />);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
@@ -46,7 +48,7 @@ describe("SettingsDevicesSection", () => {
     vi.mocked(useSessions).mockReturnValue(error as any);
     rerender(<SettingsDevicesSection />);
     expect(screen.getByText("Couldn't load your devices.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(error.refetch).toHaveBeenCalled();
   });
 
@@ -67,10 +69,11 @@ describe("SettingsDevicesSection", () => {
     expect(screen.getAllByRole("button", { name: /^Sign out/ })).toHaveLength(2);
   });
 
-  it("signs another device out and says so", () => {
+  it("signs another device out and says so", async () => {
+    const user = userEvent.setup();
     revoke.mutate.mockImplementation((_id, opts: { onSuccess: () => void }) => opts.onSuccess());
     render(<SettingsDevicesSection />);
-    fireEvent.click(screen.getByRole("button", { name: "Sign out Safari on iPhone" }));
+    await user.click(screen.getByRole("button", { name: "Sign out Safari on iPhone" }));
     expect(revoke.mutate).toHaveBeenCalledWith("phone", expect.anything());
     expect(toast.success).toHaveBeenCalledWith("Device signed out");
     revoke.mutate.mockReset();
