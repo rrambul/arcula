@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ImportReviewTable, type EditableRow } from "./import-review-table";
 import { makeCategory } from "@/test-utils";
 import { TransactionType, CategoryType } from "@arcula/shared-types";
@@ -87,13 +88,15 @@ describe("ImportReviewTable", () => {
     expect(screen.getByLabelText("Category for NETSHOES")).toBeInTheDocument();
   });
 
-  it("calls onToggle when the include checkbox is clicked", () => {
+  it("calls onToggle when the include checkbox is clicked", async () => {
+    const user = userEvent.setup();
     render(<ImportReviewTable rows={[makeRow()]} categories={categories} {...handlers} />);
-    fireEvent.click(screen.getByLabelText("Include NETSHOES"));
+    await user.click(screen.getByLabelText("Include NETSHOES"));
     expect(handlers.onToggle).toHaveBeenCalledWith("0", false);
   });
 
-  it("includes every row from the header, showing 'some' when only part are in", () => {
+  it("includes every row from the header, showing 'some' when only part are in", async () => {
+    const user = userEvent.setup();
     render(
       <ImportReviewTable
         rows={[makeRow(), makeRow({ id: "1", include: false })]}
@@ -104,11 +107,12 @@ describe("ImportReviewTable", () => {
     const all = screen.getByLabelText<HTMLInputElement>("Include all rows");
     expect(all.checked).toBe(false);
     expect(all.indeterminate).toBe(true);
-    fireEvent.click(all);
+    await user.click(all);
     expect(handlers.onToggleAll).toHaveBeenCalledWith(true);
   });
 
-  it("calls onCategoryChange when a category is selected", () => {
+  it("calls onCategoryChange when a category is selected", async () => {
+    const user = userEvent.setup();
     render(
       <ImportReviewTable
         rows={[makeRow({ categoryId: "" })]}
@@ -116,7 +120,7 @@ describe("ImportReviewTable", () => {
         {...handlers}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Category for NETSHOES"), { target: { value: "c1" } });
+    await user.selectOptions(screen.getByLabelText("Category for NETSHOES"), "c1");
     expect(handlers.onCategoryChange).toHaveBeenCalledWith("0", "c1");
   });
 
@@ -145,7 +149,8 @@ describe("ImportReviewTable", () => {
     expect(screen.queryByText("No category")).not.toBeInTheDocument();
   });
 
-  it("offers to give a row's category to the rows like it", () => {
+  it("offers to give a row's category to the rows like it", async () => {
+    const user = userEvent.setup();
     render(
       <ImportReviewTable
         rows={[
@@ -157,27 +162,31 @@ describe("ImportReviewTable", () => {
         {...handlers}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Apply to 2 matching rows" }));
+    await user.click(screen.getByRole("button", { name: "Apply to 2 matching rows" }));
     expect(handlers.onApplyToSimilar).toHaveBeenCalledWith("0");
   });
 
-  it("offers an editable expense/income type and calls onTypeChange", () => {
+  it("offers an editable expense/income type and calls onTypeChange", async () => {
+    const user = userEvent.setup();
     render(<ImportReviewTable rows={[makeRow()]} categories={categories} {...handlers} />);
     expect(screen.getByRole("option", { name: "Expense" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Income" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Type for NETSHOES"), {
-      target: { value: TransactionType.RECEIVABLE },
-    });
+    await user.selectOptions(
+      screen.getByLabelText("Type for NETSHOES"),
+      TransactionType.RECEIVABLE,
+    );
     expect(handlers.onTypeChange).toHaveBeenCalledWith("0", TransactionType.RECEIVABLE);
   });
 
-  it("calls onExpandChange when expanding an installment", () => {
+  it("calls onExpandChange when expanding an installment", async () => {
+    const user = userEvent.setup();
     render(<ImportReviewTable rows={[makeRow()]} categories={categories} {...handlers} />);
-    fireEvent.click(screen.getByLabelText("Create the full installment plan"));
+    await user.click(screen.getByLabelText("Create the full installment plan"));
     expect(handlers.onExpandChange).toHaveBeenCalledWith("0", true);
   });
 
-  it("renders one card per row on a phone, with the same named controls", () => {
+  it("renders one card per row on a phone, with the same named controls", async () => {
+    const user = userEvent.setup();
     vi.mocked(useIsMobile).mockReturnValue(true);
     render(
       <ImportReviewTable
@@ -190,7 +199,7 @@ describe("ImportReviewTable", () => {
     const cards = screen.getAllByRole("listitem");
     expect(cards).toHaveLength(2);
     expect(within(cards[1]!).getByLabelText("Category for PADARIA")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Include all rows"));
+    await user.click(screen.getByLabelText("Include all rows"));
     expect(handlers.onToggleAll).toHaveBeenCalledWith(false);
   });
 });

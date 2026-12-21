@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+// eslint-disable-next-line no-restricted-imports -- user-event cannot drag and drop a file
+import { fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { ImportWizard } from "./import-wizard";
 
@@ -62,17 +65,19 @@ function previewRow(over: Record<string, unknown> = {}) {
   };
 }
 
-async function selectFile() {
+type User = ReturnType<typeof userEvent.setup>;
+
+async function selectFile(user: User) {
   const file = new File(["date,amount\n2026-06-01,10"], "statement.csv", { type: "text/csv" });
-  fireEvent.change(screen.getByLabelText(/Drag the CSV here/), { target: { files: [file] } });
+  await user.upload(screen.getByLabelText(/Drag the CSV here/), file);
   const analyze = screen.getByRole("button", { name: "Analyze file" });
   await waitFor(() => expect(analyze).not.toBeDisabled(), { timeout: 5000 });
   return analyze;
 }
 
-async function uploadAndAnalyze() {
-  const analyze = await selectFile();
-  fireEvent.click(analyze);
+async function uploadAndAnalyze(user: User) {
+  const analyze = await selectFile(user);
+  await user.click(analyze);
   await waitFor(() => expect(screen.getByTestId("review-table")).toBeInTheDocument(), {
     timeout: 5000,
   });
@@ -109,11 +114,12 @@ afterEach(() => {
 
 describe("ImportWizard", () => {
   it("walks upload -> review -> import -> done", async () => {
+    const user = userEvent.setup();
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
     expect(preview.mutateAsync).toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     await waitFor(() => expect(commit.mutateAsync).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText("Import complete")).toBeInTheDocument());
   });
@@ -139,10 +145,13 @@ describe("ImportWizard", () => {
     expect(screen.getByRole("button", { name: "Analyze file" })).toBeEnabled();
   });
 
-  it("refuses a file that is not a CSV", () => {
+  it("refuses a file that is not a CSV", async () => {
+    // The input's accept filter would drop the PDF before the wizard sees it; the test
+    // proves the wizard's own check, which covers drops and browsers that ignore accept.
+    const user = userEvent.setup({ applyAccept: false });
     render(<ImportWizard />);
     const file = new File(["%PDF"], "statement.pdf", { type: "application/pdf" });
-    fireEvent.change(screen.getByLabelText(/Drag the CSV here/), { target: { files: [file] } });
+    await user.upload(screen.getByLabelText(/Drag the CSV here/), file);
     expect(toast.error).toHaveBeenCalledWith(
       "That file is not a CSV. Export the statement as .csv and try again.",
     );
@@ -162,12 +171,14 @@ describe("ImportWizard", () => {
 
   it("exposes the coachmark anchors on the upload step", () => {
     const { container } = render(<ImportWizard />);
+    // No accessible handle: the coachmark anchors are data attributes, not roles or labels.
     expect(container.querySelector('[data-tour="import-upload"]')).toBeInTheDocument();
     expect(container.querySelector('[data-tour="import-target"]')).toBeInTheDocument();
     expect(container.querySelector('[data-tour="import-analyze"]')).toBeInTheDocument();
   });
 
   it("blocks the import when an included row has no category", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [previewRow({ suggestedCategoryId: null })],
       warnings: [],
@@ -175,10 +186,10 @@ describe("ImportWizard", () => {
       aiAssisted: true,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
 
     expect(screen.getByText("1 row has no category")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     expect(commit.mutateAsync).not.toHaveBeenCalled();
     // The row says what is missing; the import takes the user to it instead of a toast.
     expect(toast.error).not.toHaveBeenCalled();
@@ -186,6 +197,7 @@ describe("ImportWizard", () => {
   });
 
   it("jumps to the first row with no category from the footer", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [previewRow({ suggestedCategoryId: null })],
       warnings: [],
@@ -193,12 +205,13 @@ describe("ImportWizard", () => {
       aiAssisted: true,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
-    fireEvent.click(screen.getByRole("button", { name: "Go to the first one" }));
+    await uploadAndAnalyze(user);
+    await user.click(screen.getByRole("button", { name: "Go to the first one" }));
     expect(screen.getByLabelText("Category for Coffee")).toHaveFocus();
   });
 
   it("shows what the import will write before it runs", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [
         previewRow({ id: "r1", amount: 10.5 }),
@@ -209,13 +222,14 @@ describe("ImportWizard", () => {
       aiAssisted: true,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
     expect(screen.getByText("2 rows selected")).toBeInTheDocument();
     expect(screen.getByText(/R\$\s?10,50 in expenses/)).toBeInTheDocument();
     expect(screen.getByText(/R\$\s?1\.500,00 in income/)).toBeInTheDocument();
   });
 
   it("surfaces warnings + the AI-disabled note and excludes duplicate rows", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [previewRow({ id: "r1" }), previewRow({ id: "r2", duplicate: true })],
       warnings: ["Heads up"],
@@ -223,7 +237,7 @@ describe("ImportWizard", () => {
       aiAssisted: false,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
 
     // Both stay on screen through the review, not as toasts that leave.
     expect(screen.getByText("Heads up")).toBeInTheDocument();
@@ -233,11 +247,12 @@ describe("ImportWizard", () => {
     expect(screen.getByRole("button", { name: /import 1 transaction$/i })).toBeInTheDocument();
   });
 
-  it("rejects a CSV over 2 MB with a toast and keeps the analyze button disabled", () => {
+  it("rejects a CSV over 2 MB with a toast and keeps the analyze button disabled", async () => {
+    const user = userEvent.setup();
     render(<ImportWizard />);
     const file = new File(["date,amount"], "huge.csv", { type: "text/csv" });
     Object.defineProperty(file, "size", { value: 2 * 1024 * 1024 + 1 });
-    fireEvent.change(screen.getByLabelText(/Drag the CSV here/), { target: { files: [file] } });
+    await user.upload(screen.getByLabelText(/Drag the CSV here/), file);
 
     expect(toast.error).toHaveBeenCalledWith(
       "That file is over 2 MB — export a shorter period and try again.",
@@ -247,6 +262,7 @@ describe("ImportWizard", () => {
   });
 
   it("errors and stays on the upload step when the preview has no rows", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [],
       warnings: ["Nothing parsed"],
@@ -254,18 +270,19 @@ describe("ImportWizard", () => {
       aiAssisted: true,
     });
     render(<ImportWizard />);
-    const analyze = await selectFile();
-    fireEvent.click(analyze);
+    const analyze = await selectFile(user);
+    await user.click(analyze);
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nothing parsed"));
     expect(screen.queryByTestId("review-table")).not.toBeInTheDocument();
   });
 
   it("leaves the error toast to the global handler when the preview request throws", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockRejectedValue(new Error("boom"));
     render(<ImportWizard />);
-    const analyze = await selectFile();
-    fireEvent.click(analyze);
+    const analyze = await selectFile(user);
+    await user.click(analyze);
 
     await waitFor(() => expect(preview.mutateAsync).toHaveBeenCalled());
     // The global MutationCache handler shows the one error toast; a second here would double it.
@@ -274,20 +291,23 @@ describe("ImportWizard", () => {
   });
 
   it("navigates back from review to the upload step", async () => {
+    const user = userEvent.setup();
     render(<ImportWizard />);
-    await uploadAndAnalyze();
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await uploadAndAnalyze(user);
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText(/Drag the CSV here/)).toBeInTheDocument();
   });
 
   it("shows the no-categories notice on the review step", async () => {
+    const user = userEvent.setup();
     catState.data = [];
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
     expect(screen.getByText("You have no categories yet.")).toBeInTheDocument();
   });
 
   it("relays the row callbacks the review table fires back into state", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [previewRow({ id: "r1" }), previewRow({ id: "r2" })],
       warnings: [],
@@ -295,7 +315,7 @@ describe("ImportWizard", () => {
       aiAssisted: true,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
 
     expect(review.props).not.toBeNull();
     act(() => {
@@ -312,6 +332,7 @@ describe("ImportWizard", () => {
   });
 
   it("imports income rows as RECEIVED and carries installment metadata", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [previewRow({ id: "r1", type: "RECEIVABLE", installment: { number: 2, total: 12 } })],
       warnings: [],
@@ -319,10 +340,10 @@ describe("ImportWizard", () => {
       aiAssisted: true,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
+    await uploadAndAnalyze(user);
     act(() => review.props!.onExpandChange("r1" as never, true as never));
 
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     await waitFor(() => expect(commit.mutateAsync).toHaveBeenCalled());
     const payload = commit.mutateAsync.mock.calls.at(-1)![0];
     expect(payload.rows[0]).toMatchObject({
@@ -333,11 +354,12 @@ describe("ImportWizard", () => {
   });
 
   it("attaches an existing card target to the commit payload", async () => {
+    const user = userEvent.setup();
     render(<ImportWizard />);
-    fireEvent.change(screen.getByLabelText("Apply to"), { target: { value: "cc-1" } });
-    await uploadAndAnalyze();
+    await user.selectOptions(screen.getByLabelText("Apply to"), "cc-1");
+    await uploadAndAnalyze(user);
 
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     await waitFor(() => expect(commit.mutateAsync).toHaveBeenCalled());
     const payload = commit.mutateAsync.mock.calls.at(-1)![0];
     expect(payload.creditCardId).toBe("cc-1");
@@ -345,24 +367,25 @@ describe("ImportWizard", () => {
   });
 
   it("validates the new-card form before importing, then sends it", async () => {
+    const user = userEvent.setup();
     render(<ImportWizard />);
-    fireEvent.change(screen.getByLabelText("Apply to"), { target: { value: "new" } });
-    await uploadAndAnalyze();
+    await user.selectOptions(screen.getByLabelText("Apply to"), "new");
+    await uploadAndAnalyze(user);
 
     // Empty new-card fields block the import.
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     expect(commit.mutateAsync).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
       "Fill in the new card's name, limit, closing and due day.",
     );
 
-    fireEvent.change(screen.getByLabelText("Card name"), { target: { value: "Itau" } });
+    await user.type(screen.getByLabelText("Card name"), "Itau");
     expect(screen.getByRole("heading", { name: "New card" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Credit limit/), { target: { value: "1.500,50" } });
-    fireEvent.change(screen.getByLabelText("Closing day"), { target: { value: "5" } });
-    fireEvent.change(screen.getByLabelText("Due day"), { target: { value: "15" } });
+    await user.type(screen.getByLabelText(/Credit limit/), "1.500,50");
+    await user.type(screen.getByLabelText("Closing day"), "5");
+    await user.type(screen.getByLabelText("Due day"), "15");
 
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     await waitFor(() => expect(commit.mutateAsync).toHaveBeenCalled());
     const payload = commit.mutateAsync.mock.calls.at(-1)![0];
     expect(payload.newCard).toMatchObject({
@@ -375,16 +398,18 @@ describe("ImportWizard", () => {
   });
 
   it("resets back to the upload step from the done screen", async () => {
+    const user = userEvent.setup();
     render(<ImportWizard />);
-    await uploadAndAnalyze();
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await uploadAndAnalyze(user);
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
     await waitFor(() => expect(screen.getByText("Import complete")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: /import another file/i }));
+    await user.click(screen.getByRole("button", { name: /import another file/i }));
     expect(screen.getByLabelText(/Drag the CSV here/)).toBeInTheDocument();
   });
 
   it("opens Transactions on the imported months, not the selected one", async () => {
+    const user = userEvent.setup();
     preview.mutateAsync.mockResolvedValue({
       rows: [
         previewRow({ id: "r1", date: "2026-10-30" }),
@@ -399,24 +424,25 @@ describe("ImportWizard", () => {
       installmentPurchasesCreated: 1,
     });
     render(<ImportWizard />);
-    await uploadAndAnalyze();
-    fireEvent.click(screen.getByRole("button", { name: /import 2 transactions/i }));
+    await uploadAndAnalyze(user);
+    await user.click(screen.getByRole("button", { name: /import 2 transactions/i }));
     await waitFor(() => expect(screen.getByText("Import complete")).toBeInTheDocument());
 
     expect(screen.getByText("Created 2 transactions and 1 installment plan.")).toBeInTheDocument();
     const latest = screen.getByRole("link", { name: "View transactions for November 2026" });
     expect(latest).toHaveAttribute("href", "/transactions");
-    fireEvent.click(latest);
+    await user.click(latest);
     expect(pushMonth).toHaveBeenCalledWith("2026-11");
-    fireEvent.click(screen.getByRole("link", { name: "October 2026" }));
+    await user.click(screen.getByRole("link", { name: "October 2026" }));
     expect(pushMonth).toHaveBeenCalledWith("2026-10");
   });
 
   it("leaves the error toast to the global handler when the commit request throws", async () => {
+    const user = userEvent.setup();
     commit.mutateAsync.mockRejectedValue(new Error("nope"));
     render(<ImportWizard />);
-    await uploadAndAnalyze();
-    fireEvent.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
+    await uploadAndAnalyze(user);
+    await user.click(screen.getByRole("button", { name: /import 1 transaction$/i }));
 
     await waitFor(() => expect(commit.mutateAsync).toHaveBeenCalled());
     expect(toast.error).not.toHaveBeenCalled();
