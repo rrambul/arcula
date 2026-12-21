@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { ConflictException, NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { DeleteCategoryUseCase } from "./delete-category.use-case";
 import type { ICategoryRepository } from "../../domain/repositories/category.repository.interface";
 import type { ICategoryUsageDao } from "../daos/category-usage.dao.interface";
@@ -87,7 +88,7 @@ describe("DeleteCategoryUseCase", () => {
     categoryRepo.findByIdAndUserId.mockResolvedValue(category("cat-1"));
 
     await expect(useCase.execute("cat-1", "user-123", "cat-1")).rejects.toThrow(
-      BadRequestException,
+      DomainRuleViolation,
     );
     expect(categoryRepo.delete).not.toHaveBeenCalled();
   });
@@ -108,7 +109,7 @@ describe("DeleteCategoryUseCase", () => {
       .mockResolvedValueOnce(category("cat-2", CategoryType.RECEIVABLE));
 
     await expect(useCase.execute("cat-1", "user-123", "cat-2")).rejects.toThrow(
-      BadRequestException,
+      DomainRuleViolation,
     );
     expect(transactionRepo.reassignCategory).not.toHaveBeenCalled();
   });

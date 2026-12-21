@@ -1,3 +1,4 @@
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { CategoryEntity, CategoryProps } from "./category.entity";
 
 describe("CategoryEntity", () => {
@@ -65,5 +66,75 @@ describe("CategoryEntity", () => {
     const plain = entity.toPlain();
 
     expect(plain.name).toBe("Updated");
+  });
+
+  describe("edit", () => {
+    it("patches name, type, icon and color", () => {
+      expect(
+        new CategoryEntity(baseProps).edit({
+          name: "Meals",
+          type: "EXPENSE" as any,
+          icon: "pizza",
+          color: "#000000",
+        }),
+      ).toEqual({ name: "Meals", type: "EXPENSE", icon: "pizza", color: "#000000" });
+    });
+
+    it("leaves the icon and color alone when the edit sends null", () => {
+      expect(new CategoryEntity(baseProps).edit({ icon: null, color: null })).toEqual({
+        name: undefined,
+        type: undefined,
+        icon: undefined,
+        color: undefined,
+      });
+    });
+
+    it("keeps a system category's name and type, but lets its icon and color change", () => {
+      const system = new CategoryEntity({ ...baseProps, name: "Investimentos" });
+      expect(
+        system.edit({ name: "Other", type: "RECEIVABLE" as any, icon: "chart", color: "#111111" }),
+      ).toEqual({ name: undefined, type: undefined, icon: "chart", color: "#111111" });
+    });
+
+    it("takes a category that becomes income out of its budget", () => {
+      const budgeted = new CategoryEntity({ ...baseProps, budgetGroupId: "bg-1" });
+      expect(budgeted.edit({ type: "RECEIVABLE" as any })).toEqual(
+        expect.objectContaining({ type: "RECEIVABLE", budgetGroupId: null }),
+      );
+    });
+
+    it("leaves the budget of an income category, or of one in no budget, alone", () => {
+      const income = new CategoryEntity({
+        ...baseProps,
+        type: "RECEIVABLE" as any,
+        budgetGroupId: "bg-1",
+      });
+      expect(income.edit({ type: "RECEIVABLE" as any })).not.toHaveProperty("budgetGroupId");
+      expect(new CategoryEntity(baseProps).edit({ type: "RECEIVABLE" as any })).not.toHaveProperty(
+        "budgetGroupId",
+      );
+    });
+  });
+
+  describe("moving transactions on delete", () => {
+    const food = () => new CategoryEntity(baseProps);
+
+    it("refuses the category itself as the target", () => {
+      expect(() => food().assertMoveTargetId("cat-1")).toThrow(
+        new DomainRuleViolation("Choose another category to move the transactions to"),
+      );
+      expect(() => food().assertCanMoveTransactionsTo(food())).toThrow(DomainRuleViolation);
+      expect(() => food().assertMoveTargetId("cat-2")).not.toThrow();
+    });
+
+    it("moves only to a category of the same type", () => {
+      const groceries = new CategoryEntity({ ...baseProps, id: "cat-2", name: "Groceries" });
+      const salary = new CategoryEntity({ ...baseProps, id: "cat-3", type: "RECEIVABLE" as any });
+
+      expect(() => food().assertCanMoveTransactionsTo(groceries)).not.toThrow();
+      expect(() => food().assertCanMoveTransactionsTo(salary)).toThrow(
+        "Transactions can only move to a category of the same type",
+      );
+    });
   });
 });
