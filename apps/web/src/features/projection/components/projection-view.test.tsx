@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { useLocale } from "next-intl";
 import { ProjectionView } from "./projection-view";
 import {
@@ -8,6 +9,7 @@ import {
   useQueryStub,
   useQueryErrorStub,
   useQueryLoadingStub,
+  renderWithUser,
 } from "@/test-utils";
 
 vi.mock("@arcula/shared-utils", async (importOriginal) => ({
@@ -73,14 +75,21 @@ beforeEach(() => {
 const hero = () => screen.getByText(/^By September 2026 you will have$/).closest("div")!;
 
 describe("ProjectionView", () => {
-  // The margin control defaults to 4%; set it to 0 to assert the clean figures.
-  function setMarginZero() {
-    fireEvent.change(screen.getByLabelText("Margin for unforeseen"), { target: { value: "0" } });
+  // The field writes 0 back as soon as it is emptied, so typing after a clear would
+  // append to that 0: select the whole value and paste over it, in one change.
+  async function setMargin(user: UserEvent, value: string) {
+    await user.tripleClick(screen.getByLabelText("Margin for unforeseen"));
+    await user.paste(value);
   }
 
-  it("answers first: the total at the end of the horizon, and the shortfall to the goals", () => {
-    render(<ProjectionView />);
-    setMarginZero();
+  // The margin control defaults to 4%; set it to 0 to assert the clean figures.
+  async function setMarginZero(user: UserEvent) {
+    await setMargin(user, "0");
+  }
+
+  it("answers first: the total at the end of the horizon, and the shortfall to the goals", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
 
     // (25400-9300-2800) + (25400-9300) = 13300 + 16100 = 29400
     expect(within(hero()).getByText("R$29400")).toBeInTheDocument();
@@ -92,7 +101,7 @@ describe("ProjectionView", () => {
     expect(screen.queryByText("Above your goals")).not.toBeInTheDocument();
   });
 
-  it("names the month the savings pass the goals when they do", () => {
+  it("names the month the savings pass the goals when they do", async () => {
     mockFunds.mockReturnValue(
       useQueryStub([
         makeFund({
@@ -104,8 +113,8 @@ describe("ProjectionView", () => {
         }),
       ]) as never,
     );
-    render(<ProjectionView />);
-    setMarginZero();
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
     // 13300 after August, 29400 after September → passes 20000 in September.
     expect(screen.getByText("You pass your goals' total in September 2026.")).toBeInTheDocument();
     expect(screen.getByText("Above your goals").nextElementSibling).toHaveTextContent("R$9400");
@@ -132,9 +141,9 @@ describe("ProjectionView", () => {
     expect(screen.getByRole("rowheader", { name: "Sep 2026" })).toBeInTheDocument();
   });
 
-  it("shows the net as a percentage of income per month", () => {
-    render(<ProjectionView />);
-    setMarginZero();
+  it("shows the net as a percentage of income per month", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
     // month 1 net 13300 / 25400 = 52%; month 2 net 16100 / 25400 = 63%
     expect(screen.getByText("52%")).toBeInTheDocument();
     expect(screen.getByText("63%")).toBeInTheDocument();
@@ -156,26 +165,26 @@ describe("ProjectionView", () => {
     expect(screen.getByText("R$-2800")).toBeInTheDocument(); // wishlist value still shown
   });
 
-  it("clamps the margin input: >100 → 100, negative → 0, cleared → 0", () => {
-    render(<ProjectionView />);
+  it("clamps the margin input: >100 → 100, negative → 0, cleared → 0", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
     const input = screen.getByLabelText("Margin for unforeseen");
 
-    fireEvent.change(input, { target: { value: "150" } });
+    await setMargin(user, "150");
     expect(input).toHaveValue(100);
     // buffer = 100% of 25400 per month
     expect(screen.getAllByText("R$-25400")).toHaveLength(2);
 
-    fireEvent.change(input, { target: { value: "-5" } });
+    await setMargin(user, "-5");
     expect(input).toHaveValue(0);
     expect(screen.queryByText("R$-25400")).not.toBeInTheDocument();
 
-    fireEvent.change(input, { target: { value: "" } });
+    await user.clear(input);
     expect(input).toHaveValue(0);
   });
 
-  it("renders an em dash and no % sub-line for the buffer at margin 0", () => {
-    render(<ProjectionView />);
-    setMarginZero();
+  it("renders an em dash and no % sub-line for the buffer at margin 0", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
     // buffer "—" ×2 months + month-2 wishlist "—" (no wishlist item) = 3.
     expect(screen.getAllByText("—")).toHaveLength(3);
     expect(screen.queryByText("4%")).not.toBeInTheDocument();
@@ -210,17 +219,17 @@ describe("ProjectionView", () => {
     expect(screen.queryByText("52%")).not.toBeInTheDocument();
   });
 
-  it("updates the answer and table when the margin is raised", () => {
-    render(<ProjectionView />);
-    fireEvent.change(screen.getByLabelText("Margin for unforeseen"), { target: { value: "10" } });
+  it("updates the answer and table when the margin is raised", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMargin(user, "10");
     // buffer = 2540/month; total = (25400−9300−2800−2540) + (25400−9300−2540) = 24320
     expect(screen.getAllByText("R$-2540")).toHaveLength(2);
     expect(within(hero()).getByText("R$24320")).toBeInTheDocument();
   });
 
-  it("remembers the margin for the next visit", () => {
-    const { unmount } = render(<ProjectionView />);
-    fireEvent.change(screen.getByLabelText("Margin for unforeseen"), { target: { value: "10" } });
+  it("remembers the margin for the next visit", async () => {
+    const { user, unmount } = renderWithUser(<ProjectionView />);
+    await setMargin(user, "10");
     unmount();
     expect(localStorage.getItem("arcula:projection:contingency")).toBe("10");
   });
@@ -231,10 +240,10 @@ describe("ProjectionView", () => {
     expect(within(hero()).getByText("R$27368")).toBeInTheDocument();
   });
 
-  it("adds the starting amount to the accumulated totals", () => {
-    render(<ProjectionView />);
-    setMarginZero();
-    fireEvent.change(screen.getByLabelText("Starting amount"), { target: { value: "10,000" } });
+  it("adds the starting amount to the accumulated totals", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
+    await user.type(screen.getByLabelText("Starting amount"), "10,000");
 
     // 10000 + 13300 = 23300 in month 1, + 16100 = 39400 at the end.
     expect(within(hero()).getByText("R$39400")).toBeInTheDocument();
@@ -245,22 +254,22 @@ describe("ProjectionView", () => {
     expect(screen.getByText("52%")).toBeInTheDocument();
   });
 
-  it("reads a Brazilian '1.000' as one thousand, not one", () => {
+  it("reads a Brazilian '1.000' as one thousand, not one", async () => {
     vi.mocked(useLocale).mockReturnValue("pt-BR");
-    render(<ProjectionView />);
-    setMarginZero();
-    fireEvent.change(screen.getByLabelText("Starting amount"), { target: { value: "1.000" } });
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
+    await user.type(screen.getByLabelText("Starting amount"), "1.000");
     // 1000 + 13300 in the first month.
     expect(screen.getByText("R$14300")).toBeInTheDocument();
   });
 
-  it("ignores a negative starting amount", () => {
-    render(<ProjectionView />);
-    fireEvent.change(screen.getByLabelText("Starting amount"), { target: { value: "-500" } });
+  it("ignores a negative starting amount", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await user.type(screen.getByLabelText("Starting amount"), "-500");
     expect(within(hero()).getByText("R$27368")).toBeInTheDocument();
   });
 
-  it("asks the goals only for what they still need, not their full targets", () => {
+  it("asks the goals only for what they still need, not their full targets", async () => {
     mockFunds.mockReturnValue(
       useQueryStub([
         // Saved 45 000 of 60 000: needs 15 000. The 5 000 spent doesn't move it back.
@@ -281,8 +290,8 @@ describe("ProjectionView", () => {
         }),
       ]) as never,
     );
-    render(<ProjectionView />);
-    setMarginZero();
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMarginZero(user);
     // 15 000 + 30 000 still to save, against 29 400 saved by September.
     expect(screen.getByText("Left to save for your goals").nextElementSibling).toHaveTextContent(
       "R$45000",
@@ -298,9 +307,9 @@ describe("ProjectionView", () => {
     expect(screen.queryByRole("button", { name: /goals hold/i })).toBeNull();
   });
 
-  it("paints a negative net and a negative running total red", () => {
-    render(<ProjectionView />);
-    fireEvent.change(screen.getByLabelText("Margin for unforeseen"), { target: { value: "100" } });
+  it("paints a negative net and a negative running total red", async () => {
+    const { user } = renderWithUser(<ProjectionView />);
+    await setMargin(user, "100");
     // m1 net = 25400 − 9300 − 2800 − 25400 = −12100, also month 1's running total.
     const cells = screen.getAllByText("R$-12100").map((el) => el.closest("td"));
     expect(cells).toHaveLength(2);
@@ -322,13 +331,13 @@ describe("ProjectionView", () => {
     expect(screen.queryByLabelText("Margin for unforeseen")).not.toBeInTheDocument();
   });
 
-  it("keeps the controls and offers a retry when the trend fails", () => {
+  it("keeps the controls and offers a retry when the trend fails", async () => {
     const failed = useQueryErrorStub("boom");
     mockTrend.mockReturnValue(failed as never);
-    render(<ProjectionView />);
+    const { user } = renderWithUser(<ProjectionView />);
     expect(screen.getByText("Couldn't load the projection.")).toBeInTheDocument();
     expect(screen.getByLabelText("Margin for unforeseen")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(failed.refetch).toHaveBeenCalled();
   });
 
@@ -342,8 +351,11 @@ describe("ProjectionView", () => {
       ...useQueryStub([trendItem("2026-08", 25400, 9300)]),
       isPlaceholderData: true,
     } as never);
-    const { container } = render(<ProjectionView />);
+    render(<ProjectionView />);
     expect(screen.getByTestId("chart")).toBeInTheDocument();
-    expect(container.querySelector('[aria-busy="true"]')).toHaveClass("opacity-60");
+    // The dimmed, busy region is the one holding the chart.
+    const busy = screen.getByTestId("chart").closest("[aria-busy]");
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    expect(busy).toHaveClass("opacity-60");
   });
 });
