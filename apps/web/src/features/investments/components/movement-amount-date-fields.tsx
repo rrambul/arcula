@@ -46,11 +46,7 @@ export function MovementAmountDateFields({ control, errors, resgateExceeds }: Pr
         />
         <FieldError id="mov-amount-error" error={errors.amount} />
         {resgateExceeds && (
-          <p
-            className="text-sm text-amber-700 dark:text-amber-400"
-            role="status"
-            aria-live="polite"
-          >
+          <p className="text-sm text-warning" role="status" aria-live="polite">
             {t("resgateExceedsWarning")}
           </p>
         )}

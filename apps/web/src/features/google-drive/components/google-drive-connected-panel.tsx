@@ -68,14 +68,9 @@ export function GoogleDriveConnectedPanel({
       </div>
 
       {/* Read before the user opens the sheets: edits made in them are lost. */}
-      <Alert
-        role="note"
-        className="border-amber-700/30 bg-amber-500/[0.06] py-3 dark:border-amber-400/30"
-      >
-        <AlertTriangle aria-hidden className="h-4 w-4 !text-amber-700 dark:!text-amber-400" />
-        <AlertDescription className="text-amber-700 dark:text-amber-400">
-          {t("overwriteNote")}
-        </AlertDescription>
+      <Alert role="note" className="border-warning/30 bg-warning/[0.06] py-3">
+        <AlertTriangle aria-hidden className="h-4 w-4 !text-warning" />
+        <AlertDescription className="text-warning">{t("overwriteNote")}</AlertDescription>
       </Alert>
 
       {revoked ? (

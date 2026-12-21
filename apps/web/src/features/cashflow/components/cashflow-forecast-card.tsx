@@ -19,8 +19,7 @@ export function CashflowForecastCard() {
   const { data, isFetching, isError, isUnavailable, hasResult, generate } =
     useCashflowForecast(month);
 
-  const balanceTone = (n: number) =>
-    n >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400";
+  const balanceTone = (n: number) => (n >= 0 ? "text-positive" : "text-negative");
 
   return (
     <AiCardShell
@@ -68,19 +67,17 @@ export function CashflowForecastCard() {
             </div>
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />{" "}
-                {t("expectedInflows")}
+                <ArrowUpRight className="h-3.5 w-3.5 text-positive" /> {t("expectedInflows")}
               </span>
-              <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
+              <span className="tabular-nums text-positive">
                 +{formatCurrency(data.expectedInflows)}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <ArrowDownRight className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />{" "}
-                {t("expectedOutflows")}
+                <ArrowDownRight className="h-3.5 w-3.5 text-negative" /> {t("expectedOutflows")}
               </span>
-              <span className="tabular-nums text-red-700 dark:text-red-400">
+              <span className="tabular-nums text-negative">
                 {formatCurrency(-data.expectedOutflows)}
               </span>
             </div>

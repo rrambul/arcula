@@ -40,7 +40,7 @@ export function isCsvFile(file: Pick<File, "name" | "type">): boolean {
  */
 export function reviewAmountClass(row: Pick<EditableRow, "include" | "type">): string {
   if (!row.include) return "text-muted-foreground line-through";
-  return row.type === TransactionType.RECEIVABLE ? "text-emerald-700 dark:text-emerald-400" : "";
+  return row.type === TransactionType.RECEIVABLE ? "text-positive" : "";
 }
 
 /**

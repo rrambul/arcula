@@ -30,9 +30,7 @@ export function FitChip({ fit, className }: { fit: FitVerdict; className?: strin
     <span
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-        fit.fits
-          ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-          : "bg-red-600/10 text-red-700 dark:text-red-400",
+        fit.fits ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative",
         className,
       )}
       title={hint}

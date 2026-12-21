@@ -243,7 +243,7 @@ export function FundFormDialog({ open, onOpenChange, fund }: Props) {
               />
               <FieldError id="deadline-error" error={errors.deadline} />
               {warning && !errors.deadline && (
-                <p id="deadline-warning" className="text-xs text-amber-700 dark:text-amber-400">
+                <p id="deadline-warning" className="text-xs text-warning">
                   {warning === "past" ? t("deadlinePast") : t("deadlineBeforeStart")}
                 </p>
               )}

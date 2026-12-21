@@ -57,6 +57,6 @@ describe("BalanceCard", () => {
     );
 
     expect(screen.getByText(/R\$1500\.00/)).toHaveTextContent(/^−R\$1500\.00$/);
-    expect(screen.getByText("R$-500.00").parentElement).toHaveClass("text-red-600");
+    expect(screen.getByText("R$-500.00").parentElement).toHaveClass("text-negative");
   });
 });

@@ -21,12 +21,11 @@ import { InvestmentMovementMenu } from "./investment-movement-menu";
 // phases) aren't writable here yet, so they fall back to the aporte styling.
 function movementMeta(type: MovementType) {
   if (type === MovementType.RESGATE)
-    return { sign: -1, color: "text-red-700 dark:text-red-400", Icon: TrendingDown };
+    return { sign: -1, color: "text-negative", Icon: TrendingDown };
   // Proventos are income received; they don't change the cost basis (handled
   // server-side), so the ledger shows them as a positive, distinctly-styled entry.
-  if (type === MovementType.PROVENTO)
-    return { sign: 1, color: "text-emerald-700 dark:text-emerald-400", Icon: Coins };
-  return { sign: 1, color: "text-emerald-700 dark:text-emerald-400", Icon: TrendingUp };
+  if (type === MovementType.PROVENTO) return { sign: 1, color: "text-positive", Icon: Coins };
+  return { sign: 1, color: "text-positive", Icon: TrendingUp };
 }
 
 /**

@@ -7,7 +7,7 @@ import { formatMonthLabel } from "@/lib/month-label";
 import { cn } from "@/lib/utils";
 import type { ProjectionMonth } from "../lib/projection";
 
-const NEGATIVE = "text-red-600 dark:text-red-400";
+const NEGATIVE = "text-negative";
 // nowrap: "-R$ 6.200,00" may break after its hyphen-minus, and the table
 // squeezes to its narrowest on a phone, leaving the sign alone on a line.
 const CELL = "whitespace-nowrap px-4 py-2 text-right";
@@ -86,9 +86,7 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
                   >
                     {formatMonthLabel(m.month, locale, "short")}
                   </th>
-                  <td className={cn(CELL, "text-emerald-700 dark:text-emerald-400")}>
-                    {formatCurrency(m.income)}
-                  </td>
+                  <td className={cn(CELL, "text-positive")}>{formatCurrency(m.income)}</td>
                   <td className={CELL}>{outflow(m.expenses, m.income)}</td>
                   <td className={cn(CELL, "text-muted-foreground")}>
                     {outflow(m.wishlist, m.income)}

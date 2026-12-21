@@ -40,7 +40,7 @@ export function TransactionStatusLine({
   if (!late.length && toPay <= 0 && toReceive <= 0) {
     return (
       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <CheckCircle aria-hidden className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+        <CheckCircle aria-hidden className="h-4 w-4 text-positive" />
         {t("allSettled")}
       </p>
     );
@@ -53,7 +53,7 @@ export function TransactionStatusLine({
           key={type}
           type="button"
           onClick={() => onShowOverdue(type)}
-          className="-mx-1 inline-flex min-h-8 items-center gap-1.5 rounded px-1 font-medium text-red-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400"
+          className="-mx-1 inline-flex min-h-8 items-center gap-1.5 rounded px-1 font-medium text-negative underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
           <span className="tabular-nums">

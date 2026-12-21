@@ -44,7 +44,7 @@ export function CreditCardLimitUsage({
       <p
         className={cn(
           "text-xs tabular-nums",
-          usage.overLimit ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground",
+          usage.overLimit ? "font-medium text-negative" : "text-muted-foreground",
         )}
       >
         {usage.overLimit

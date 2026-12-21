@@ -125,7 +125,7 @@ describe("WishlistMonthlySummary", () => {
       );
 
       const left = screen.getByText(/200.*left/);
-      expect(left).not.toHaveClass("text-red-600");
+      expect(left).not.toHaveClass("text-negative");
       expect(screen.queryByText(/over/)).not.toBeInTheDocument();
     });
 
@@ -136,7 +136,7 @@ describe("WishlistMonthlySummary", () => {
           availableByMonth={new Map([["2026-08", 500]])}
         />,
       );
-      expect(screen.getByText(/100.*over/)).toHaveClass("text-red-700");
+      expect(screen.getByText(/100.*over/)).toHaveClass("text-negative");
     });
 
     it("renders unchanged when no figures are passed at all", () => {

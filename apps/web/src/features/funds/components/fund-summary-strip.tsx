@@ -21,7 +21,7 @@ export function FundSummaryStrip({ summary }: { summary: FundsSummary }) {
         variant="strip"
         label={t("summaryAvailable")}
         value={summary.available}
-        tone={summary.available < 0 ? "text-red-700 dark:text-red-400" : undefined}
+        tone={summary.available < 0 ? "text-negative" : undefined}
       />
       <FigureTile
         variant="strip"
@@ -35,7 +35,7 @@ export function FundSummaryStrip({ summary }: { summary: FundsSummary }) {
           <p className="mt-0.5 text-xs text-muted-foreground">{t("summaryNoTargets")}</p>
         ) : (
           summary.overdue > 0 && (
-            <p className="mt-0.5 text-xs font-medium text-red-700 dark:text-red-400">
+            <p className="mt-0.5 text-xs font-medium text-negative">
               {t("summaryOverdue", { count: summary.overdue })}
             </p>
           )

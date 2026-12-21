@@ -84,7 +84,7 @@ export function AllowanceCommitmentTiles({ data, model }: AllowanceCommitmentTil
             className={cn(
               "mt-1 text-xs font-medium tabular-nums",
               stretchDone
-                ? "text-emerald-700 dark:text-emerald-400"
+                ? "text-positive"
                 : stretchAffordable > 0
                   ? "text-sky-700 dark:text-sky-400"
                   : "text-muted-foreground",

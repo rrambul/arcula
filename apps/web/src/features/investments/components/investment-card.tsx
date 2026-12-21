@@ -104,7 +104,7 @@ export function InvestmentCard({
         {proventos.total > 0 && (
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-t pt-3">
             <span className="text-xs text-muted-foreground">{t("proventosLabel")}</span>
-            <span className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+            <span className="text-sm font-semibold tabular-nums text-positive">
               {formatCurrency(proventos.total)}
               {proventos.yieldOnCost > 0 && (
                 <span className="ml-1 text-xs font-normal">

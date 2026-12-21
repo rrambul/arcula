@@ -10,10 +10,10 @@ import { useSelectedMonth } from "@/lib/stores/month-store";
 
 // -700 tones on light backgrounds: the -600 ones fell to 3.2–3.8:1 at 14px.
 const RATING_COLOR: Record<string, string> = {
-  excellent: "text-emerald-700 dark:text-emerald-400",
-  good: "text-emerald-700 dark:text-emerald-400",
-  fair: "text-amber-700 dark:text-amber-400",
-  attention: "text-red-700 dark:text-red-400",
+  excellent: "text-positive",
+  good: "text-positive",
+  fair: "text-warning",
+  attention: "text-negative",
 };
 
 const BAR_COLOR = (score: number) =>

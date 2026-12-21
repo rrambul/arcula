@@ -24,10 +24,10 @@ export function InstallmentStatusIcon({
   className?: string;
 }) {
   if (status === "PAID") {
-    return <CheckCircle className={cn("shrink-0 text-green-600 dark:text-green-400", className)} />;
+    return <CheckCircle className={cn("shrink-0 text-positive", className)} />;
   }
   if (status === "OVERDUE") {
-    return <AlertCircle className={cn("shrink-0 text-red-500 dark:text-red-400", className)} />;
+    return <AlertCircle className={cn("shrink-0 text-negative", className)} />;
   }
   return <Clock className={cn("shrink-0 text-muted-foreground", className)} />;
 }

@@ -77,7 +77,7 @@ describe("BudgetGroupDashboardCard", () => {
         ]}
       />,
     );
-    expect(screen.getByText("100%")).toHaveClass("text-emerald-700");
+    expect(screen.getByText("100%")).toHaveClass("text-positive");
   });
 
   it("colors an empty/low goal/investment budget red", () => {
@@ -105,7 +105,7 @@ describe("BudgetGroupDashboardCard", () => {
         ]}
       />,
     );
-    expect(screen.getByText("20%")).toHaveClass("text-red-600");
+    expect(screen.getByText("20%")).toHaveClass("text-negative");
   });
 
   it("flags when total budget targets exceed the month's income", () => {
@@ -200,7 +200,7 @@ describe("BudgetGroupDashboardCard", () => {
         ]}
       />,
     );
-    expect(screen.getByText("100%")).not.toHaveClass("text-emerald-700");
+    expect(screen.getByText("100%")).not.toHaveClass("text-positive");
   });
 
   describe("target rule badges", () => {

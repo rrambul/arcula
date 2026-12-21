@@ -75,7 +75,7 @@ export function WishlistMonthlySummaryRow({ month, label, scale, available }: Pr
           <span
             className={cn(
               "absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full",
-              over ? "bg-red-600 dark:bg-red-400" : "bg-foreground/40",
+              over ? "bg-negative" : "bg-foreground/40",
             )}
             style={{ left: `${limitPct}%` }}
             title={t("monthAvailable", { amount: formatCurrency(available) })}
@@ -98,9 +98,7 @@ export function WishlistMonthlySummaryRow({ month, label, scale, available }: Pr
           <span
             className={cn(
               "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-              over
-                ? "bg-red-500/10 text-red-700 dark:text-red-400"
-                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+              over ? "bg-negative/10 text-negative" : "bg-positive/10 text-positive",
             )}
           >
             {over

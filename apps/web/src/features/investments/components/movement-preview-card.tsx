@@ -45,14 +45,14 @@ export function MovementPreviewCard({
         {!isEditing && !isPlanned && amount > 0 && !isProvento && (
           <>
             {isWithdrawal ? (
-              <TrendingDown aria-hidden className="h-4 w-4 text-red-700 dark:text-red-400" />
+              <TrendingDown aria-hidden className="h-4 w-4 text-negative" />
             ) : (
-              <TrendingUp aria-hidden className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              <TrendingUp aria-hidden className="h-4 w-4 text-positive" />
             )}
             <div>
               <p className="text-xs text-muted-foreground">{t("newTotal")}</p>
               <p
-                className={`text-sm font-semibold tabular-nums ${isWithdrawal ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}
+                className={`text-sm font-semibold tabular-nums ${isWithdrawal ? "text-negative" : "text-positive"}`}
               >
                 {formatCurrency(newTotal)}
               </p>
@@ -61,7 +61,7 @@ export function MovementPreviewCard({
         )}
         {!isEditing && amount > 0 && isProvento && (
           <div className="flex items-center gap-2">
-            <Coins aria-hidden className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            <Coins aria-hidden className="h-4 w-4 text-positive" />
             <p className="max-w-[12rem] text-xs text-muted-foreground">{t("proventoHint")}</p>
           </div>
         )}

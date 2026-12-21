@@ -53,7 +53,7 @@ export function BalanceCard({
         <p
           className={cn(
             "mt-1.5 text-2xl font-semibold tracking-tight tabular-nums",
-            balance < 0 && "text-red-600 dark:text-red-400",
+            balance < 0 && "text-negative",
           )}
         >
           <AnimatedNumber value={balance} format={formatCurrency} />
@@ -68,9 +68,7 @@ export function BalanceCard({
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium tabular-nums",
-                up
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400"
-                  : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
+                up ? "bg-positive-muted text-positive" : "bg-negative-muted text-negative",
               )}
             >
               {up ? (
@@ -88,7 +86,7 @@ export function BalanceCard({
         <dl className="mt-4 space-y-2.5 border-t border-border pt-4 text-sm">
           <div className="flex items-center justify-between gap-3">
             <dt className="flex items-center gap-1.5 text-muted-foreground">
-              <TrendingUp aria-hidden className="h-3.5 w-3.5 text-green-700 dark:text-green-400" />
+              <TrendingUp aria-hidden className="h-3.5 w-3.5 text-positive" />
               {t("totalIncome")}
             </dt>
             <dd className="font-semibold tabular-nums">
@@ -97,7 +95,7 @@ export function BalanceCard({
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="flex items-center gap-1.5 text-muted-foreground">
-              <TrendingDown aria-hidden className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+              <TrendingDown aria-hidden className="h-3.5 w-3.5 text-negative" />
               {t("totalExpenses")}
             </dt>
             <dd className="font-semibold tabular-nums">

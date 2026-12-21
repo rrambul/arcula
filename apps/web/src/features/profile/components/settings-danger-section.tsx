@@ -11,7 +11,7 @@ export function SettingsDangerSection({ onDeleteClick }: { onDeleteClick: () => 
     <Card className="flex h-full flex-col border-destructive/50 bg-destructive/[0.03]">
       <CardHeader>
         {/* red-700, not the destructive token: on the tinted card the token is under 4.5:1. */}
-        <CardTitle as="h2" className="text-lg text-red-700 dark:text-red-400">
+        <CardTitle as="h2" className="text-lg text-negative">
           {t("dangerZone")}
         </CardTitle>
         <CardDescription>{t("dangerZoneDescription")}</CardDescription>

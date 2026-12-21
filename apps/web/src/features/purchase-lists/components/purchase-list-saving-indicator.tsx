@@ -52,7 +52,7 @@ export function PurchaseListSavingIndicator() {
         </>
       ) : justSaved ? (
         <>
-          <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          <Check className="h-3.5 w-3.5 text-positive" aria-hidden />
           {t("saved")}
         </>
       ) : null}

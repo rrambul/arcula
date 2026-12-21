@@ -20,9 +20,9 @@ const SEVERITY_ICON: Record<NotificationSeverity, typeof Info> = {
 };
 
 const SEVERITY_COLOR: Record<NotificationSeverity, string> = {
-  danger: "text-red-600 dark:text-red-400",
-  warning: "text-amber-600 dark:text-amber-400",
-  info: "text-blue-600 dark:text-blue-400",
+  danger: "text-negative",
+  warning: "text-warning",
+  info: "text-info",
 };
 
 export function NotificationBell({ collapsed = false }: { collapsed?: boolean }) {

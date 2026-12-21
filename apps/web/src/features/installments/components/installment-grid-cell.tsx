@@ -34,9 +34,10 @@ export function InstallmentGridCell({
       className={cn(
         "mx-auto flex h-9 w-full min-w-[5rem] items-center justify-center rounded-md text-xs tabular-nums transition-colors disabled:opacity-50",
         isPaid &&
+          // eslint-disable-next-line no-restricted-syntax -- emerald-800 keeps 6.7:1 on the 15% tint; text-positive would drop to 4.4:1
           "bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/25 dark:text-emerald-300",
         isOverdue &&
-          "bg-red-500/10 text-red-700 ring-1 ring-inset ring-red-500/30 hover:bg-red-500/20 dark:text-red-400",
+          "bg-negative/10 text-negative ring-1 ring-inset ring-negative/30 hover:bg-negative/20",
         !isPaid &&
           !isOverdue &&
           "text-muted-foreground ring-1 ring-inset ring-border hover:bg-primary/5 hover:text-foreground hover:ring-primary/40",

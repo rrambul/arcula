@@ -51,7 +51,7 @@ export function BudgetRecommendationRow({
           </p>
         </div>
         {done ? (
-          <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <span className="flex items-center gap-1 text-xs font-medium text-positive">
             <Check aria-hidden className="h-3.5 w-3.5" />
             {done}
           </span>

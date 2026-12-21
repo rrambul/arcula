@@ -50,7 +50,7 @@ export function TransactionTitleTags({ transaction: tx }: { transaction: Transac
       {tx.installmentPurchaseId && (
         <Link
           href="/installments"
-          className={cn(LINK_TAG, tx.installmentIsPlanned && "text-amber-700 dark:text-amber-400")}
+          className={cn(LINK_TAG, tx.installmentIsPlanned && "text-warning")}
           aria-label={t("openInstallment", { title: tx.title })}
         >
           {tx.installmentIsPlanned ? (

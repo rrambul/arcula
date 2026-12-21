@@ -11,7 +11,7 @@ export function signedCurrency(amount: number): string {
  * 600s read at about 3.5:1 on a light card, under the 4.5:1 small text needs.
  */
 export function returnColor(amount: number): string {
-  return amount >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400";
+  return amount >= 0 ? "text-positive" : "text-negative";
 }
 
 /** ▲ / ▼ / "" — a non-colour signal of gain/loss for accessibility. */

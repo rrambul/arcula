@@ -19,9 +19,9 @@ describe("signedCurrency", () => {
 
 describe("returnColor / returnGlyph", () => {
   it("colours gains emerald and losses red, with zero counting as a gain", () => {
-    expect(returnColor(1)).toContain("emerald");
-    expect(returnColor(0)).toContain("emerald");
-    expect(returnColor(-1)).toContain("red");
+    expect(returnColor(1)).toContain("positive");
+    expect(returnColor(0)).toContain("positive");
+    expect(returnColor(-1)).toContain("negative");
   });
 
   it("gives a non-colour signal for gain and loss, and nothing for flat", () => {

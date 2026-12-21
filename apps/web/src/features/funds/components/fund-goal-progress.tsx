@@ -57,9 +57,7 @@ export function FundGoalProgress({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="tabular-nums">{percent}</span>
         {deadline && (
-          <span
-            className={cn("tabular-nums", overdue && "font-medium text-red-700 dark:text-red-400")}
-          >
+          <span className={cn("tabular-nums", overdue && "font-medium text-negative")}>
             {/* A reached goal says so in its title badge; here only the date stays. */}
             {!reached &&
               `${overdue ? t("goalOverdue") : t("daysLeft", { days: daysLeft ?? 0 })} · `}
@@ -82,7 +80,7 @@ export function FundGoalProgress({
       {overdue && (
         <button
           type="button"
-          className="-mx-1 min-h-9 rounded-md px-1 text-sm font-medium text-red-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400"
+          className="-mx-1 min-h-9 rounded-md px-1 text-sm font-medium text-negative underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onAdjustDeadline}
         >
           {t("adjustDeadline")}

@@ -28,9 +28,9 @@ import { AllowanceControls } from "./allowance-controls";
 import { AllowanceBreakdown } from "./allowance-breakdown";
 
 const TONE_TEXT: Record<AllowanceTone, string> = {
-  overspent: "text-red-600 dark:text-red-400",
-  tight: "text-amber-700 dark:text-amber-400",
-  ok: "text-emerald-700 dark:text-emerald-400",
+  overspent: "text-negative",
+  tight: "text-warning",
+  ok: "text-positive",
 };
 
 const TONE_BAR: Record<AllowanceTone, string> = {
@@ -139,7 +139,7 @@ export function AllowanceCard({ plannedWishlist = 0 }: { plannedWishlist?: numbe
         )}
 
         {variableOnCardUnpaid > 0 && (
-          <p className="mt-3 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+          <p className="mt-3 flex items-start gap-1.5 text-xs text-warning">
             <CreditCard className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {t("onCard", { amount: formatCurrency(variableOnCardUnpaid) })}
           </p>
@@ -149,7 +149,7 @@ export function AllowanceCard({ plannedWishlist = 0 }: { plannedWishlist?: numbe
           <p
             className={cn(
               "mt-3 flex items-start gap-1.5 text-xs",
-              wishlistLeftover < 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+              wishlistLeftover < 0 ? "text-warning" : "text-muted-foreground",
             )}
           >
             <ShoppingBag aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -169,7 +169,7 @@ export function AllowanceCard({ plannedWishlist = 0 }: { plannedWishlist?: numbe
           <p
             className={cn(
               "mt-3 flex items-start gap-1.5 text-xs",
-              goalsCoverage < 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+              goalsCoverage < 0 ? "text-warning" : "text-muted-foreground",
             )}
           >
             <Target className="mt-0.5 h-3.5 w-3.5 shrink-0" />

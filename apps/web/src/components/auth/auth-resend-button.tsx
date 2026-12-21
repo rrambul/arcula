@@ -39,11 +39,7 @@ export function AuthResendButton({ onResend }: { onResend: () => Promise<void> }
       </Button>
       <p
         role="status"
-        className={
-          state.status === "failed"
-            ? "text-sm text-destructive"
-            : "text-sm text-emerald-700 dark:text-emerald-400"
-        }
+        className={state.status === "failed" ? "text-sm text-destructive" : "text-sm text-positive"}
       >
         {state.status === "sent" && t("resent")}
         {state.status === "failed" && t(state.messageKey)}

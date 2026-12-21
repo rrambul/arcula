@@ -115,7 +115,7 @@ describe("reviewDateLabel", () => {
 describe("reviewAmountClass", () => {
   it("greens included income, leaves expenses plain and strikes rows left out", () => {
     expect(reviewAmountClass({ include: true, type: TransactionType.RECEIVABLE })).toContain(
-      "emerald-700",
+      "text-positive",
     );
     expect(reviewAmountClass({ include: true, type: TransactionType.EXPENSE })).toBe("");
     expect(reviewAmountClass({ include: false, type: TransactionType.RECEIVABLE })).toContain(
