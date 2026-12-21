@@ -4,9 +4,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import type { InvestmentSummary } from "../api/use-investments";
 import { formatPercent, formatSignedPercent } from "../lib/format";
-import { signedCurrency, returnColor, returnGlyph, type PortfolioReturn } from "../lib/returns";
+import { returnColor, returnGlyph, type PortfolioReturn } from "../lib/returns";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { signedMoney } from "@/lib/money-sign";
 
 /**
  * What the active portfolio is worth against what went in, and its total
@@ -51,7 +52,7 @@ export function InvestmentPortfolioReturn({
             <p className="text-xs text-muted-foreground">{t("totalReturn")}</p>
             <p className="whitespace-nowrap text-xl font-bold leading-tight tabular-nums">
               <span aria-hidden="true">{returnGlyph(portfolio.returnAmount)}</span>{" "}
-              {signedCurrency(portfolio.returnAmount)}
+              {signedMoney(portfolio.returnAmount)}
             </p>
             <p className="text-sm font-medium tabular-nums">
               {formatSignedPercent(portfolio.returnPercent, locale)}

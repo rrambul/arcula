@@ -26,8 +26,9 @@ export function PlannedVsRealizedCard({ data }: { data: MonthlySummary["plannedV
       // Paying a scheduled bill is the plan working, not a warning: a neutral
       // fill, so red stays reserved for what is actually off plan.
       progressColor: "bg-slate-500 dark:bg-slate-400",
-      iconBg: "bg-negative-muted",
-      iconColor: "text-negative",
+      // Spending is ordinary, not a warning: a neutral icon, like the fill.
+      iconBg: "bg-muted",
+      iconColor: "text-muted-foreground",
     },
     {
       label: tc("income"),

@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import type { InvestmentSummary } from "../api/use-investments";
-import { signedCurrency } from "../lib/returns";
+import { signedMoney } from "@/lib/money-sign";
 import { Card, CardContent } from "@/components/ui/card";
 import { FigureTile } from "@/components/ui/figure-tile";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -56,7 +56,7 @@ export function InvestmentStats({
         {cdi.invested > 0
           ? t("cdiFootnote", {
               total: formatCurrency(cdi.projectedTotal12m),
-              yield: signedCurrency(cdi.projectedYield12m),
+              yield: signedMoney(cdi.projectedYield12m),
             })
           : t("cdiFootnoteNone")}
         <InfoHint text={t("cdiFootnoteHint", { rate })} label={t("cdiFootnoteLabel")} />

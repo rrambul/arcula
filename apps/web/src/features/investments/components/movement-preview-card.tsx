@@ -45,14 +45,14 @@ export function MovementPreviewCard({
         {!isEditing && !isPlanned && amount > 0 && !isProvento && (
           <>
             {isWithdrawal ? (
-              <TrendingDown aria-hidden className="h-4 w-4 text-negative" />
+              <TrendingDown aria-hidden className="h-4 w-4 text-muted-foreground" />
             ) : (
               <TrendingUp aria-hidden className="h-4 w-4 text-positive" />
             )}
             <div>
               <p className="text-xs text-muted-foreground">{t("newTotal")}</p>
               <p
-                className={`text-sm font-semibold tabular-nums ${isWithdrawal ? "text-negative" : "text-positive"}`}
+                className={`text-sm font-semibold tabular-nums ${isWithdrawal ? "" : "text-positive"}`}
               >
                 {formatCurrency(newTotal)}
               </p>

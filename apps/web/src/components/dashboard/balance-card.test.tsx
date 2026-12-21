@@ -57,6 +57,23 @@ describe("BalanceCard", () => {
     );
 
     expect(screen.getByText(/R\$1500\.00/)).toHaveTextContent(/^−R\$1500\.00$/);
+    // The drop itself reads in ink, by its arrow and sign; only the balance below zero is red.
+    expect(screen.getByText(/R\$1500\.00/)).not.toHaveClass("text-negative");
     expect(screen.getByText("R$-500.00").parentElement).toHaveClass("text-negative");
+  });
+
+  it("keeps the expense total and its icon out of red", () => {
+    const { container } = render(
+      <BalanceCard
+        balance={2000}
+        realizedBalance={0}
+        prevSummary={undefined}
+        totalIncome={5000}
+        totalExpenses={3000}
+      />,
+    );
+
+    expect(screen.getByText("R$3000.00").closest(".text-negative")).toBeNull();
+    expect(container.querySelector(".text-negative")).toBeNull();
   });
 });

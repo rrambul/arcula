@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { IconTrendingUp as TrendingUp } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
+import { moneyOut } from "@/lib/money-sign";
 
 export function FundCard({
   fund,
@@ -47,15 +48,22 @@ export function FundCard({
   const pace = getMonthlyPace(fund);
 
   const balanceRows = [
-    { label: t("saved"), value: totalAmount, className: undefined },
+    { label: t("saved"), figure: formatCurrency(totalAmount), className: undefined },
     ...(plannedContributions > 0
-      ? [{ label: tc("planned"), value: plannedContributions, className: "text-muted-foreground" }]
+      ? [
+          {
+            label: tc("planned"),
+            figure: formatCurrency(plannedContributions),
+            className: "text-muted-foreground",
+          },
+        ]
       : []),
     {
       label: t("spent"),
-      value: spent,
-      // Nothing spent is not a warning: only real spending is red.
-      className: spent > 0 ? "text-negative" : "text-muted-foreground",
+      // Spending a goal's money is what it was saved for, not a warning: ink and
+      // a minus sign. Red is kept for spending past what is available.
+      figure: moneyOut(spent),
+      className: spent > 0 ? undefined : "text-muted-foreground",
     },
   ];
 
@@ -97,9 +105,7 @@ export function FundCard({
             {balanceRows.map((row) => (
               <div key={row.label} className="flex items-center justify-between text-sm">
                 <dt className="text-muted-foreground">{row.label}</dt>
-                <dd className={cn("font-medium tabular-nums", row.className)}>
-                  {formatCurrency(row.value)}
-                </dd>
+                <dd className={cn("font-medium tabular-nums", row.className)}>{row.figure}</dd>
               </div>
             ))}
           </dl>

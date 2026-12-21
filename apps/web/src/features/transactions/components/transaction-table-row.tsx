@@ -3,8 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Transaction, TransactionStatus } from "@arcula/shared-types";
 import { TransactionType } from "@arcula/shared-types";
-import { formatCurrency } from "@arcula/shared-utils";
-import { canMarkDone, linkedSource, rowAmountTone } from "../lib/transactions";
+import { canMarkDone, linkedSource, rowAmountLabel, rowAmountTone } from "../lib/transactions";
 import type { TransactionRow } from "../lib/transaction-table";
 import { TransactionTitleTags } from "./transaction-title-tags";
 import { TransactionLinkedOpenLink } from "./transaction-linked-open-link";
@@ -98,7 +97,7 @@ export function TransactionTableRow({
           rowAmountTone(tx),
         )}
       >
-        {formatCurrency(tx.amount)}
+        {rowAmountLabel(tx)}
       </td>
       <td className="px-3 py-2">
         {/* Dimmed until hover on a mouse; a touch screen has no hover, so there

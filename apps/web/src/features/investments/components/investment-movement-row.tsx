@@ -12,16 +12,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { signedMoney } from "@/lib/money-sign";
 import { movementLabelKey } from "../lib/investments";
-import { signedCurrency } from "../lib/returns";
 import { InvestmentClockBadge } from "./investment-clock-badge";
 import { InvestmentMovementMenu } from "./investment-movement-menu";
 
 // Aporte adds to the position, resgate subtracts. Proventos/marcações (later
 // phases) aren't writable here yet, so they fall back to the aporte styling.
+// A resgate is money taken out, not a loss: ink and a minus sign, no red.
 function movementMeta(type: MovementType) {
-  if (type === MovementType.RESGATE)
-    return { sign: -1, color: "text-negative", Icon: TrendingDown };
+  if (type === MovementType.RESGATE) return { sign: -1, color: "", Icon: TrendingDown };
   // Proventos are income received; they don't change the cost basis (handled
   // server-side), so the ledger shows them as a positive, distinctly-styled entry.
   if (type === MovementType.PROVENTO) return { sign: 1, color: "text-positive", Icon: Coins };
@@ -87,7 +87,7 @@ export function InvestmentMovementRow({
                 planned ? "font-normal text-muted-foreground" : meta.color,
               )}
             >
-              {signedCurrency(meta.sign * movement.amount)}
+              {signedMoney(meta.sign * movement.amount)}
             </span>
             <InvestmentMovementMenu
               typeLabel={typeLabel}

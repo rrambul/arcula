@@ -6,8 +6,9 @@ import { formatDate, isStale } from "@arcula/shared-utils";
 import { IconCircleCheck as CircleCheck, IconRefresh as RefreshValue } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { signedMoney } from "@/lib/money-sign";
 import { formatSignedPercent } from "../lib/format";
-import { returnColor, returnGlyph, signedCurrency } from "../lib/returns";
+import { returnColor, returnGlyph } from "../lib/returns";
 import { InvestmentClockBadge } from "./investment-clock-badge";
 import type { InvestmentActionHandlers } from "./investment-actions-menu";
 
@@ -78,8 +79,7 @@ export function InvestmentCardStatus({
           className={cn("text-xl font-bold leading-tight tabular-nums", returnColor(returnAmount))}
         >
           <span className="whitespace-nowrap">
-            <span aria-hidden="true">{returnGlyph(returnAmount)}</span>{" "}
-            {signedCurrency(returnAmount)}
+            <span aria-hidden="true">{returnGlyph(returnAmount)}</span> {signedMoney(returnAmount)}
           </span>{" "}
           <span className="whitespace-nowrap text-sm font-semibold">
             ({formatSignedPercent(investment.returnPercent ?? 0, locale)})

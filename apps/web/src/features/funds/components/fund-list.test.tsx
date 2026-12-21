@@ -315,6 +315,10 @@ describe("FundList", () => {
     render(<FundList />);
     expect(screen.getByText("You spent R$650.00 more than you saved")).toBeInTheDocument();
     expect(screen.getByText("R$0.00")).toHaveClass("text-muted-foreground");
+    // Spending the goal's money is ordinary: ink with a minus, never red.
+    expect(screen.getByText("\u2212R$2650.00")).not.toHaveClass("text-negative");
+    // Spending past what was saved is the problem, and that stays red.
+    expect(screen.getByText("R$-650.00")).toHaveClass("text-negative");
   });
 
   it("renders goal progress for a fund with a target", () => {

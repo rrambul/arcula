@@ -42,7 +42,8 @@ export function DashboardGettingStarted({ hasIncome, hasExpense, hasBudget }: Pr
     {
       key: "expense",
       icon: TrendingDown,
-      iconClass: "bg-negative-muted text-negative",
+      // Adding an expense is a first step, not an alarm: a neutral icon.
+      iconClass: "bg-muted text-muted-foreground",
       title: t("gsExpenseTitle"),
       description: t("gsExpenseDesc"),
       href: "/transactions?new=1",

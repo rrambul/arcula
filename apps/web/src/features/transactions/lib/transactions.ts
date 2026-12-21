@@ -6,6 +6,7 @@ import type {
 } from "@arcula/shared-types";
 import { TransactionStatus, TransactionType } from "@arcula/shared-types";
 import { formatDate, toUtcMonth } from "@arcula/shared-utils";
+import { moneyOut, signedMoney } from "@/lib/money-sign";
 import type { MonthlyReportRow } from "./monthly-report";
 
 /** Derivations shared by the transaction list views (grouped list, table, exports). */
@@ -77,19 +78,25 @@ export const LINKED_SOURCE_HREF = {
 // 700 on light backgrounds: the 600 shades fall under 4.5:1 on white and on
 // the muted group headers.
 export const INCOME_TONE = "text-positive";
-export const EXPENSE_TONE = "text-negative";
+/** Red, for what is wrong: a late row or a balance below zero. Never for spending as such. */
+export const ALERT_TONE = "text-negative";
 
 /**
- * Text color for a row's amount. The tab already says whether the rows are
- * expenses or income, so most amounts read plain: red is kept for what is
+ * Text color for a row's amount. The sign already says whether money went
+ * out or came in, so most amounts read plain, in ink: red is kept for what is
  * late, green for income that has arrived. A paid bill is not a problem.
  */
 export function rowAmountTone(tx: Pick<Transaction, "type" | "status">): string {
-  if (tx.status === TransactionStatus.OVERDUE) return EXPENSE_TONE;
+  if (tx.status === TransactionStatus.OVERDUE) return ALERT_TONE;
   if (tx.type === TransactionType.RECEIVABLE && tx.status === TransactionStatus.RECEIVED) {
     return INCOME_TONE;
   }
   return "";
+}
+
+/** A row's amount with its direction: "−R$ 80,00" for an expense, "+R$ 80,00" for income. */
+export function rowAmountLabel(tx: Pick<Transaction, "type" | "amount">): string {
+  return tx.type === TransactionType.RECEIVABLE ? signedMoney(tx.amount) : moneyOut(tx.amount);
 }
 
 /** The status a transaction moves to once it's settled: received for income, paid otherwise. */

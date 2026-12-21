@@ -5,9 +5,10 @@ import { formatCurrency, investmentTargetProgress } from "@arcula/shared-utils";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { signedMoney } from "@/lib/money-sign";
 import { formatPercent, formatSignedPercent } from "../lib/format";
 import type { ReturnsRow } from "../lib/investments";
-import { returnColor, returnGlyph, signedCurrency } from "../lib/returns";
+import { returnColor, returnGlyph } from "../lib/returns";
 import { InvestmentClockBadge } from "./investment-clock-badge";
 import { InvestmentActionsMenu, type InvestmentActionHandlers } from "./investment-actions-menu";
 
@@ -64,7 +65,7 @@ export function InvestmentReturnsRow({
         {row.returnAmount != null ? (
           <>
             <span aria-hidden="true">{returnGlyph(row.returnAmount)}</span>{" "}
-            {signedCurrency(row.returnAmount)}
+            {signedMoney(row.returnAmount)}
             {/* No percent without money in: a position worth R$ 100 on R$ 0 is not "+0%". */}
             {row.returnPercent != null && (
               <>
