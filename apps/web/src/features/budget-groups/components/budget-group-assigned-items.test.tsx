@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { BudgetGroupSource } from "@arcula/shared-types";
 import { makeBudgetGroup } from "@/test-utils";
 import { BudgetGroupAssignedItems } from "./budget-group-assigned-items";
@@ -20,10 +21,11 @@ describe("BudgetGroupAssignedItems", () => {
     expect(screen.getByRole("button", { name: /^Edit: / })).toBeInTheDocument();
   });
 
-  it("offers to choose items when the budget has none", () => {
+  it("offers to choose items when the budget has none", async () => {
+    const user = userEvent.setup();
     const onAssign = vi.fn();
     render(<BudgetGroupAssignedItems group={group([])} items={[]} onAssign={onAssign} />);
-    fireEvent.click(screen.getByRole("button", { name: /No categories chosen/ }));
+    await user.click(screen.getByRole("button", { name: /No categories chosen/ }));
     expect(onAssign).toHaveBeenCalled();
   });
 

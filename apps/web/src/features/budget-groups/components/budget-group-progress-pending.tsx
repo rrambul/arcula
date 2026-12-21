@@ -17,9 +17,11 @@ export function BudgetGroupProgressPending({
   loading: boolean;
 }) {
   const t = useTranslations("budgetGroups");
+  const tc = useTranslations("common");
   if (loading) {
     return (
       <div className="space-y-2" aria-busy="true">
+        <span className="sr-only">{tc("loading")}</span>
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-2 w-full" />
         <Skeleton className="h-4 w-24" />
