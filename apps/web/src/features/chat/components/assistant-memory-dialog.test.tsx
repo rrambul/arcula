@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { AssistantMemoryDialog } from "./assistant-memory-dialog";
+import { renderWithUser } from "@/test-utils";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -57,12 +58,13 @@ describe("AssistantMemoryDialog", () => {
   });
 
   it("adds a memory with the chosen type", async () => {
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText(/^type$/i), { target: { value: "CONSTRAINT" } });
-    fireEvent.change(screen.getByLabelText(/add something to remember/i), {
-      target: { value: "Keep dining out under R$600" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /remember this/i }));
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    await user.selectOptions(screen.getByLabelText(/^type$/i), "CONSTRAINT");
+    await user.type(
+      screen.getByLabelText(/add something to remember/i),
+      "Keep dining out under R$600",
+    );
+    await user.click(screen.getByRole("button", { name: /remember this/i }));
 
     await waitFor(() =>
       expect(mockCreate).toHaveBeenCalledWith({
@@ -72,23 +74,21 @@ describe("AssistantMemoryDialog", () => {
     );
   });
 
-  it("will not add a memory that is too short to be useful", () => {
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText(/add something to remember/i), {
-      target: { value: "hi" },
-    });
+  it("will not add a memory that is too short to be useful", async () => {
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText(/add something to remember/i), "hi");
     expect(screen.getByRole("button", { name: /remember this/i })).toBeDisabled();
   });
 
   it("forgets a memory on demand", async () => {
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /forget this/i }));
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /forget this/i }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith("mem-1"));
   });
 
   it("offers to undo a forget, writing the same fact back", async () => {
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /forget this/i }));
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /forget this/i }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
 
     const options = vi.mocked(toast.success).mock.calls[0]![1] as {
@@ -103,12 +103,13 @@ describe("AssistantMemoryDialog", () => {
   });
 
   it("edits a memory in place", async () => {
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /edit this/i }));
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /edit this/i }));
     const field = screen.getByLabelText(/edit what arcula remembers/i);
     expect(field).toHaveValue("Saving for a trip to Japan");
-    fireEvent.change(field, { target: { value: "Saving for a trip to Kyoto" } });
-    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await user.clear(field);
+    await user.type(field, "Saving for a trip to Kyoto");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({
@@ -123,10 +124,10 @@ describe("AssistantMemoryDialog", () => {
 
   it("keeps the typed text when adding a memory fails", async () => {
     mockCreate.mockRejectedValue(new Error("boom"));
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
     const field = screen.getByLabelText(/add something to remember/i);
-    fireEvent.change(field, { target: { value: "Keep dining out under R$600" } });
-    fireEvent.click(screen.getByRole("button", { name: /remember this/i }));
+    await user.type(field, "Keep dining out under R$600");
+    await user.click(screen.getByRole("button", { name: /remember this/i }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     // The rejection is caught (no unhandled rejection) and the text stays for a retry.
@@ -136,8 +137,8 @@ describe("AssistantMemoryDialog", () => {
 
   it("does not claim a memory was forgotten when the delete fails", async () => {
     mockDelete.mockRejectedValue(new Error("boom"));
-    render(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /forget this/i }));
+    const { user } = renderWithUser(<AssistantMemoryDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /forget this/i }));
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
