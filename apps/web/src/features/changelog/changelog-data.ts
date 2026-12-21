@@ -55,6 +55,11 @@ export const CHANGELOG: ChangelogEntry[] = [
         en: "The returns table no longer shows +0% for a position with nothing invested in it.",
         pt: "A tabela de rentabilidade não mostra mais +0% para uma posição sem nada investido.",
       },
+      {
+        type: "fixed",
+        en: "With a local AI model, the assistant no longer says you spent nothing when it guessed a category name that does not exist. It now looks up your real categories and asks again.",
+        pt: "Com um modelo de IA local, o assistente não diz mais que você não gastou nada quando chuta um nome de categoria que não existe. Agora ele consulta suas categorias reais e pergunta de novo.",
+      },
     ],
   },
   {
