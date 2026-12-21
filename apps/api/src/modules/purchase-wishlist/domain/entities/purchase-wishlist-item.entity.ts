@@ -1,3 +1,5 @@
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
+
 export interface PurchaseWishlistItemProps {
   id: string;
   userId: string;
@@ -21,6 +23,12 @@ export interface PurchaseWishlistItemProps {
   purchaseListId: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** The fields of an edit the item's rules look at; the rest pass through. */
+export interface WishlistItemEdit {
+  price?: number;
+  purchased?: boolean;
 }
 
 export class PurchaseWishlistItemEntity {
@@ -79,6 +87,38 @@ export class PurchaseWishlistItemEntity {
   }
   get updatedAt() {
     return this.props.updatedAt;
+  }
+
+  /**
+   * Refuses to schedule an item that is already scheduled. Scheduling a linked
+   * one again would create a second expense and leave the first one unlinked
+   * but still counting in the month.
+   */
+  assertSchedulable(): void {
+    if (this.transactionId) {
+      throw new DomainRuleViolation("This item is already scheduled. Unschedule it first.");
+    }
+  }
+
+  /**
+   * The data an edit writes: `input`, plus `purchasedAt` when the purchased
+   * mark flips (stamped `now`, or cleared when the mark is undone).
+   */
+  edit<T extends WishlistItemEdit>(input: T, now: Date): T & { purchasedAt?: Date | null } {
+    // A purchase list's entry is priced at the list total, kept in sync by every
+    // change to the list. The web form re-sends the unchanged price on every
+    // save, so only a different price is refused.
+    if (this.purchaseListId && input.price !== undefined && input.price !== this.price) {
+      throw new DomainRuleViolation("The price of a purchase list entry follows the list");
+    }
+
+    // "Purchased on" has to be stamped the moment the mark is made. updatedAt
+    // can't stand in for it: every later write moves it, and a drag-and-drop
+    // reorder writes every row, which re-dates the whole purchase history to
+    // that day. Undoing the mark clears the date rather than leaving a purchase
+    // date on something that isn't purchased.
+    const flipped = input.purchased !== undefined && input.purchased !== this.purchased;
+    return flipped ? { ...input, purchasedAt: input.purchased ? now : null } : input;
   }
 
   toPlain(): PurchaseWishlistItemProps {

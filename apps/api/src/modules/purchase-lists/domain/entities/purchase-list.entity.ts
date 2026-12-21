@@ -1,3 +1,4 @@
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import type { PurchaseListItemEntity, PurchaseListItemProps } from "./purchase-list-item.entity";
 
 export interface PurchaseListProps {
@@ -53,6 +54,23 @@ export class PurchaseListEntity {
   /** True when `itemId` is one of this list's items. */
   hasItem(itemId: string): boolean {
     return this.props.items.some((item) => item.id === itemId);
+  }
+
+  /** True when every id in `itemIds` is one of this list's items. */
+  hasItems(itemIds: readonly string[]): boolean {
+    return itemIds.every((itemId) => this.hasItem(itemId));
+  }
+
+  /**
+   * Refuses to plan a list that is already planned: a list is planned in one
+   * month at a time (purchase_list_id is unique).
+   */
+  assertCanBePlanned(): void {
+    if (this.props.wishlistItemId) {
+      throw new DomainRuleViolation(
+        "This list is already planned. Move its wishlist entry instead.",
+      );
+    }
   }
 
   /** Where a new item goes: after the last one. */

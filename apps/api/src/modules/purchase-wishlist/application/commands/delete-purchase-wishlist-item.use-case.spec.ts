@@ -68,7 +68,7 @@ describe("DeletePurchaseWishlistItemUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockItemId, mockUserId);
 
@@ -99,7 +99,7 @@ describe("DeletePurchaseWishlistItemUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await expect(useCase.execute(mockItemId, mockUserId)).resolves.toBeUndefined();
   });

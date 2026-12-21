@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { UpdateInstallmentPurchaseInput } from "@arcula/shared-validators";
 import { TransactionStatus } from "@arcula/shared-types";
 import { OwnedRefsService } from "../../../../infrastructure/ownership/owned-refs.service";
@@ -15,7 +15,7 @@ import {
   type IInstallmentTransactionRepository,
   type InstallmentTransactionPatch,
 } from "../../domain/repositories/installment-transaction.repository.interface";
-import { repriceTail, retitlePatches, slotAt, splitPaid } from "../installment-children";
+import { retitlePatches, slotAt, splitPaid, spreadTail } from "../installment-children";
 
 @Injectable()
 export class UpdateInstallmentPurchaseUseCase {
@@ -61,21 +61,15 @@ export class UpdateInstallmentPurchaseUseCase {
       input.title !== undefined && input.title !== existing.title ? input.title : undefined;
 
     return this.uow.run(async () => {
-      // A plan can only go back to being hypothetical while nothing has been paid
-      // on it — otherwise the ledger would carry paid parcelas for a purchase the
-      // app claims was never made.
       if (input.isPlanned !== undefined && input.isPlanned !== existing.isPlanned) {
-        if (input.isPlanned) {
-          const paidCount = await this.installmentTransactions.count(id, userId, {
-            statuses: [TransactionStatus.PAID],
-          });
-          if (paidCount > 0) {
-            throw new BadRequestException(
-              "This purchase has paid installments, so it can't go back to being planned",
-            );
-          }
-        }
-        updateData.isPlanned = input.isPlanned;
+        // Only a move back to planned depends on what was paid; the entity
+        // refuses it while any parcela is.
+        const paidCount = input.isPlanned
+          ? await this.installmentTransactions.count(id, userId, {
+              statuses: [TransactionStatus.PAID],
+            })
+          : 0;
+        Object.assign(updateData, existing.setPlanned(input.isPlanned, paidCount));
       }
 
       // Each parcela's own changes (a new amount, a new title), merged by id so
@@ -90,18 +84,15 @@ export class UpdateInstallmentPurchaseUseCase {
       // new remaining balance across the unpaid ones, so the payments still sum to
       // the new total. The number of installments is not changed here.
       if (newTotal !== undefined) {
-        const { paid, unpaid } = splitPaid(children);
-        const { tailAmounts } = repriceTail(paid, newTotal, unpaid.length);
-        if (unpaid.length === 0) {
-          throw new BadRequestException(
-            "Every installment is already paid, so the total can't be changed",
-          );
-        }
+        const { unpaid } = splitPaid(children);
+        // Refuses a total below what was paid, or a plan with nothing left unpaid.
+        const tailAmounts = spreadTail(existing.reprice(children, newTotal), unpaid.length);
         unpaid.forEach((c, i) => perParcela.set(c.id, { amount: slotAt(tailAmounts, i) }));
         updateData.totalAmount = newTotal;
       }
 
       const updated = await this.repo.update(id, userId, updateData);
+      if (!updated) throw new NotFoundException("Installment purchase not found");
 
       // Fields the parcelas carry a copy of. Editing the purchase has to rewrite
       // them, or the plan and the rows in the month view quietly disagree — which

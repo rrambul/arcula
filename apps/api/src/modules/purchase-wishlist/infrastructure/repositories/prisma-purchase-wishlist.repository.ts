@@ -8,6 +8,7 @@ import type {
 } from "../../domain/repositories/purchase-wishlist.repository.interface";
 import type { PurchaseWishlistItemEntity } from "../../domain/entities/purchase-wishlist-item.entity";
 import { PurchaseWishlistItemMapper } from "../mappers/purchase-wishlist-item.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaPurchaseWishlistRepository implements IPurchaseWishlistRepository {
@@ -65,18 +66,24 @@ export class PrismaPurchaseWishlistRepository implements IPurchaseWishlistReposi
       fundId: string | null;
       transactionId: string | null;
     }>,
-  ): Promise<PurchaseWishlistItemEntity> {
-    const record = await this.uow.client.purchaseWishlistItem.update({
-      where: { id, userId },
-      data,
-    });
-    return PurchaseWishlistItemMapper.toDomain(record);
+  ): Promise<PurchaseWishlistItemEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.purchaseWishlistItem.update({
+        where: { id, userId },
+        data,
+      }),
+    );
+    return record && PurchaseWishlistItemMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.purchaseWishlistItem.delete({
-      where: { id, userId },
-    });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(
+        this.uow.client.purchaseWishlistItem.delete({
+          where: { id, userId },
+        }),
+      )) !== null
+    );
   }
 
   async reorder(userId: string, orderedIds: string[]): Promise<void> {

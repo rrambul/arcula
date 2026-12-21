@@ -54,10 +54,10 @@ function mockListRepo(): jest.Mocked<IPurchaseListRepository> {
     findByIdAndUserId: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
-    delete: jest.fn(),
+    delete: jest.fn().mockResolvedValue(true),
     createItem: jest.fn(),
-    updateItem: jest.fn(),
-    deleteItem: jest.fn(),
+    updateItem: jest.fn().mockResolvedValue({}),
+    deleteItem: jest.fn().mockResolvedValue(true),
     reorderItems: jest.fn(),
     setItemsBought: jest.fn(),
   };

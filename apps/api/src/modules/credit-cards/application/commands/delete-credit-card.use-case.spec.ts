@@ -51,7 +51,7 @@ describe("DeleteCreditCardUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockCardId, mockUserId);
 
@@ -83,7 +83,7 @@ describe("DeleteCreditCardUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await expect(useCase.execute(mockCardId, mockUserId)).resolves.toBeUndefined();
   });

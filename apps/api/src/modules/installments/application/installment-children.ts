@@ -6,7 +6,6 @@
  * keeping that format in one place is what stops the two from drifting.
  */
 
-import { BadRequestException } from "@nestjs/common";
 import { distributeInstallments, round2 } from "@arcula/shared-utils";
 import type { InstallmentTransactionUpdate } from "../domain/repositories/installment-transaction.repository.interface";
 
@@ -47,37 +46,13 @@ export function sumAmounts(children: readonly { amount: number }[]): number {
   return round2(children.reduce((sum, c) => sum + c.amount, 0));
 }
 
-export interface RepricedTail {
-  paidSum: number;
-  /** What is left of the new total once the paid parcelas are taken out. */
-  tailAmount: number;
-  /** The tail spread over `tailCount` slots so the payments still sum to the total. */
-  tailAmounts: number[];
-}
-
 /**
- * Re-prices a plan around its paid parcelas: they keep their amounts, and the
- * balance of the new total goes to the unpaid slots. Throws when the new total
- * is below what was already paid. Whether the tail may be empty or worthless
- * is the caller's rule.
+ * `tailAmount` spread over `tailCount` unpaid slots so the payments still sum
+ * to it, the leftover cents on the last one. The purchase entity decides what
+ * the tail is worth and whether the plan may have one (`reprice`, `reschedule`).
  */
-export function repriceTail(
-  paid: readonly { amount: number }[],
-  totalAmount: number,
-  tailCount: number,
-): RepricedTail {
-  const paidSum = sumAmounts(paid);
-  if (totalAmount < paidSum) {
-    throw new BadRequestException(
-      "New total can't be less than the amount already paid on this purchase",
-    );
-  }
-  const tailAmount = round2(totalAmount - paidSum);
-  return {
-    paidSum,
-    tailAmount,
-    tailAmounts: tailCount > 0 ? distributeInstallments(tailAmount, tailCount) : [],
-  };
+export function spreadTail(tailAmount: number, tailCount: number): number[] {
+  return tailCount > 0 ? distributeInstallments(tailAmount, tailCount) : [];
 }
 
 /**

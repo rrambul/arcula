@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { BulkDeleteInstallmentTransactionsUseCase } from "./bulk-delete-installment-transactions.use-case";
 import {
   INSTALLMENT_PURCHASE_REPOSITORY,
@@ -45,7 +46,7 @@ describe("BulkDeleteInstallmentTransactionsUseCase", () => {
       updateIfPlanned: jest.fn(),
       findByIdAndUserId: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
       delete: jest.fn(),
     };
     mockTransactions = {
@@ -90,7 +91,7 @@ describe("BulkDeleteInstallmentTransactionsUseCase", () => {
 
     await expect(
       useCase.execute(mockPurchaseId, mockUserId, { select: { fromInstallment: 9 } }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(DomainRuleViolation);
     expect(mockTransactions.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -162,7 +163,10 @@ describe("BulkDeleteInstallmentTransactionsUseCase", () => {
     };
     mockTransactions.deleteMany.mockImplementation(track("deleteMany") as any);
     mockTransactions.updateEach.mockImplementation(track("updateEach"));
-    mockRepository.update.mockImplementation(track("purchase") as any);
+    mockRepository.update.mockImplementation(async () => {
+      await track("purchase")();
+      return {} as any;
+    });
 
     await useCase.execute(mockPurchaseId, mockUserId, { select: { ids: ["t2"] } });
 

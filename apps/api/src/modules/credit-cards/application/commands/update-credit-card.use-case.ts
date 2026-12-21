@@ -25,6 +25,7 @@ export class UpdateCreditCardUseCase {
       color: input.color ?? undefined,
       icon: input.icon ?? undefined,
     });
+    if (!card) throw new NotFoundException("Credit card not found");
     return card.toPlain();
   }
 }

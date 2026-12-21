@@ -1,9 +1,8 @@
-import { BadRequestException } from "@nestjs/common";
 import {
   buildInstallmentTitle,
   renumberPatches,
-  repriceTail,
   retitlePatches,
+  spreadTail,
   splitPaid,
   sumAmounts,
   todayUtcMs,
@@ -41,36 +40,17 @@ describe("sumAmounts", () => {
   });
 });
 
-describe("repriceTail", () => {
-  it("spreads what the paid parcelas leave of the new total over the tail", () => {
-    expect(repriceTail([{ amount: 400 }], 2000, 2)).toEqual({
-      paidSum: 400,
-      tailAmount: 1600,
-      tailAmounts: [800, 800],
-    });
+describe("spreadTail", () => {
+  it("spreads the tail over its slots", () => {
+    expect(spreadTail(1600, 2)).toEqual([800, 800]);
   });
 
   it("puts the leftover cents on the last slot", () => {
-    expect(repriceTail([], 100, 6).tailAmounts).toEqual([16.66, 16.66, 16.66, 16.66, 16.66, 16.7]);
+    expect(spreadTail(100, 6)).toEqual([16.66, 16.66, 16.66, 16.66, 16.66, 16.7]);
   });
 
   it("returns no amounts for an empty tail", () => {
-    expect(repriceTail([{ amount: 500 }], 500, 0)).toEqual({
-      paidSum: 500,
-      tailAmount: 0,
-      tailAmounts: [],
-    });
-  });
-
-  it("accepts a total equal to what was paid, even when the paid sum carries float noise", () => {
-    expect(() => repriceTail([{ amount: 0.1 }, { amount: 0.2 }], 0.3, 1)).not.toThrow();
-  });
-
-  it("rejects a total below what was paid", () => {
-    expect(() => repriceTail([{ amount: 1000 }], 500, 1)).toThrow(BadRequestException);
-    expect(() => repriceTail([{ amount: 1000 }], 500, 1)).toThrow(
-      /less than the amount already paid/,
-    );
+    expect(spreadTail(0, 0)).toEqual([]);
   });
 });
 

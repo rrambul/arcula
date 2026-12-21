@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { UpdateFundUseCase } from "./update-fund.use-case";
 import {
   FUND_REPOSITORY,
@@ -139,7 +140,7 @@ describe("UpdateFundUseCase", () => {
     );
 
     await expect(useCase.execute(mockFundId, mockUserId, { amount: 0 })).rejects.toThrow(
-      BadRequestException,
+      DomainRuleViolation,
     );
     expect(mockRepository.update).not.toHaveBeenCalled();
   });

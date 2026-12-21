@@ -30,7 +30,7 @@ describe("assistant memory use cases", () => {
       findAllByUserId: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn(),
+      delete: jest.fn().mockResolvedValue(true),
       pruneToLimit: jest.fn().mockResolvedValue(undefined),
     };
   });

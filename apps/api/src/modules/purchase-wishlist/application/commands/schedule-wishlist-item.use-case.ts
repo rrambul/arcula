@@ -37,12 +37,9 @@ export class ScheduleWishlistItemUseCase {
     const item = await this.wishlistRepo.findByIdAndUserId(id, userId);
     if (!item) throw new NotFoundException("Item not found");
 
-    // The web app only offers "schedule" on an unscheduled item. Scheduling a
-    // linked one again would create a second expense and leave the first one
-    // unlinked but still counting in the month.
-    if (item.transactionId) {
-      throw new BadRequestException("This item is already scheduled. Unschedule it first.");
-    }
+    // The web app only offers "schedule" on an unscheduled item; the entity
+    // refuses one that is already scheduled.
+    item.assertSchedulable();
 
     // Both branches take a client-supplied id, and both have to be the caller's
     // own: a foreign transaction can't be linked, and a foreign category can't
@@ -82,6 +79,7 @@ export class ScheduleWishlistItemUseCase {
       }
 
       const updated = await this.wishlistRepo.update(id, userId, { transactionId });
+      if (!updated) throw new NotFoundException("Item not found");
       return updated.toPlain();
     });
   }

@@ -14,6 +14,6 @@ export class DeleteInvestmentUseCase {
   async execute(id: string, userId: string) {
     const existing = await this.repo.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundException("Investment not found");
-    await this.repo.delete(id, userId);
+    if (!(await this.repo.delete(id, userId))) throw new NotFoundException("Investment not found");
   }
 }

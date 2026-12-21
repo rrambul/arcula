@@ -18,6 +18,7 @@ export class RenameChatThreadUseCase {
       throw new NotFoundException("Conversation not found");
     }
     const updated = await this.threads.rename(id, userId, title);
+    if (!updated) throw new NotFoundException("Conversation not found");
     return toChatThreadDto(updated);
   }
 }

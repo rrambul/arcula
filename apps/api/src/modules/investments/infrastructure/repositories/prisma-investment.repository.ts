@@ -11,6 +11,7 @@ import type { InvestmentEntity } from "../../domain/entities/investment.entity";
 import { InvestmentMapper } from "../mappers/investment.mapper";
 import type { InvestmentType, Liquidity, BenchmarkType } from "@arcula/shared-types";
 import { MovementType } from "@arcula/shared-types";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaInvestmentRepository implements IInvestmentRepository {
@@ -130,17 +131,20 @@ export class PrismaInvestmentRepository implements IInvestmentRepository {
       notes: string | null;
     }>,
     options: WriteOptions = {},
-  ): Promise<InvestmentEntity> {
+  ): Promise<InvestmentEntity | null> {
     const updated = await this.uow.transaction(async (db) => {
       const before = await db.investmentMovement.findFirst({
         where: { id: movementId, userId },
         select: { type: true },
       });
-      const movement = await db.investmentMovement.update({
-        where: { id: movementId, userId },
-        data,
-        include: { investment: { select: { name: true } } },
-      });
+      const movement = await nullIfMissing(
+        db.investmentMovement.update({
+          where: { id: movementId, userId },
+          data,
+          include: { investment: { select: { name: true } } },
+        }),
+      );
+      if (!movement) return null;
       await this.ledger.syncMovement(
         db,
         {
@@ -160,13 +164,14 @@ export class PrismaInvestmentRepository implements IInvestmentRepository {
         include: { movements: { orderBy: { date: "asc" } } },
       });
     });
-    return InvestmentMapper.toDomain(updated);
+    return updated && InvestmentMapper.toDomain(updated);
   }
 
-  async deleteMovement(movementId: string, userId: string): Promise<void> {
-    await this.uow.client.investmentMovement.deleteMany({
+  async deleteMovement(movementId: string, userId: string): Promise<boolean> {
+    const { count } = await this.uow.client.investmentMovement.deleteMany({
       where: { id: movementId, userId },
     });
+    return count === 1;
   }
 
   async findMovementById(
@@ -200,13 +205,16 @@ export class PrismaInvestmentRepository implements IInvestmentRepository {
       benchmarkType: BenchmarkType | null;
       benchmarkValue: number | null;
     }>,
-  ): Promise<InvestmentEntity> {
+  ): Promise<InvestmentEntity | null> {
     const record = await this.uow.transaction(async (db) => {
-      const updated = await db.investment.update({
-        where: { id, userId },
-        data,
-        include: { movements: { orderBy: { date: "asc" } } },
-      });
+      const updated = await nullIfMissing(
+        db.investment.update({
+          where: { id, userId },
+          data,
+          include: { movements: { orderBy: { date: "asc" } } },
+        }),
+      );
+      if (!updated) return null;
       const touchesLedger =
         data.name !== undefined ||
         data.amount !== undefined ||
@@ -227,12 +235,16 @@ export class PrismaInvestmentRepository implements IInvestmentRepository {
       }
       return updated;
     });
-    return InvestmentMapper.toDomain(record);
+    return record && InvestmentMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.investment.delete({
-      where: { id, userId },
-    });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(
+        this.uow.client.investment.delete({
+          where: { id, userId },
+        }),
+      )) !== null
+    );
   }
 }

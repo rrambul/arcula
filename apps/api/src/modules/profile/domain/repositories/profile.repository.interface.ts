@@ -11,7 +11,7 @@ export interface ProfileRecord {
 
 export interface IProfileRepository {
   findById(id: string): Promise<ProfileRecord | null>;
-  update(id: string, data: UpdateProfileInput): Promise<ProfileRecord>;
+  update(id: string, data: UpdateProfileInput): Promise<ProfileRecord | null>;
 }
 
 export const PROFILE_REPOSITORY = Symbol("IProfileRepository");

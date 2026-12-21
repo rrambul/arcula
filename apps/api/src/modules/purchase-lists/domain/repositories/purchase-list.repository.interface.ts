@@ -39,16 +39,16 @@ export interface IPurchaseListRepository {
     id: string,
     userId: string,
     data: Partial<{ name: string; notes: string | null }>,
-  ): Promise<PurchaseListEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<PurchaseListEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   createItem(data: NewPurchaseListItem): Promise<PurchaseListItemEntity>;
   updateItem(
     itemId: string,
     listId: string,
     userId: string,
     data: PurchaseListItemPatch,
-  ): Promise<PurchaseListItemEntity>;
-  deleteItem(itemId: string, listId: string, userId: string): Promise<void>;
+  ): Promise<PurchaseListItemEntity | null>;
+  deleteItem(itemId: string, listId: string, userId: string): Promise<boolean>;
   /** Positions each item by its index in `orderedIds`, all in one transaction. */
   reorderItems(listId: string, userId: string, orderedIds: string[]): Promise<void>;
   /** Sets `bought` on every item of the list in one statement. */

@@ -1,5 +1,6 @@
 import { PurchaseListEntity, type PurchaseListProps } from "./purchase-list.entity";
 import { PurchaseListItemEntity } from "./purchase-list-item.entity";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 
 function item(id: string, position: number) {
   return new PurchaseListItemEntity({
@@ -67,5 +68,23 @@ describe("PurchaseListEntity", () => {
     expect(plain.items).toEqual([props.items[0]!.toPlain(), props.items[1]!.toPlain()]);
     expect(plain.items[0]).not.toBeInstanceOf(PurchaseListItemEntity);
     expect(plain.wishlistItemId).toBe("wish-1");
+  });
+
+  it("hasItems is true only when every id is one of its items", () => {
+    const list = new PurchaseListEntity(props);
+    expect(list.hasItems(["a", "b"])).toBe(true);
+    expect(list.hasItems([])).toBe(true);
+    expect(list.hasItems(["a", "z"])).toBe(false);
+  });
+
+  it("plans a list that is not planned yet", () => {
+    const list = new PurchaseListEntity({ ...props, wishlistItemId: null, plannedDate: null });
+    expect(() => list.assertCanBePlanned()).not.toThrow();
+  });
+
+  it("refuses to plan a list twice", () => {
+    expect(() => new PurchaseListEntity(props).assertCanBePlanned()).toThrow(
+      new DomainRuleViolation("This list is already planned. Move its wishlist entry instead."),
+    );
   });
 });

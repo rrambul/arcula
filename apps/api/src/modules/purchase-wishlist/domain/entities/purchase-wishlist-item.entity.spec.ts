@@ -1,3 +1,4 @@
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import {
   PurchaseWishlistItemEntity,
   PurchaseWishlistItemProps,
@@ -80,5 +81,58 @@ describe("PurchaseWishlistItemEntity", () => {
     const plain = entity.toPlain();
 
     expect(plain).not.toBe(baseProps);
+  });
+
+  describe("assertSchedulable", () => {
+    it("lets an unscheduled item be scheduled", () => {
+      expect(() => new PurchaseWishlistItemEntity(baseProps).assertSchedulable()).not.toThrow();
+    });
+
+    it("refuses an item already scheduled", () => {
+      const item = new PurchaseWishlistItemEntity({ ...baseProps, transactionId: "tx-1" });
+      expect(() => item.assertSchedulable()).toThrow(
+        new DomainRuleViolation("This item is already scheduled. Unschedule it first."),
+      );
+    });
+  });
+
+  describe("edit", () => {
+    const now = new Date("2026-06-01T10:00:00.000Z");
+    const listEntry = () =>
+      new PurchaseWishlistItemEntity({ ...baseProps, purchaseListId: "list-1" });
+
+    it("passes an edit that flips nothing through unchanged", () => {
+      const input = { title: "Monitor", price: 2000, purchased: false };
+      expect(new PurchaseWishlistItemEntity(baseProps).edit(input, now)).toBe(input);
+    });
+
+    it("stamps purchasedAt when the item is marked purchased", () => {
+      expect(new PurchaseWishlistItemEntity(baseProps).edit({ purchased: true }, now)).toEqual({
+        purchased: true,
+        purchasedAt: now,
+      });
+    });
+
+    it("clears purchasedAt when the mark is undone", () => {
+      const bought = new PurchaseWishlistItemEntity({
+        ...baseProps,
+        purchased: true,
+        purchasedAt: new Date("2026-05-02"),
+      });
+      expect(bought.edit({ purchased: false }, now)).toEqual({
+        purchased: false,
+        purchasedAt: null,
+      });
+    });
+
+    it("lets a purchase list's entry re-send its own price", () => {
+      expect(() => listEntry().edit({ price: 2500 }, now)).not.toThrow();
+    });
+
+    it("refuses a new price on a purchase list's entry", () => {
+      expect(() => listEntry().edit({ price: 100 }, now)).toThrow(
+        new DomainRuleViolation("The price of a purchase list entry follows the list"),
+      );
+    });
   });
 });

@@ -6,6 +6,7 @@ import type {
   AssistantMemoryKindValue,
 } from "../../domain/entities/assistant-memory.entity";
 import { AssistantMemoryMapper } from "../mappers/chat.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaAssistantMemoryRepository implements IAssistantMemoryRepository {
@@ -44,13 +45,18 @@ export class PrismaAssistantMemoryRepository implements IAssistantMemoryReposito
     id: string,
     userId: string,
     data: Partial<{ kind: AssistantMemoryKindValue; content: string }>,
-  ): Promise<AssistantMemoryEntity> {
-    const record = await this.uow.client.assistantMemory.update({ where: { id, userId }, data });
-    return AssistantMemoryMapper.toDomain(record);
+  ): Promise<AssistantMemoryEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.assistantMemory.update({ where: { id, userId }, data }),
+    );
+    return record && AssistantMemoryMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.assistantMemory.delete({ where: { id, userId } });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(this.uow.client.assistantMemory.delete({ where: { id, userId } }))) !==
+      null
+    );
   }
 
   async pruneToLimit(userId: string, limit: number): Promise<void> {

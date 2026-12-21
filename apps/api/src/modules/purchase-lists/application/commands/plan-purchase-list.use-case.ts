@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PurchaseList } from "@arcula/shared-types";
 import type { PlanPurchaseListInput } from "@arcula/shared-validators";
 import {
@@ -42,12 +42,7 @@ export class PlanPurchaseListUseCase {
     const list = await this.repo.findByIdAndUserId(listId, userId);
     if (!list) throw new NotFoundException("Purchase list not found");
 
-    // A list is planned in one month at a time (purchase_list_id is unique).
-    if (list.wishlistItemId) {
-      throw new BadRequestException(
-        "This list is already planned. Move its wishlist entry instead.",
-      );
-    }
+    list.assertCanBePlanned();
 
     return this.uow.run(async () => {
       const maxPosition = await this.wishlist.getMaxPosition(userId);

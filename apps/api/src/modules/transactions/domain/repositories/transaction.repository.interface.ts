@@ -53,8 +53,8 @@ export interface ITransactionRepository {
       status: TransactionStatus;
       tags: string[];
     }>,
-  ): Promise<TransactionEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<TransactionEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   /** Deletes the user's rows in the series and returns how many there were. */
   deleteByRecurringGroupId(recurringGroupId: string, userId: string): Promise<number>;
   setRecurringGroupId(id: string, userId: string, recurringGroupId: string | null): Promise<void>;

@@ -84,7 +84,7 @@ describe("DeleteTransactionUseCase", () => {
 
     beforeEach(() => {
       mockRepository.findByIdAndUserId.mockResolvedValue(existingEntity);
-      mockRepository.delete.mockResolvedValue();
+      mockRepository.delete.mockResolvedValue(true);
     });
 
     it("throws NotFoundException when transaction not found", async () => {

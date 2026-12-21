@@ -63,7 +63,7 @@ describe("PrismaInstallmentPurchaseRepository", () => {
       where: { id: "inst-1", userId: "user-1" },
       data: { title: "Updated", creditCardId: null },
     });
-    expect(result.title).toBe("Laptop");
+    expect(result!.title).toBe("Laptop");
   });
 
   it("delete scopes the where clause to the owning user", async () => {

@@ -72,7 +72,7 @@ describe("PrismaCreditCardRepository", () => {
   it("update calls prisma and returns entity", async () => {
     const result = await repo.update("cc-1", "user-1", { name: "Updated" });
     expect(mockPrisma.creditCard.update).toHaveBeenCalled();
-    expect(result.id).toBe("cc-1");
+    expect(result!.id).toBe("cc-1");
   });
 
   it("delete calls prisma", async () => {

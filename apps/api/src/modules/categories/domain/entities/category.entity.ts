@@ -1,4 +1,23 @@
-import type { CategoryType } from "@arcula/shared-types";
+import { CategoryType } from "@arcula/shared-types";
+import { isSystemCategory } from "@arcula/shared-utils";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
+
+/** What an edit of a category asks for; a field left out is not changed. */
+export interface CategoryEdit {
+  name?: string;
+  type?: CategoryType;
+  icon?: string | null;
+  color?: string | null;
+}
+
+/** The fields an edit writes. */
+export interface CategoryPatch {
+  name?: string;
+  type?: CategoryType;
+  icon?: string;
+  color?: string;
+  budgetGroupId?: null;
+}
 
 export interface CategoryProps {
   id: string;
@@ -49,6 +68,50 @@ export class CategoryEntity {
 
   get color(): string | null {
     return this._color;
+  }
+
+  /**
+   * The patch an edit writes. A null icon or color is not written: the current
+   * one stays.
+   */
+  edit(input: CategoryEdit): CategoryPatch {
+    // The ledger finds its own categories ("Investimentos", "Cofrinhos", …) by
+    // name and type: renamed, one would be lost and a duplicate created on the
+    // next aporte. Their icon and color stay editable.
+    const locked = isSystemCategory(this);
+    const type = locked ? undefined : input.type;
+    // Only expense categories feed a spending budget: one that becomes income
+    // leaves its budget instead of sitting in it with nothing to count.
+    const leavesBudget =
+      type === CategoryType.RECEIVABLE &&
+      this.type !== CategoryType.RECEIVABLE &&
+      this.budgetGroupId !== null;
+
+    return {
+      name: locked ? undefined : input.name,
+      type,
+      icon: input.icon ?? undefined,
+      color: input.color ?? undefined,
+      ...(leavesBudget && { budgetGroupId: null }),
+    };
+  }
+
+  /** Refuses `moveTo` as the category to take this one's transactions when it is this one. */
+  assertMoveTargetId(moveTo: string): void {
+    if (moveTo === this.id) {
+      throw new DomainRuleViolation("Choose another category to move the transactions to");
+    }
+  }
+
+  /**
+   * Refuses to move this category's transactions to `target` unless it is
+   * another category of the same type: an expense can't be filed as income.
+   */
+  assertCanMoveTransactionsTo(target: CategoryEntity): void {
+    this.assertMoveTargetId(target.id);
+    if (target.type !== this.type) {
+      throw new DomainRuleViolation("Transactions can only move to a category of the same type");
+    }
   }
 
   update(props: Partial<Pick<CategoryProps, "name" | "type" | "icon" | "color">>): void {

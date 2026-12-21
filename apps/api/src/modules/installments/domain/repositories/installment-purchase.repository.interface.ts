@@ -45,7 +45,7 @@ export interface IInstallmentPurchaseRepository {
     id: string,
     userId: string,
     data: InstallmentPurchasePatch,
-  ): Promise<InstallmentPurchaseEntity>;
+  ): Promise<InstallmentPurchaseEntity | null>;
   /**
    * Applies the patch only while the purchase is still planned, and returns
    * null when it no longer is. The conditional write locks the row, so of two
@@ -56,7 +56,7 @@ export interface IInstallmentPurchaseRepository {
     userId: string,
     data: InstallmentPurchasePatch,
   ): Promise<InstallmentPurchaseEntity | null>;
-  delete(id: string, userId: string): Promise<void>;
+  delete(id: string, userId: string): Promise<boolean>;
 }
 
 export const INSTALLMENT_PURCHASE_REPOSITORY = Symbol("IInstallmentPurchaseRepository");

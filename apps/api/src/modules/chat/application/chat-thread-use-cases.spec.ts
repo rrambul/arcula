@@ -48,7 +48,7 @@ describe("chat thread use cases", () => {
       findByIdWithMessages: jest.fn(),
       create: jest.fn(),
       rename: jest.fn(),
-      delete: jest.fn(),
+      delete: jest.fn().mockResolvedValue(true),
       appendMessages: jest.fn(),
       exists: jest.fn(),
     };

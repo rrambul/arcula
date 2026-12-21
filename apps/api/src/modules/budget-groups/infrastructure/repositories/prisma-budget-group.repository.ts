@@ -6,6 +6,7 @@ import type {
 } from "../../domain/repositories/budget-group.repository.interface";
 import type { BudgetGroupEntity } from "../../domain/entities/budget-group.entity";
 import { BudgetGroupMapper } from "../mappers/budget-group.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaBudgetGroupRepository implements IBudgetGroupRepository {
@@ -52,21 +53,25 @@ export class PrismaBudgetGroupRepository implements IBudgetGroupRepository {
     id: string,
     userId: string,
     data: Partial<BudgetGroupWriteData>,
-  ): Promise<BudgetGroupEntity> {
-    const record = await this.uow.client.budgetGroup.update({
-      where: { id, userId },
-      data,
-      include: {
-        categories: { select: { id: true } },
-        investments: { where: { parentId: null }, select: { id: true } },
-        funds: { where: { parentId: null }, select: { id: true } },
-      },
-    });
-    return BudgetGroupMapper.toDomain(record);
+  ): Promise<BudgetGroupEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.budgetGroup.update({
+        where: { id, userId },
+        data,
+        include: {
+          categories: { select: { id: true } },
+          investments: { where: { parentId: null }, select: { id: true } },
+          funds: { where: { parentId: null }, select: { id: true } },
+        },
+      }),
+    );
+    return record && BudgetGroupMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.budgetGroup.delete({ where: { id, userId } });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(this.uow.client.budgetGroup.delete({ where: { id, userId } }))) !== null
+    );
   }
 
   async assignCategories(id: string, userId: string, categoryIds: string[]): Promise<void> {

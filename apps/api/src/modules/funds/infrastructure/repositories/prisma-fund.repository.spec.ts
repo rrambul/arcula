@@ -1,3 +1,4 @@
+import { Prisma } from "@arcula/database";
 import { PrismaFundRepository } from "./prisma-fund.repository";
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
 import { Decimal } from "@prisma/client/runtime/library";
@@ -134,7 +135,7 @@ describe("PrismaFundRepository", () => {
       data: { name: "Updated", targetAmount: null },
       include: { contributions: { orderBy: { date: "asc" } } },
     });
-    expect(result.name).toBe("Emergency");
+    expect(result!.name).toBe("Emergency");
   });
 
   it("createContribution creates child and returns updated parent", async () => {
@@ -146,12 +147,14 @@ describe("PrismaFundRepository", () => {
       isPlanned: false,
     };
     await repo.createContribution(data);
-    expect(mockPrisma.fund.findUniqueOrThrow).toHaveBeenCalled();
+    expect(mockPrisma.fund.findFirst).toHaveBeenCalledWith({
+      where: { id: "fund-1", userId: "user-1" },
+    });
     expect(mockPrisma.fund.create).toHaveBeenCalled();
   });
 
   it("createContribution copies the parent name, description and category onto the child", async () => {
-    mockPrisma.fund.findUniqueOrThrow.mockResolvedValue({
+    mockPrisma.fund.findFirst.mockResolvedValue({
       ...mockRecord,
       name: "Japan trip",
       description: "Two weeks",
@@ -182,7 +185,7 @@ describe("PrismaFundRepository", () => {
   });
 
   it("createContribution writes the deposit into the month, linked to the child row", async () => {
-    mockPrisma.fund.findUniqueOrThrow.mockResolvedValue({ ...mockRecord, name: "Japan trip" });
+    mockPrisma.fund.findFirst.mockResolvedValue({ ...mockRecord, name: "Japan trip" });
     mockPrisma.fund.create.mockResolvedValue({ ...mockRecord, id: "child-1", parentId: "fund-1" });
     const date = new Date("2026-03-10");
 
@@ -213,11 +216,40 @@ describe("PrismaFundRepository", () => {
       isPlanned: false,
     });
 
-    expect(result.id).toBe("fund-1");
+    expect(result!.id).toBe("fund-1");
     expect(mockPrisma.fund.findUniqueOrThrow).toHaveBeenLastCalledWith({
       where: { id: "fund-1" },
       include: { contributions: { orderBy: { date: "asc" } } },
     });
+  });
+
+  it("createContribution answers null and writes nothing when the user has no such goal", async () => {
+    mockPrisma.fund.findFirst.mockResolvedValue(null);
+
+    const result = await repo.createContribution({
+      userId: "user-1",
+      parentId: "gone",
+      amount: 1000,
+      date: new Date(),
+      isPlanned: false,
+    });
+
+    expect(result).toBeNull();
+    expect(mockPrisma.fund.create).not.toHaveBeenCalled();
+    expect(ledger.recordFundDeposit).not.toHaveBeenCalled();
+  });
+
+  it("reports a goal that is gone instead of throwing (ADR 0008)", async () => {
+    const recordNotFound = new Prisma.PrismaClientKnownRequestError("No record was found", {
+      code: "P2025",
+      clientVersion: "6",
+    });
+    mockPrisma.fund.update.mockRejectedValue(recordNotFound);
+    mockPrisma.fund.delete.mockRejectedValue(recordNotFound);
+
+    await expect(repo.update("fund-1", "user-1", { name: "X" })).resolves.toBeNull();
+    await expect(repo.delete("fund-1", "user-1")).resolves.toBe(false);
+    expect(ledger.syncFundDeposit).not.toHaveBeenCalled();
   });
 
   it("delete scopes the where clause to the owning user", async () => {

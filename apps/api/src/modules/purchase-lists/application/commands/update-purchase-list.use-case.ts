@@ -31,6 +31,7 @@ export class UpdatePurchaseListUseCase {
     // The rename and the wishlist entry's new title land together.
     return this.uow.run(async () => {
       const updated = await this.repo.update(id, userId, input);
+      if (!updated) throw new NotFoundException("Purchase list not found");
       if (renamed) await this.sync.syncEntry(updated, { retitle: true });
       return toPurchaseListView(updated);
     });

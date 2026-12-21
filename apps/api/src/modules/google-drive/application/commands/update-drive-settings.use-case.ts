@@ -35,6 +35,7 @@ export class UpdateDriveSettingsUseCase {
     if (!existing) throw new NotFoundException("Google Drive is not connected");
 
     const connection = await this.connections.update(userId, { autoSync: input.autoSync });
+    if (!connection) throw new NotFoundException("Google Drive is not connected");
     return toDriveStatus(
       true,
       connection,

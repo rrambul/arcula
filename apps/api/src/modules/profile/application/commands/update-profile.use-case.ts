@@ -19,6 +19,8 @@ export class UpdateProfileUseCase {
       throw new NotFoundException("Profile not found");
     }
 
-    return this.profiles.update(userId, data);
+    const updated = await this.profiles.update(userId, data);
+    if (!updated) throw new NotFoundException("Profile not found");
+    return updated;
   }
 }

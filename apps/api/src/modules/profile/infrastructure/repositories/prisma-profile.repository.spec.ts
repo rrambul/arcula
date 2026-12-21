@@ -44,6 +44,6 @@ describe("PrismaProfileRepository", () => {
       where: { id: "user-1" },
       data: { displayName: "Bia" },
     });
-    expect(result.displayName).toBe("Bia");
+    expect(result!.displayName).toBe("Bia");
   });
 });

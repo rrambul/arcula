@@ -25,8 +25,8 @@ export interface ICreditCardRepository {
       color: string | null;
       icon: string | null;
     }>,
-  ): Promise<CreditCardEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<CreditCardEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
 }
 
 export const CREDIT_CARD_REPOSITORY = Symbol("ICreditCardRepository");

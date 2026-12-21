@@ -16,6 +16,7 @@ export class DeleteMovementUseCase {
     if (!existing || existing.investmentId !== investmentId) {
       throw new NotFoundException("Movement not found");
     }
-    await this.repo.deleteMovement(movementId, userId);
+    if (!(await this.repo.deleteMovement(movementId, userId)))
+      throw new NotFoundException("Movement not found");
   }
 }

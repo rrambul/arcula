@@ -1,4 +1,5 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { planPurchaseListSchema } from "@arcula/shared-validators";
 import { PlanPurchaseListUseCase } from "./plan-purchase-list.use-case";
 import type { PurchaseListSync } from "../purchase-list-sync";
@@ -164,7 +165,7 @@ describe("PlanPurchaseListUseCase", () => {
         "user-1",
         planPurchaseListSchema.parse({ plannedDate: "2026-12-01" }),
       ),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(DomainRuleViolation);
     expect(wishlist.create).not.toHaveBeenCalled();
   });
 

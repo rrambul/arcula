@@ -214,4 +214,39 @@ describe("installment repositories on Postgres", () => {
     });
     expect(stored.map((p) => p.id)).toEqual(ids);
   });
+
+  describe("a missing row (ADR 0008)", () => {
+    it("update and delete report another user's purchase instead of throwing, and leave it alone", async () => {
+      const owner = await createUser();
+      const stranger = await createUser();
+      const { purchase } = await sofa(owner);
+
+      await expect(purchases.update(purchase.id, stranger, { title: "Mine" })).resolves.toBeNull();
+      await expect(purchases.delete(purchase.id, stranger)).resolves.toBe(false);
+      await expect(purchases.update(randomUUID(), owner, { title: "Gone" })).resolves.toBeNull();
+
+      const stored = await prisma.installmentPurchase.findUniqueOrThrow({
+        where: { id: purchase.id },
+      });
+      expect(stored.title).toBe("Sofá");
+      await expect(purchases.delete(purchase.id, owner)).resolves.toBe(true);
+    });
+
+    it("keeps the unit of work usable after a write found no row", async () => {
+      const userId = await createUser();
+      const { purchase } = await sofa(userId);
+
+      await uow.run(async () => {
+        await expect(purchases.update(randomUUID(), userId, { title: "Gone" })).resolves.toBeNull();
+        // A P2025 is Prisma's verdict, not a database error: the transaction
+        // was not aborted, so the next write still lands and commits.
+        await purchases.update(purchase.id, userId, { title: "Sofá novo" });
+      });
+
+      const stored = await prisma.installmentPurchase.findUniqueOrThrow({
+        where: { id: purchase.id },
+      });
+      expect(stored.title).toBe("Sofá novo");
+    });
+  });
 });

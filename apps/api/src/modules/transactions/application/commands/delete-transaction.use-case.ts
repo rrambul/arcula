@@ -27,6 +27,8 @@ export class DeleteTransactionUseCase {
       return;
     }
 
-    await this.transactionRepo.delete(id, userId);
+    if (!(await this.transactionRepo.delete(id, userId))) {
+      throw new NotFoundException("Transaction not found");
+    }
   }
 }

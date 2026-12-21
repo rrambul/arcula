@@ -159,7 +159,7 @@ describe("PrismaBudgetGroupRepository", () => {
         funds: { where: { parentId: null }, select: { id: true } },
       },
     });
-    expect(result.id).toBe("bg-1");
+    expect(result!.id).toBe("bg-1");
   });
 
   it("delete removes by id and user", async () => {

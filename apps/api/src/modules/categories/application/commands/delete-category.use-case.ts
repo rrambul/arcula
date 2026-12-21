@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
   CATEGORY_REPOSITORY,
   type ICategoryRepository,
@@ -49,24 +43,24 @@ export class DeleteCategoryUseCase {
       if (transactionCount > 0) {
         throw new ConflictException({ message: "Category is in use", transactionCount });
       }
-      await this.categoryRepo.delete(id, userId);
+      if (!(await this.categoryRepo.delete(id, userId))) {
+        throw new NotFoundException("Category not found");
+      }
       return;
     }
 
-    if (moveTo === id) {
-      throw new BadRequestException("Choose another category to move the transactions to");
-    }
+    existing.assertMoveTargetId(moveTo);
     const target = await this.categoryRepo.findByIdAndUserId(moveTo, userId);
     if (!target) {
       throw new NotFoundException("Category not found");
     }
-    if (target.type !== existing.type) {
-      throw new BadRequestException("Transactions can only move to a category of the same type");
-    }
+    existing.assertCanMoveTransactionsTo(target);
 
     await this.uow.run(async () => {
       await this.transactionRepo.reassignCategory(id, moveTo, userId);
-      await this.categoryRepo.delete(id, userId);
+      if (!(await this.categoryRepo.delete(id, userId))) {
+        throw new NotFoundException("Category not found");
+      }
     });
   }
 }

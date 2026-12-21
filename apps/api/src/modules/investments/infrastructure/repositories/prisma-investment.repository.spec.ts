@@ -1,6 +1,13 @@
 import { PrismaInvestmentRepository } from "./prisma-investment.repository";
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
 import { Decimal } from "@prisma/client/runtime/library";
+import { Prisma } from "@arcula/database";
+
+const recordNotFound = () =>
+  new Prisma.PrismaClientKnownRequestError("No record was found", {
+    code: "P2025",
+    clientVersion: "6",
+  });
 
 describe("PrismaInvestmentRepository", () => {
   let repo: PrismaInvestmentRepository;
@@ -246,6 +253,20 @@ describe("PrismaInvestmentRepository", () => {
     expect(mockPrisma.investmentMovement.deleteMany).toHaveBeenCalledWith({
       where: { id: "mov-1", userId: "user-1" },
     });
+  });
+
+  it("reports a movement or investment that is gone instead of throwing (ADR 0008)", async () => {
+    mockPrisma.investmentMovement.update.mockRejectedValue(recordNotFound());
+    mockPrisma.investmentMovement.deleteMany.mockResolvedValue({ count: 0 });
+    mockPrisma.investment.update.mockRejectedValue(recordNotFound());
+    mockPrisma.investment.delete.mockRejectedValue(recordNotFound());
+
+    await expect(repo.updateMovement("mov-1", "user-1", { amount: 1 })).resolves.toBeNull();
+    await expect(repo.deleteMovement("mov-1", "user-1")).resolves.toBe(false);
+    await expect(repo.update("inv-1", "user-1", { name: "X" })).resolves.toBeNull();
+    await expect(repo.delete("inv-1", "user-1")).resolves.toBe(false);
+    expect(ledger.syncMovement).not.toHaveBeenCalled();
+    expect(ledger.syncInvestment).not.toHaveBeenCalled();
   });
 
   it("findMovementById returns id and investmentId", async () => {

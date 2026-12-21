@@ -33,7 +33,9 @@ export class UpdatePurchaseListItemUseCase {
 
     // The item change and the re-priced wishlist entry land together.
     return this.uow.run(async () => {
-      await this.repo.updateItem(itemId, listId, userId, input);
+      if (!(await this.repo.updateItem(itemId, listId, userId, input))) {
+        throw new NotFoundException("Item not found");
+      }
       return this.sync.reloadAndSync(listId, userId);
     });
   }

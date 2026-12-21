@@ -58,8 +58,8 @@ export interface IInvestmentRepository {
       notes: string | null;
     }>,
     options?: WriteOptions,
-  ): Promise<InvestmentEntity>;
-  deleteMovement(movementId: string, userId: string): Promise<void>;
+  ): Promise<InvestmentEntity | null>;
+  deleteMovement(movementId: string, userId: string): Promise<boolean>;
   findMovementById(
     movementId: string,
     userId: string,
@@ -85,8 +85,8 @@ export interface IInvestmentRepository {
       benchmarkType: BenchmarkType | null;
       benchmarkValue: number | null;
     }>,
-  ): Promise<InvestmentEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<InvestmentEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
 }
 
 export const INVESTMENT_REPOSITORY = Symbol("IInvestmentRepository");

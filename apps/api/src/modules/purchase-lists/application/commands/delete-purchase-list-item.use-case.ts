@@ -27,7 +27,9 @@ export class DeletePurchaseListItemUseCase {
 
     // The deletion and the re-priced wishlist entry land together.
     return this.uow.run(async () => {
-      await this.repo.deleteItem(itemId, listId, userId);
+      if (!(await this.repo.deleteItem(itemId, listId, userId))) {
+        throw new NotFoundException("Item not found");
+      }
       return this.sync.reloadAndSync(listId, userId);
     });
   }
