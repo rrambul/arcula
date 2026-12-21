@@ -72,7 +72,7 @@ export function InstallmentStackedRow({ row: r, tour, ...actions }: InstallmentS
               <span
                 className={cn(
                   "whitespace-nowrap tabular-nums",
-                  overdue && "font-medium text-red-700 dark:text-red-400",
+                  overdue && "font-medium text-negative",
                 )}
               >
                 {formatDate(r.nextDate, locale)}

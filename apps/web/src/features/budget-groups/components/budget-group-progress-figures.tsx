@@ -18,9 +18,9 @@ const BAR_TONE_CLASS: Record<Exclude<BudgetBarTone, null>, string> = {
 
 const REMAINING_CLASS: Record<BudgetRemainingState, string> = {
   toGo: "text-muted-foreground",
-  reached: "text-emerald-700 dark:text-emerald-400",
+  reached: "text-positive",
   left: "text-muted-foreground",
-  over: "font-medium text-red-600 dark:text-red-400",
+  over: "font-medium text-negative",
 };
 
 /** The figures, the bar and what is left, once the month's actual is known. */
@@ -56,7 +56,7 @@ export function BudgetGroupProgressFigures({
     <>
       {/* The pair stays on one line: split, "R$ 2.100,00 /" sat apart from its target. */}
       <p className="whitespace-nowrap tabular-nums">
-        <span className={`text-lg font-semibold ${isOver ? "text-red-600 dark:text-red-400" : ""}`}>
+        <span className={`text-lg font-semibold ${isOver ? "text-negative" : ""}`}>
           {formatCurrency(actual)}
         </span>
         <span className="text-xs text-muted-foreground"> / {formatCurrency(target)}</span>

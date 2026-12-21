@@ -26,7 +26,7 @@ export function InstallmentPreviewCard({
   return (
     <Card className="border-dashed bg-muted/30" role="status" aria-live="polite">
       <CardContent className="flex items-center gap-4 p-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-muted text-info">
           <Calculator className="h-4 w-4" />
         </div>
         <div className="flex flex-1 flex-col gap-0.5 text-sm">

@@ -48,13 +48,13 @@ export function ImportReviewFooter({
             ))}
           </p>
           {firstMissing && (
-            <p className="flex flex-wrap items-center gap-x-2 font-medium text-red-700 dark:text-red-400">
+            <p className="flex flex-wrap items-center gap-x-2 font-medium text-negative">
               {t("missingCount", { count: missing.length })}
               <Button
                 type="button"
                 variant="link"
                 size="sm"
-                className="h-auto min-h-8 px-0 text-red-700 dark:text-red-400"
+                className="h-auto min-h-8 px-0 text-negative"
                 onClick={() => onGoToMissing(firstMissing)}
               >
                 {t("goToFirstMissing")}

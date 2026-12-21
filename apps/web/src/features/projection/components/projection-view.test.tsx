@@ -199,7 +199,7 @@ describe("ProjectionView", () => {
   it("keeps planned spending neutral: expenses are not painted red", () => {
     render(<ProjectionView />);
     const expensesCell = screen.getAllByText("R$-9300")[0]!.closest("td");
-    expect(expensesCell).not.toHaveClass("text-red-600");
+    expect(expensesCell).not.toHaveClass("text-negative");
   });
 
   it("recomputes the net % with the default 4% margin applied", () => {
@@ -304,8 +304,8 @@ describe("ProjectionView", () => {
     // m1 net = 25400 − 9300 − 2800 − 25400 = −12100, also month 1's running total.
     const cells = screen.getAllByText("R$-12100").map((el) => el.closest("td"));
     expect(cells).toHaveLength(2);
-    for (const td of cells) expect(td).toHaveClass("text-red-600");
-    expect(screen.getByText("-48%")).toHaveClass("text-red-600");
+    for (const td of cells) expect(td).toHaveClass("text-negative");
+    expect(screen.getByText("-48%")).toHaveClass("text-negative");
   });
 
   it("asks for data instead of drawing a plan of zeros", () => {

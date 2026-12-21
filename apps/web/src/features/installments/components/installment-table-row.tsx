@@ -101,7 +101,7 @@ export function InstallmentTableRow({ row: r, tour, ...actions }: InstallmentTab
             <span
               className={cn(
                 "whitespace-nowrap tabular-nums",
-                r.nextStatus === "OVERDUE" && "font-medium text-red-700 dark:text-red-400",
+                r.nextStatus === "OVERDUE" && "font-medium text-negative",
               )}
             >
               {formatDate(r.nextDate, locale)}

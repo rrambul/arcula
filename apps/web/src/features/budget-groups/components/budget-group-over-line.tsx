@@ -16,10 +16,7 @@ export function BudgetGroupOverLine({ budgets }: { budgets: OverTargetBudget[] }
   if (budgets.length === 0) return null;
   return (
     <p className="flex items-start gap-2 text-sm">
-      <AlertTriangle
-        aria-hidden
-        className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400"
-      />
+      <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-negative" />
       <span>
         <span className="font-medium">{t("statusOver", { count: budgets.length })}</span>{" "}
         {budgets.map((b, i) => (
@@ -27,7 +24,7 @@ export function BudgetGroupOverLine({ budgets }: { budgets: OverTargetBudget[] }
             {i > 0 && ", "}
             <a
               href={`#${budgetCardId(b.id)}`}
-              className="rounded-sm text-red-700 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400"
+              className="rounded-sm text-negative underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("statusOverItem", { name: b.name, amount: formatCurrency(b.over) })}
             </a>

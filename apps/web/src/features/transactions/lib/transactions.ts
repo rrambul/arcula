@@ -76,8 +76,8 @@ export const LINKED_SOURCE_HREF = {
 
 // 700 on light backgrounds: the 600 shades fall under 4.5:1 on white and on
 // the muted group headers.
-export const INCOME_TONE = "text-emerald-700 dark:text-emerald-400";
-export const EXPENSE_TONE = "text-red-700 dark:text-red-400";
+export const INCOME_TONE = "text-positive";
+export const EXPENSE_TONE = "text-negative";
 
 /**
  * Text color for a row's amount. The tab already says whether the rows are

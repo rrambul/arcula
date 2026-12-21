@@ -89,8 +89,8 @@ describe("rowAmountTone", () => {
   });
 
   it("uses the 700 shades on light backgrounds", () => {
-    expect(INCOME_TONE).toBe("text-emerald-700 dark:text-emerald-400");
-    expect(EXPENSE_TONE).toBe("text-red-700 dark:text-red-400");
+    expect(INCOME_TONE).toBe("text-positive");
+    expect(EXPENSE_TONE).toBe("text-negative");
   });
 });
 

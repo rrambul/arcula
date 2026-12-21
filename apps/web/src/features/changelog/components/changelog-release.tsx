@@ -17,11 +17,11 @@ const TYPE_META: Record<
 > = {
   added: {
     icon: PlusCircle,
-    tone: "text-emerald-700 dark:text-emerald-400",
+    tone: "text-positive",
     labelKey: "typeAdded",
   },
   improved: { icon: ArrowUp, tone: "text-primary", labelKey: "typeImproved" },
-  fixed: { icon: Wrench, tone: "text-amber-700 dark:text-amber-400", labelKey: "typeFixed" },
+  fixed: { icon: Wrench, tone: "text-warning", labelKey: "typeFixed" },
 };
 
 /**

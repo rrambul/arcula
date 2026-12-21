@@ -29,9 +29,9 @@ const TIGHT_PCT = 50;
 /** Red when most income is committed, amber in the middle, green when there's slack. */
 function commitmentTone(pct: number | null): string {
   if (pct === null) return "text-muted-foreground";
-  if (pct >= TIGHT_PCT) return "text-red-600 dark:text-red-400";
-  if (pct >= HEALTHY_PCT) return "text-amber-700 dark:text-amber-400";
-  return "text-green-700 dark:text-green-400";
+  if (pct >= TIGHT_PCT) return "text-negative";
+  if (pct >= HEALTHY_PCT) return "text-warning";
+  return "text-positive";
 }
 
 function barTone(pct: number | null): string {

@@ -140,12 +140,7 @@ export function WishlistMonthHeader({
             </>
           )}
           <span aria-hidden="true">·</span>
-          <span
-            className={cn(
-              "font-medium",
-              over ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400",
-            )}
-          >
+          <span className={cn("font-medium", over ? "text-negative" : "text-positive")}>
             {over
               ? t("monthFitShort", { amount: formatCurrency(-line.leftover) })
               : t("monthFitLeft", { amount: formatCurrency(line.leftover) })}

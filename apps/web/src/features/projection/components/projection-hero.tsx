@@ -8,9 +8,9 @@ import { formatMonthInline } from "@/lib/month-label";
 import { cn } from "@/lib/utils";
 import type { ProjectionHeadline, ProjectionResult } from "../lib/projection";
 
-const NEGATIVE = "text-red-600 dark:text-red-400";
-const POSITIVE = "text-emerald-700 dark:text-emerald-400";
-const SHORT = "text-amber-700 dark:text-amber-400";
+const NEGATIVE = "text-negative";
+const POSITIVE = "text-positive";
+const SHORT = "text-warning";
 
 /**
  * The page's answer: what the savings come to at the end of the horizon and

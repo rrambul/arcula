@@ -46,9 +46,9 @@ export function CreditCardStatementSummary({ statement }: { statement: CreditCar
       <p
         className={
           view.paid
-            ? "text-xs font-medium text-emerald-700 dark:text-emerald-400"
+            ? "text-xs font-medium text-positive"
             : view.overdue
-              ? "text-xs font-medium tabular-nums text-red-700 dark:text-red-400"
+              ? "text-xs font-medium tabular-nums text-negative"
               : "text-xs tabular-nums text-muted-foreground"
         }
       >

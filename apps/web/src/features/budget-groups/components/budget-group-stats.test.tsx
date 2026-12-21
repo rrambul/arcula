@@ -24,7 +24,7 @@ describe("BudgetGroupStats", () => {
     expect(screen.getByText("Spent")).toBeInTheDocument();
     expect(screen.getByText("R$400")).toBeInTheDocument();
     expect(screen.getByText("Left to spend")).toBeInTheDocument();
-    expect(screen.getByText("R$600")).toHaveClass("text-emerald-700");
+    expect(screen.getByText("R$600")).toHaveClass("text-positive");
     expect(screen.getByText("Saved & invested")).toBeInTheDocument();
     expect(screen.getByText("R$200")).toBeInTheDocument();
     expect(screen.getByText("Target: R$800")).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe("BudgetGroupStats", () => {
         anyOver
       />,
     );
-    expect(screen.getByText("R$-50")).toHaveClass("text-red-600");
+    expect(screen.getByText("R$-50")).toHaveClass("text-negative");
   });
 
   it("lays out three tiles without a savings budget", () => {
@@ -75,7 +75,7 @@ describe("BudgetGroupStats", () => {
         anyOver
       />,
     );
-    expect(screen.getByText("R$650")).toHaveClass("text-amber-700");
+    expect(screen.getByText("R$650")).toHaveClass("text-warning");
   });
 
   it("shows skeletons, not zeros, while the month loads", () => {

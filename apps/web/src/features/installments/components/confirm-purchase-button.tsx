@@ -18,7 +18,7 @@ export function ConfirmPurchaseButton({
     <Button
       variant="ghost"
       size="icon"
-      className="h-11 w-11 shrink-0 text-emerald-700 dark:text-emerald-400 sm:h-8 sm:w-8"
+      className="h-11 w-11 shrink-0 text-positive sm:h-8 sm:w-8"
       aria-label={`${t("confirmPurchase")}: ${purchase.title}`}
       title={t("confirmPurchase")}
       onClick={() => onConfirm(purchase)}

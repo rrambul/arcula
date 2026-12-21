@@ -124,7 +124,7 @@ export function FinancialReviewPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{o.title}</span>
                     {o.estimatedMonthlySaving != null && o.estimatedMonthlySaving > 0 && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                      <span className="rounded-full bg-positive-muted px-2 py-0.5 text-xs font-medium text-positive">
                         {t("saving", { amount: formatCurrency(o.estimatedMonthlySaving) })}
                       </span>
                     )}

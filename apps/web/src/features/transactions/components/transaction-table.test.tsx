@@ -103,13 +103,13 @@ describe("TransactionTable", () => {
 
   it("shows expenses as plain amounts, with no sign or red", () => {
     renderTable();
-    expect(screen.getByText("R$150.00")).not.toHaveClass("text-red-700");
+    expect(screen.getByText("R$150.00")).not.toHaveClass("text-negative");
     expect(screen.getByText("R$2200.00")).toBeInTheDocument();
   });
 
   it("marks an overdue amount red", () => {
     renderTable([{ ...groceries, status: TransactionStatus.OVERDUE }]);
-    expect(screen.getByText("R$150.00")).toHaveClass("text-red-700");
+    expect(screen.getByText("R$150.00")).toHaveClass("text-negative");
   });
 
   it("shows received income green, with no sign", () => {
@@ -122,7 +122,7 @@ describe("TransactionTable", () => {
       categoryId: "cat-1",
     });
     renderTable([salary]);
-    expect(screen.getByText("R$5000.00")).toHaveClass("text-emerald-700");
+    expect(screen.getByText("R$5000.00")).toHaveClass("text-positive");
   });
 
   it("marks a recurring transaction with its frequency", () => {

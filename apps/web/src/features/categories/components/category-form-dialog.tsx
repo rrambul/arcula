@@ -161,9 +161,7 @@ export function CategoryFormDialog({ open, onOpenChange, category, budgetName = 
                   {typeNotes.map((note) => (
                     <p
                       key={note.text}
-                      className={
-                        note.warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"
-                      }
+                      className={note.warn ? "text-warning" : "text-muted-foreground"}
                     >
                       {note.text}
                     </p>

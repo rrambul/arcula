@@ -57,10 +57,7 @@ export function AnomaliesCard() {
           {data.anomalies.map((a, i) => {
             const Icon =
               a.type === "duplicate" ? Copy : a.severity === "warning" ? AlertTriangle : Info;
-            const tone =
-              a.severity === "warning"
-                ? "text-orange-600 dark:text-orange-400"
-                : "text-blue-600 dark:text-blue-400";
+            const tone = a.severity === "warning" ? "text-warning" : "text-info";
             return (
               <li key={`${a.transactionId}-${i}`}>
                 {/* Opens the month's transactions searched for this one, so a

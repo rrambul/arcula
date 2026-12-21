@@ -41,7 +41,7 @@ export function ContributionAvailablePreview({
               <p
                 className={cn(
                   "text-sm font-semibold tabular-nums",
-                  next > current && "text-emerald-700 dark:text-emerald-400",
+                  next > current && "text-positive",
                 )}
               >
                 {formatCurrency(next)}

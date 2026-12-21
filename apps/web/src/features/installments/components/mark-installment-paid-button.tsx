@@ -35,11 +35,7 @@ export function MarkInstallmentPaidButton({
       title={accessibleLabel}
       onClick={() => toggle(id, status)}
     >
-      {isPaid ? (
-        <Undo className={icon} />
-      ) : (
-        <CheckCircle className={`${icon} text-green-600 dark:text-green-400`} />
-      )}
+      {isPaid ? <Undo className={icon} /> : <CheckCircle className={`${icon} text-positive`} />}
     </Button>
   );
 }

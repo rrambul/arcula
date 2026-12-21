@@ -93,7 +93,7 @@ export function WishlistRow({ fundName, fit, listItemCount, ...actionProps }: Wi
           </span>
           <WishlistPaymentBadge item={item} />
           {item.transactionId && (
-            <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-400">
+            <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-positive/10 px-2 py-0.5 text-positive">
               <LinkIco className="h-3 w-3 shrink-0" aria-hidden="true" />
               {t("scheduledBadge")}
             </span>

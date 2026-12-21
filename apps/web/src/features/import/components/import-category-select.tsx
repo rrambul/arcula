@@ -51,7 +51,7 @@ export function ImportCategorySelect({
         ))}
       </Select>
       {missing && (
-        <p id={`${id}-missing`} className="text-xs font-medium text-red-700 dark:text-red-400">
+        <p id={`${id}-missing`} className="text-xs font-medium text-negative">
           {t("noCategory")}
         </p>
       )}

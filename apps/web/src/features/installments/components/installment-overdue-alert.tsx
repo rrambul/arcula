@@ -24,10 +24,10 @@ export function InstallmentOverdueAlert({
   const t = useTranslations("installments");
   if (summary.count === 0) return null;
   return (
-    <Alert className="border-red-700/30 bg-red-500/[0.06] py-3 dark:border-red-400/30">
-      <AlertTriangle aria-hidden className="h-4 w-4 !text-red-700 dark:!text-red-400" />
+    <Alert className="border-negative/30 bg-negative/[0.06] py-3">
+      <AlertTriangle aria-hidden className="h-4 w-4 !text-negative" />
       <AlertDescription className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <span className="font-medium text-red-700 dark:text-red-400">
+        <span className="font-medium text-negative">
           {t("overdueAlert", { count: summary.count, amount: formatCurrency(summary.amount) })}
         </span>
         <Button variant="outline" size="sm" onClick={onToggle}>

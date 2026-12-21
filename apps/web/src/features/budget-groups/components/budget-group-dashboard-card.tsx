@@ -71,8 +71,8 @@ export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
               group.sourceType === BudgetGroupSource.INVESTMENTS ||
               group.sourceType === BudgetGroupSource.FUND_DEPOSITS;
 
-            const danger = "font-semibold text-red-600 dark:text-red-400";
-            const success = "font-semibold text-emerald-700 dark:text-emerald-400";
+            const danger = "font-semibold text-negative";
+            const success = "font-semibold text-positive";
 
             let indicatorClassName: string | undefined;
             let amountClassName = "";
@@ -84,7 +84,7 @@ export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
                 amountClassName = pctClassName = success;
               } else if (pct >= 50) {
                 indicatorClassName = "bg-amber-500";
-                pctClassName = "text-amber-700 dark:text-amber-400";
+                pctClassName = "text-warning";
               } else {
                 indicatorClassName = "bg-red-600";
                 amountClassName = pctClassName = danger;
@@ -107,13 +107,13 @@ export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
                 remainingLabel = t("remainingToGo", { amount: formatCurrency(remaining) });
               } else {
                 remainingLabel = t("targetReached");
-                remainingClassName = "text-emerald-700 dark:text-emerald-400";
+                remainingClassName = "text-positive";
               }
             } else if (remaining >= 0) {
               remainingLabel = t("remainingLeft", { amount: formatCurrency(remaining) });
             } else {
               remainingLabel = t("remainingOver", { amount: formatCurrency(-remaining) });
-              remainingClassName = "text-red-600 dark:text-red-400";
+              remainingClassName = "text-negative";
             }
 
             const rule = ruleByGroup.get(group.budgetGroupId);
@@ -188,7 +188,7 @@ export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
                 <span
                   className={
                     isOverIncome
-                      ? "font-semibold text-red-600 dark:text-red-400"
+                      ? "font-semibold text-negative"
                       : "font-normal text-muted-foreground"
                   }
                 >

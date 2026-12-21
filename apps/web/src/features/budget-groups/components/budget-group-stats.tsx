@@ -47,11 +47,7 @@ export function BudgetGroupStats({
   }
 
   const leftTone = (left: number) =>
-    left < 0
-      ? "text-red-600 dark:text-red-400"
-      : anyOver
-        ? "text-amber-700 dark:text-amber-400"
-        : "text-emerald-700 dark:text-emerald-400";
+    left < 0 ? "text-negative" : anyOver ? "text-warning" : "text-positive";
 
   return (
     <div className={`grid gap-3 ${GRID_CLASS[statCount] ?? "grid-cols-1"}`}>

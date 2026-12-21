@@ -25,7 +25,7 @@ export function InvestmentCardTarget({ progress }: { progress: InvestmentTargetP
       />
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="tabular-nums">{formatPercent(progress.percent / 100, locale, 0)}</span>
-        <span className={progress.reached ? "text-emerald-700 dark:text-emerald-400" : undefined}>
+        <span className={progress.reached ? "text-positive" : undefined}>
           {progress.reached
             ? t("targetReached")
             : t("targetRemaining", { amount: formatCurrency(progress.remaining) })}

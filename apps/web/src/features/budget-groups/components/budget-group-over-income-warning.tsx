@@ -19,7 +19,7 @@ export function BudgetGroupOverIncomeWarning({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-md border border-red-500/40 bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-400",
+        "flex items-start gap-2 rounded-md border border-negative/40 bg-negative/[0.06] px-3 py-2 text-xs text-negative",
         className,
       )}
     >

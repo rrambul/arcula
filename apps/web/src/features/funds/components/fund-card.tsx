@@ -55,18 +55,12 @@ export function FundCard({
       label: t("spent"),
       value: spent,
       // Nothing spent is not a warning: only real spending is red.
-      className: spent > 0 ? "text-red-700 dark:text-red-400" : "text-muted-foreground",
+      className: spent > 0 ? "text-negative" : "text-muted-foreground",
     },
   ];
 
   return (
-    <Card
-      className={cn(
-        "flex flex-col",
-        reached &&
-          "border-emerald-600/40 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-950/10",
-      )}
-    >
+    <Card className={cn("flex flex-col", reached && "border-positive/35 bg-positive/[0.03]")}>
       <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -88,15 +82,13 @@ export function FundCard({
             <p
               className={cn(
                 "text-2xl font-bold tabular-nums",
-                available >= 0
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : "text-red-700 dark:text-red-400",
+                available >= 0 ? "text-positive" : "text-negative",
               )}
             >
               {formatCurrency(available)}
             </p>
             {available < 0 && (
-              <p className="text-xs text-red-700 dark:text-red-400">
+              <p className="text-xs text-negative">
                 {t("overspent", { amount: formatCurrency(-available) })}
               </p>
             )}
