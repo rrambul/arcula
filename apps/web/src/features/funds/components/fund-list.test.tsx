@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { FundList } from "./fund-list";
-import { makeFund, useQueryStub, useQueryLoadingStub, useQueryErrorStub } from "@/test-utils";
+import {
+  makeFund,
+  renderWithUser,
+  useQueryStub,
+  useQueryLoadingStub,
+  useQueryErrorStub,
+} from "@/test-utils";
 
 const { update, del, batch, spending } = vi.hoisted(() => ({
   update: {
@@ -90,8 +97,8 @@ beforeEach(() => {
 });
 
 /** Opens a menu by its trigger's name and returns the named entry in it. */
-function menuItem(trigger: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "Enter" });
+async function menuItem(user: UserEvent, trigger: string, label: string) {
+  await user.click(screen.getByRole("button", { name: trigger }));
   return screen.getByRole("menuitem", { name: label });
 }
 
@@ -104,14 +111,14 @@ describe("FundList", () => {
     expect(screen.getByText("Goals")).toBeInTheDocument();
   });
 
-  it("shows error state with retry, under the same header, without the raw message", () => {
+  it("shows error state with retry, under the same header, without the raw message", async () => {
     const stub = useQueryErrorStub("fail");
     mockUseFunds.mockReturnValue(stub as any);
-    render(<FundList />);
+    const { user } = renderWithUser(<FundList />);
     expect(screen.getByRole("heading", { level: 1, name: "Goals" })).toBeInTheDocument();
     expect(screen.getByText("We couldn't load your goals.")).toBeInTheDocument();
     expect(screen.queryByText(/fail/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByText("Try again"));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -178,29 +185,29 @@ describe("FundList", () => {
     expect(historyToggle()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("expands contribution history on click", () => {
-    render(<FundList />);
-    fireEvent.click(historyToggle());
+  it("expands contribution history on click", async () => {
+    const { user } = renderWithUser(<FundList />);
+    await user.click(historyToggle());
     expect(historyToggle()).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByText("R$2000.00").length).toBeGreaterThan(0);
   });
 
-  it("gives every goal an always-visible actions menu with edit and delete", () => {
-    render(<FundList />);
-    expect(menuItem("Actions for Vacation", "Edit")).toBeInTheDocument();
+  it("gives every goal an always-visible actions menu with edit and delete", async () => {
+    const { user } = renderWithUser(<FundList />);
+    expect(await menuItem(user, "Actions for Vacation", "Edit")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Actions for Emergency" })).toBeInTheDocument();
   });
 
-  it("opens the edit dialog from the menu", () => {
-    render(<FundList />);
-    fireEvent.click(menuItem("Actions for Vacation", "Edit"));
+  it("opens the edit dialog from the menu", async () => {
+    const { user } = renderWithUser(<FundList />);
+    await user.click(await menuItem(user, "Actions for Vacation", "Edit"));
     expect(screen.getByText("Edit goal")).toBeInTheDocument();
   });
 
-  it("opens delete confirmation that says the deposits go too", () => {
-    render(<FundList />);
-    fireEvent.click(menuItem("Actions for Vacation", "Delete"));
+  it("opens delete confirmation that says the deposits go too", async () => {
+    const { user } = renderWithUser(<FundList />);
+    await user.click(await menuItem(user, "Actions for Vacation", "Delete"));
     expect(screen.getByText("Delete goal")).toBeInTheDocument();
     expect(
       screen.getByText(/Its opening amount, 1 contribution and their transactions are removed/),
@@ -208,20 +215,22 @@ describe("FundList", () => {
   });
 
   it("confirms deletion via the delete mutation", async () => {
-    render(<FundList />);
-    fireEvent.click(menuItem("Actions for Vacation", "Delete"));
+    const { user } = renderWithUser(<FundList />);
+    await user.click(await menuItem(user, "Actions for Vacation", "Delete"));
     const buttons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(buttons[buttons.length - 1]!);
+    await user.click(buttons[buttons.length - 1]!);
     await waitFor(() => expect(del.mutateAsync).toHaveBeenCalled());
   });
 
-  it("sends a confirmed contribution back to planned from its menu, with a toast", () => {
+  it("sends a confirmed contribution back to planned from its menu, with a toast", async () => {
     update.mutate.mockImplementation((_vars, opts?: { onSuccess?: () => void }) =>
       opts?.onSuccess?.(),
     );
-    render(<FundList />);
-    fireEvent.click(historyToggle());
-    fireEvent.click(menuItem("Actions for the contribution of 2026-02-01", "Mark as planned"));
+    const { user } = renderWithUser(<FundList />);
+    await user.click(historyToggle());
+    await user.click(
+      await menuItem(user, "Actions for the contribution of 2026-02-01", "Mark as planned"),
+    );
     expect(update.mutate).toHaveBeenCalledWith(
       { id: "c1", data: { isPlanned: true } },
       expect.anything(),
@@ -229,7 +238,7 @@ describe("FundList", () => {
     expect(toast.success).toHaveBeenCalledWith("Contribution marked as planned");
   });
 
-  it("confirms a planned contribution with a labeled button and shows its note", () => {
+  it("confirms a planned contribution with a labeled button and shows its note", async () => {
     mockUseFunds.mockReturnValue(
       useQueryStub([
         makeFund({
@@ -249,47 +258,49 @@ describe("FundList", () => {
         }),
       ]) as any,
     );
-    render(<FundList />);
-    fireEvent.click(screen.getByRole("button", { name: /Contribution history/ }));
+    const { user } = renderWithUser(<FundList />);
+    await user.click(screen.getByRole("button", { name: /Contribution history/ }));
     expect(screen.getByText("Planned", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText("13th salary")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm the contribution of 2026-12-05" }));
+    await user.click(
+      screen.getByRole("button", { name: "Confirm the contribution of 2026-12-05" }),
+    );
     expect(update.mutate).toHaveBeenCalledWith(
       { id: "p1", data: { isPlanned: false } },
       expect.anything(),
     );
   });
 
-  it("disables only the contribution whose switch is saving", () => {
+  it("disables only the contribution whose switch is saving", async () => {
     update.isPending = true;
     update.variables = { id: "other" };
-    render(<FundList />);
-    fireEvent.click(historyToggle());
+    const { user } = renderWithUser(<FundList />);
+    await user.click(historyToggle());
     expect(
-      menuItem("Actions for the contribution of 2026-02-01", "Mark as planned"),
+      await menuItem(user, "Actions for the contribution of 2026-02-01", "Mark as planned"),
     ).not.toHaveAttribute("data-disabled");
   });
 
   it("deletes a contribution after confirmation", async () => {
-    render(<FundList />);
-    fireEvent.click(historyToggle());
-    fireEvent.click(menuItem("Actions for the contribution of 2026-02-01", "Delete"));
+    const { user } = renderWithUser(<FundList />);
+    await user.click(historyToggle());
+    await user.click(await menuItem(user, "Actions for the contribution of 2026-02-01", "Delete"));
     const buttons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(buttons[buttons.length - 1]!);
+    await user.click(buttons[buttons.length - 1]!);
     await waitFor(() => expect(del.mutateAsync).toHaveBeenCalledWith("c1"));
   });
 
-  it("opens the add-contribution dialog", () => {
-    render(<FundList />);
-    fireEvent.click(screen.getAllByText("Add contribution")[0]!);
+  it("opens the add-contribution dialog", async () => {
+    const { user } = renderWithUser(<FundList />);
+    await user.click(screen.getAllByText("Add contribution")[0]!);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("lists the goal's spending once that section opens", () => {
+  it("lists the goal's spending once that section opens", async () => {
     spending.data = [{ id: "t1", title: "Hotel", amount: 2000, date: "2026-03-10", fundId: "f1" }];
-    render(<FundList />);
+    const { user } = renderWithUser(<FundList />);
     expect(vi.mocked(useFundSpending)).toHaveBeenCalledWith(mockFunds[0]!.id, false);
-    fireEvent.click(screen.getByRole("button", { name: /Spending from this goal/ }));
+    await user.click(screen.getByRole("button", { name: /Spending from this goal/ }));
     expect(screen.getByText("Hotel")).toBeInTheDocument();
     expect(vi.mocked(useFundSpending)).toHaveBeenLastCalledWith(mockFunds[0]!.id, true);
   });
@@ -330,7 +341,7 @@ describe("FundList", () => {
     expect(screen.getByText(/30 days left/)).toBeInTheDocument();
   });
 
-  it("puts an overdue goal first and offers to adjust its deadline", () => {
+  it("puts an overdue goal first and offers to adjust its deadline", async () => {
     mockUseFunds.mockReturnValue(
       useQueryStub([
         makeFund({ name: "Open", contributions: [] }),
@@ -344,12 +355,12 @@ describe("FundList", () => {
         }),
       ]) as any,
     );
-    render(<FundList />);
+    const { user } = renderWithUser(<FundList />);
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual(["Car", "Open"]);
     expect(screen.getByText(/Past deadline/)).toBeInTheDocument();
     expect(screen.getByText("1 goal past its deadline")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Adjust deadline" }));
+    await user.click(screen.getByRole("button", { name: "Adjust deadline" }));
     expect(screen.getByText("Edit goal")).toBeInTheDocument();
   });
 
@@ -372,19 +383,20 @@ describe("FundList", () => {
   });
 
   it("batch-saves a changed contribution amount", async () => {
-    render(<FundList />);
-    fireEvent.click(historyToggle());
-    fireEvent.click(screen.getByText("Edit amounts"));
+    const { user } = renderWithUser(<FundList />);
+    await user.click(historyToggle());
+    await user.click(screen.getByText("Edit amounts"));
     const input = screen.getByLabelText<HTMLInputElement>("Contribution amount of 2026-02-01");
     expect(input.value).toBe("2000.00");
-    fireEvent.change(input, { target: { value: "2500" } });
-    fireEvent.click(screen.getByText("Save changes (1)"));
+    await user.clear(input);
+    await user.type(input, "2500");
+    await user.click(screen.getByText("Save changes (1)"));
     await waitFor(() =>
       expect(batch.mutateAsync).toHaveBeenCalledWith([{ id: "c1", amount: 2500 }]),
     );
   });
 
-  it("shows linked installments when expanded", () => {
+  it("shows linked installments when expanded", async () => {
     const fund = makeFund({ name: "Phone", contributions: [] });
     mockUseFunds.mockReturnValue(useQueryStub([fund]) as any);
     mockInstallments.mockReturnValue({
@@ -400,8 +412,8 @@ describe("FundList", () => {
         },
       ],
     } as any);
-    render(<FundList />);
-    fireEvent.click(screen.getByRole("button", { name: /Installment purchases/ }));
+    const { user } = renderWithUser(<FundList />);
+    await user.click(screen.getByRole("button", { name: /Installment purchases/ }));
     expect(screen.getByText("iPhone 15")).toBeInTheDocument();
     // The count and how many were paid, never the total as if it were each installment.
     expect(screen.getByText("12 installments · 3 paid")).toBeInTheDocument();
@@ -447,34 +459,34 @@ describe("FundList", () => {
           },
         ],
       } as any);
-      render(<FundList />);
+      return renderWithUser(<FundList />);
     }
 
-    it("opening the history leaves the installments closed", () => {
-      renderFundWithBoth();
-      fireEvent.click(historyToggle());
+    it("opening the history leaves the installments closed", async () => {
+      const { user } = renderFundWithBoth();
+      await user.click(historyToggle());
       expect(screen.getByText("R$321.00")).toBeInTheDocument();
       expect(screen.queryByText("iPhone 15")).not.toBeInTheDocument();
     });
 
-    it("opening the installments leaves the history closed", () => {
-      renderFundWithBoth();
-      fireEvent.click(installmentsToggle());
+    it("opening the installments leaves the history closed", async () => {
+      const { user } = renderFundWithBoth();
+      await user.click(installmentsToggle());
       expect(screen.getByText("iPhone 15")).toBeInTheDocument();
       expect(screen.queryByText("R$321.00")).not.toBeInTheDocument();
     });
 
-    it("closing one section keeps the other open", () => {
-      renderFundWithBoth();
-      fireEvent.click(historyToggle());
-      fireEvent.click(installmentsToggle());
-      fireEvent.click(installmentsToggle());
+    it("closing one section keeps the other open", async () => {
+      const { user } = renderFundWithBoth();
+      await user.click(historyToggle());
+      await user.click(installmentsToggle());
+      await user.click(installmentsToggle());
       expect(screen.getByText("R$321.00")).toBeInTheDocument();
       expect(screen.queryByText("iPhone 15")).not.toBeInTheDocument();
     });
   });
 
-  it("shows the same available amount on the card and in the contribution dialog", () => {
+  it("shows the same available amount on the card and in the contribution dialog", async () => {
     // No server total: both places must fall back to opening + confirmed contributions.
     mockUseFunds.mockReturnValue(
       useQueryStub([
@@ -498,9 +510,9 @@ describe("FundList", () => {
         }),
       ]) as any,
     );
-    render(<FundList />);
+    const { user } = renderWithUser(<FundList />);
     expect(screen.getAllByText("R$700.00").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText("Add contribution"));
+    await user.click(screen.getByText("Add contribution"));
     const status = screen.getByText("Available now").parentElement!;
     expect(status).toHaveTextContent("R$700.00");
   });
@@ -510,12 +522,13 @@ describe("FundList", () => {
 
     it("keeps the amount editor open when the batch save fails", async () => {
       batch.mutateAsync.mockRejectedValueOnce(new Error("boom"));
-      render(<FundList />);
-      fireEvent.click(historyToggle());
-      fireEvent.click(screen.getByText("Edit amounts"));
+      const { user } = renderWithUser(<FundList />);
+      await user.click(historyToggle());
+      await user.click(screen.getByText("Edit amounts"));
       const label = "Contribution amount of 2026-02-01";
-      fireEvent.change(screen.getByLabelText(label), { target: { value: "2500" } });
-      fireEvent.click(screen.getByText("Save changes (1)"));
+      await user.clear(screen.getByLabelText(label));
+      await user.type(screen.getByLabelText(label), "2500");
+      await user.click(screen.getByText("Save changes (1)"));
       await waitFor(() => expect(batch.mutateAsync).toHaveBeenCalled());
       await flush();
       expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe("2500");
@@ -523,10 +536,10 @@ describe("FundList", () => {
 
     it("keeps the delete-goal dialog open when the delete fails", async () => {
       del.mutateAsync.mockRejectedValueOnce(new Error("boom"));
-      render(<FundList />);
-      fireEvent.click(menuItem("Actions for Vacation", "Delete"));
+      const { user } = renderWithUser(<FundList />);
+      await user.click(await menuItem(user, "Actions for Vacation", "Delete"));
       const buttons = screen.getAllByRole("button", { name: "Delete" });
-      fireEvent.click(buttons[buttons.length - 1]!);
+      await user.click(buttons[buttons.length - 1]!);
       await waitFor(() => expect(del.mutateAsync).toHaveBeenCalled());
       await flush();
       expect(screen.getByText("Delete goal")).toBeInTheDocument();
@@ -534,11 +547,13 @@ describe("FundList", () => {
 
     it("keeps the delete-contribution dialog open when the delete fails", async () => {
       del.mutateAsync.mockRejectedValueOnce(new Error("boom"));
-      render(<FundList />);
-      fireEvent.click(historyToggle());
-      fireEvent.click(menuItem("Actions for the contribution of 2026-02-01", "Delete"));
+      const { user } = renderWithUser(<FundList />);
+      await user.click(historyToggle());
+      await user.click(
+        await menuItem(user, "Actions for the contribution of 2026-02-01", "Delete"),
+      );
       const buttons = screen.getAllByRole("button", { name: "Delete" });
-      fireEvent.click(buttons[buttons.length - 1]!);
+      await user.click(buttons[buttons.length - 1]!);
       await waitFor(() => expect(del.mutateAsync).toHaveBeenCalledWith("c1"));
       await flush();
       expect(screen.getByRole("dialog")).toBeInTheDocument();
