@@ -6,10 +6,8 @@ import {
   editInstallmentPurchaseSchema,
   withCurrentFirstDate,
   elapsedInstallmentCount,
-  emptyInstallmentForm,
-  initialInstallmentForm,
   installmentEditPayload,
-  installmentFormValues,
+  installmentFormDefaults,
   reshapeDiff,
   sameDay,
 } from "./installment-form";
@@ -88,9 +86,9 @@ describe("sameDay", () => {
   });
 });
 
-describe("initialInstallmentForm / emptyInstallmentForm", () => {
+describe("installmentFormDefaults", () => {
   it("starts a new purchase with two installments, today and the paid-elapsed offer on", () => {
-    const values = emptyInstallmentForm(undefined);
+    const values = installmentFormDefaults(undefined);
     expect(values).toMatchObject({
       title: "",
       description: null,
@@ -104,19 +102,15 @@ describe("initialInstallmentForm / emptyInstallmentForm", () => {
   });
 
   it("pre-selects the card the dialog was opened from", () => {
-    expect(emptyInstallmentForm("card-1").creditCardId).toBe("card-1");
-    expect(initialInstallmentForm("card-1").creditCardId).toBe("card-1");
+    expect(installmentFormDefaults(undefined, "card-1").creditCardId).toBe("card-1");
   });
 
-  it("leaves the selects unset as null before the first open and as '' on (re)open", () => {
-    expect(initialInstallmentForm(undefined)).toMatchObject({ creditCardId: null, fundId: null });
-    expect(emptyInstallmentForm(undefined)).toMatchObject({ creditCardId: "", fundId: "" });
+  it("leaves the selects of a new purchase unset as null", () => {
+    expect(installmentFormDefaults(undefined)).toMatchObject({ creditCardId: null, fundId: null });
   });
-});
 
-describe("installmentFormValues", () => {
-  it("maps the purchase onto the form, with unset links as ''", () => {
-    const values = installmentFormValues(
+  it("maps the purchase onto the form, with unset links as null", () => {
+    const values = installmentFormDefaults(
       purchase({
         title: "Sofa",
         description: "Living room",
@@ -131,17 +125,17 @@ describe("installmentFormValues", () => {
       totalAmount: 900,
       numInstallments: 3,
       categoryId: "",
-      creditCardId: "",
-      fundId: "",
+      creditCardId: null,
+      fundId: null,
       markElapsedAsPaid: true,
       isPlanned: true,
     });
     expect(values.firstInstallmentDate.toISOString().slice(0, 10)).toBe("2026-01-15");
   });
 
-  it("keeps the linked card and goal", () => {
+  it("keeps the linked card and goal, and ignores the dialog's default card", () => {
     expect(
-      installmentFormValues(purchase({ creditCardId: "card-1", fundId: "fund-1" })),
+      installmentFormDefaults(purchase({ creditCardId: "card-1", fundId: "fund-1" }), "card-2"),
     ).toMatchObject({
       creditCardId: "card-1",
       fundId: "fund-1",

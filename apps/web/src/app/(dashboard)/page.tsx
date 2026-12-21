@@ -2,13 +2,6 @@
 
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  IconWallet as Wallet,
-  IconPigMoney as PiggyBank,
-  IconChartBar as BarChart3,
-  IconTarget as Target,
-} from "@tabler/icons-react";
-import { TransactionType } from "@arcula/shared-types";
 import { useMonthlySummary, useTrendSummary, useTransactions } from "@/features/transactions";
 import { MonthSelector } from "@/components/ui/month-selector";
 import { Button } from "@/components/ui/button";
@@ -18,30 +11,19 @@ import { formatMonthLabel } from "@/lib/month-label";
 import { cn } from "@/lib/utils";
 import { useInvestmentSummary } from "@/features/investments";
 import { useCategories } from "@/features/categories";
-import { BudgetGroupDashboardCard, useBudgetGroups } from "@/features/budget-groups";
-import { IncomeCommitmentCard } from "@/features/commitments";
-import { AllowanceCard } from "@/features/allowance";
+import { useBudgetGroups } from "@/features/budget-groups";
 import { unscheduledPlannedIn, usePurchaseWishlist } from "@/features/purchase-wishlist";
-import { TrendBarChart } from "@/components/charts/lazy-charts";
-import { CHART_COLORS } from "@/components/charts/chart-utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { StickyPageBar } from "@/components/ui/sticky-page-bar";
 import { DashboardSkeleton } from "@/components/ui/page-skeleton";
 import { DashboardGettingStarted } from "@/components/dashboard/dashboard-getting-started";
 import { computeDashboardState, investmentRate } from "@/components/dashboard/dashboard-state";
-import { SectionHeading } from "@/components/dashboard/section-heading";
-import { BalanceCard } from "@/components/dashboard/balance-card";
-import { ChartCard } from "@/components/dashboard/chart-card";
-import { PlannedVsRealizedCard } from "@/components/dashboard/planned-vs-realized-card";
-import { InvestmentRateCard } from "@/components/dashboard/investment-rate-card";
-import { InvestmentStatTiles } from "@/components/dashboard/investment-stat-tiles";
-import { PlanStatusCard } from "@/components/dashboard/plan-status-card";
 import { usePlanStatus } from "@/components/dashboard/use-plan-status";
-import { CategoryBreakdownList } from "@/components/dashboard/category-breakdown-list";
-import {
-  categoryBreakdownRows,
-  summaryBreakdownRows,
-} from "@/components/dashboard/category-breakdown";
+import { useDashboardBreakdown } from "@/components/dashboard/use-dashboard-breakdown";
+import { DashboardMonthSection } from "@/components/dashboard/dashboard-month-section";
+import { DashboardBreakdownSection } from "@/components/dashboard/dashboard-breakdown-section";
+import { DashboardPlanSection } from "@/components/dashboard/dashboard-plan-section";
+import { DashboardInvestmentsSection } from "@/components/dashboard/dashboard-investments-section";
 import { usePrefetchDashboardCards } from "@/components/dashboard/use-prefetch-dashboard-cards";
 
 export default function DashboardPage() {
@@ -70,46 +52,7 @@ export default function DashboardPage() {
   );
   const planStatus = usePlanStatus(month, summary, plannedWishlist);
 
-  // One ranked row per category, realized split from scheduled. Until the
-  // month's transactions load, the rows come from the summary's lumped totals
-  // with the split left unknown rather than drawn as all paid.
-  const categoriesById = useMemo(
-    () =>
-      new Map(
-        (categories ?? []).map(
-          (c) =>
-            [c.id, { name: c.name, color: c.color }] as [
-              string,
-              { name: string; color: string | null },
-            ],
-        ),
-      ),
-    [categories],
-  );
-  const expenseRows = useMemo(
-    () =>
-      transactions
-        ? categoryBreakdownRows(
-            transactions,
-            TransactionType.EXPENSE,
-            categoriesById,
-            CHART_COLORS.expense,
-          )
-        : summaryBreakdownRows(summary?.expensesByCategory ?? [], CHART_COLORS.expense),
-    [transactions, categoriesById, summary],
-  );
-  const incomeRows = useMemo(
-    () =>
-      transactions
-        ? categoryBreakdownRows(
-            transactions,
-            TransactionType.RECEIVABLE,
-            categoriesById,
-            CHART_COLORS.income,
-          )
-        : summaryBreakdownRows(summary?.receivablesByCategory ?? [], CHART_COLORS.income),
-    [transactions, categoriesById, summary],
-  );
+  const { expenseRows, incomeRows } = useDashboardBreakdown(transactions, categories, summary);
 
   const prevMonth = shiftMonth(month, -1);
   const { data: prevSummary } = useMonthlySummary(prevMonth);
@@ -197,135 +140,42 @@ export default function DashboardPage() {
           />
         )}
 
-        <section className="space-y-4">
-          <SectionHeading
-            icon={Wallet}
-            title={t("sectionMonth")}
-            description={t("sectionMonthDesc")}
-          />
-
-          {/* No equal heights here: the allowance card grows a lot when its
-              breakdown opens, and stretching the cards beside it to match
-              leaves them mostly empty. The allowance is the one answer to "how
-              much can I spend"; the column beside it says whether the plan is
-              on track and gives the month's balance as context. */}
-          <div className="grid items-start gap-4 lg:grid-cols-5">
-            <div className="min-w-0 lg:col-span-3">
-              <AllowanceCard plannedWishlist={plannedWishlist} />
-            </div>
-
-            <div className="min-w-0 space-y-4 lg:col-span-2">
-              <PlanStatusCard items={planStatus} />
-              <BalanceCard
-                balance={balance}
-                realizedBalance={realizedBalance}
-                prevSummary={prevSummary}
-                totalIncome={totalIncome}
-                totalExpenses={summary?.totalExpenses ?? 0}
-              />
-            </div>
-          </div>
-        </section>
+        <DashboardMonthSection
+          plannedWishlist={plannedWishlist}
+          planStatus={planStatus}
+          balance={balance}
+          realizedBalance={realizedBalance}
+          prevSummary={prevSummary}
+          totalIncome={totalIncome}
+          totalExpenses={summary?.totalExpenses ?? 0}
+        />
 
         {hasAnyData && (
-          <section className="space-y-4">
-            <SectionHeading
-              icon={BarChart3}
-              title={t("sectionBreakdown")}
-              description={t("sectionBreakdownDesc")}
-            />
-
-            <div className="motion-stagger grid items-start gap-4 lg:grid-cols-5">
-              <ChartCard
-                title={t("expensesByCategory")}
-                description={t("distributionOfSpending")}
-                className="min-w-0 lg:col-span-3"
-              >
-                <CategoryBreakdownList
-                  rows={expenseRows}
-                  shareBase={totalIncome}
-                  shareLabelKey="shareOfIncome"
-                  realizedKey="legendPaid"
-                  emptyKey="noExpenseData"
-                />
-              </ChartCard>
-
-              <ChartCard
-                title={t("incomeByCategory")}
-                description={t("sourcesOfIncome")}
-                className="min-w-0 lg:col-span-2"
-              >
-                <CategoryBreakdownList
-                  rows={incomeRows}
-                  shareBase={totalIncome}
-                  shareLabelKey="shareOfTotal"
-                  realizedKey="legendReceived"
-                  emptyKey="noIncomeData"
-                />
-              </ChartCard>
-            </div>
-
-            <ChartCard
-              title={t("incomeVsExpensesTrend")}
-              description={t("nextMonthsOverview")}
-              className="animate-fade-up"
-            >
-              <TrendBarChart data={trend ?? []} />
-            </ChartCard>
-          </section>
+          <DashboardBreakdownSection
+            expenseRows={expenseRows}
+            incomeRows={incomeRows}
+            totalIncome={totalIncome}
+            trend={trend}
+          />
         )}
 
         {hasPlanningData && (
-          <section className="animate-fade-up space-y-4">
-            <SectionHeading
-              icon={Target}
-              title={t("sectionPlan")}
-              description={t("sectionPlanDesc")}
-            />
-
-            <div className="grid items-start gap-4 xl:grid-cols-2">
-              {summary?.plannedVsRealized && (
-                <div className="min-w-0">
-                  <PlannedVsRealizedCard data={summary.plannedVsRealized} />
-                </div>
-              )}
-
-              {hasAnyData && (
-                <div className="min-w-0">
-                  <IncomeCommitmentCard from={month} id="dashboard-commitments" />
-                </div>
-              )}
-            </div>
-
-            {hasBudgetGroups && summary && (
-              <BudgetGroupDashboardCard
-                id="dashboard-budgets"
-                data={summary.budgetGroupSummary}
-                income={summary.totalIncome}
-                groups={budgetGroups}
-              />
-            )}
-          </section>
+          <DashboardPlanSection
+            month={month}
+            summary={summary}
+            budgetGroups={budgetGroups}
+            hasAnyData={hasAnyData}
+            hasBudgetGroups={hasBudgetGroups}
+          />
         )}
 
         {hasInvestments && (
-          <section className="space-y-4">
-            <SectionHeading
-              icon={PiggyBank}
-              title={t("sectionInvestments")}
-              description={t("sectionInvestmentsDesc")}
-            />
-
-            {invRate != null && (
-              <InvestmentRateCard
-                rate={invRate}
-                invested={investedThisMonth}
-                income={totalIncome}
-              />
-            )}
-
-            <InvestmentStatTiles summary={investmentSummary} />
-          </section>
+          <DashboardInvestmentsSection
+            summary={investmentSummary}
+            rate={invRate}
+            invested={investedThisMonth}
+            income={totalIncome}
+          />
         )}
       </div>
     </div>

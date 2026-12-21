@@ -32,7 +32,7 @@ export function FundLinkedInstallments({
               <p className="text-xs text-muted-foreground">
                 {t("installmentsProgress", {
                   count: installment.numInstallments,
-                  paid: installment.paidCount || 0,
+                  paid: installment.paidCount,
                 })}
               </p>
               {installment.description && (

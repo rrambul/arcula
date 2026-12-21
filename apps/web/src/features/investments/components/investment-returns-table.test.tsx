@@ -39,6 +39,20 @@ describe("InvestmentReturnsTable", () => {
     expect(screen.getAllByText(/\+12%/).length).toBeGreaterThan(0); // per-asset XIRR
   });
 
+  it("shows no return percent for a position with nothing invested", () => {
+    render(
+      <InvestmentReturnsTable
+        actions={actions}
+        investments={[
+          makeInvestment({ name: "Gift", totalAmount: 0, currentValue: 100, xirr: null }) as any,
+        ]}
+      />,
+    );
+    const row = screen.getAllByRole("row")[1]!;
+    expect(row).toHaveTextContent("100");
+    expect(row).not.toHaveTextContent("%");
+  });
+
   it("lists planned and unmarked positions too, with a dash and a way to mark them", () => {
     render(
       <InvestmentReturnsTable

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import { Button } from "@/components/ui/button";
-import { includedTotals, missingCategoryIds, type EditableRow } from "../lib/import-wizard";
+import { includedTotals, missingCategoryIds, type EditableRow } from "../lib/import-rows";
 
 /**
  * The bar that stays at the foot of the review: what the import will write

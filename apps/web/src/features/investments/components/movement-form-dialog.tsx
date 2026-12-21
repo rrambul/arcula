@@ -1,20 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
 import { toast } from "sonner";
 import { MovementType } from "@arcula/shared-types";
 import type { InvestmentMovement } from "@arcula/shared-types";
 import { createMovementSchema, type CreateMovementInput } from "@arcula/shared-validators";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useAddMovement, useUpdateMovement } from "../api/use-investments";
 import { movementPreviewTotal } from "../lib/investments";
-import { formatCurrency } from "@arcula/shared-utils";
 import {
   IconPlus as Plus,
-  IconTrendingUp as TrendingUp,
   IconTrendingDown as TrendingDown,
   IconCoins as Coins,
 } from "@tabler/icons-react";
@@ -27,16 +24,17 @@ import {
   DialogFooter,
 } from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
-import { FieldError } from "@/components/ui/field-error";
-import { MoneyAmountInput } from "@/components/ui/money-amount-input";
-import { formatMoneyInput } from "@/lib/money-input";
-import { toDateInputValue, todayFormDate } from "@/lib/date-input";
+import {
+  emptyMovementForm,
+  movementFormValues,
+  type MovementFormInput,
+} from "../lib/movement-form";
+import { MovementPreviewCard } from "./movement-preview-card";
+import { MovementAmountDateFields } from "./movement-amount-date-fields";
 
 interface Props {
   open: boolean;
@@ -50,21 +48,7 @@ interface Props {
   movement?: InvestmentMovement;
 }
 
-/** What the fields hold (`isPlanned` optional); the submit handler gets the parsed output. */
-type MovementFormInput = z.input<typeof createMovementSchema>;
 type MovementFormValues = CreateMovementInput;
-
-/** A new movement: an aporte dated today, its amount blank until typed. */
-function emptyMovementForm(): MovementFormInput {
-  return {
-    type: MovementType.APORTE,
-    amount: Number.NaN,
-    date: todayFormDate(),
-    isPlanned: false,
-    recordTransaction: true,
-    notes: null,
-  };
-}
 
 export function MovementFormDialog({
   open,
@@ -77,7 +61,6 @@ export function MovementFormDialog({
 }: Props) {
   const t = useTranslations("investments");
   const tc = useTranslations("common");
-  const locale = useLocale();
   const addMutation = useAddMovement();
   const updateMutation = useUpdateMovement();
   const isEditing = !!movement;
@@ -101,17 +84,7 @@ export function MovementFormDialog({
 
   useEffect(() => {
     if (open) {
-      reset(
-        movement
-          ? {
-              type: movement.type,
-              amount: movement.amount,
-              date: new Date(movement.date),
-              isPlanned: movement.isPlanned,
-              notes: movement.notes ?? null,
-            }
-          : emptyMovementForm(),
-      );
+      reset(movementFormValues(movement));
     }
   }, [open, reset, movement]);
 
@@ -169,102 +142,24 @@ export function MovementFormDialog({
             </Select>
           </div>
 
-          <Card
-            className="border-dashed bg-blue-50/50 dark:bg-blue-950/20"
-            role="status"
-            aria-live="polite"
-          >
-            <CardContent className="flex items-center justify-between p-3">
-              <div>
-                <p className="text-xs text-muted-foreground">{t("currentTotal")}</p>
-                <p className="text-sm font-semibold tabular-nums">{formatCurrency(currentTotal)}</p>
-              </div>
-              {!isEditing && !watchPlanned && watchAmount > 0 && !isProvento && (
-                <>
-                  {isWithdrawal ? (
-                    <TrendingDown aria-hidden className="h-4 w-4 text-red-700 dark:text-red-400" />
-                  ) : (
-                    <TrendingUp
-                      aria-hidden
-                      className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
-                    />
-                  )}
-                  <div>
-                    <p className="text-xs text-muted-foreground">{t("newTotal")}</p>
-                    <p
-                      className={`text-sm font-semibold tabular-nums ${isWithdrawal ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}
-                    >
-                      {formatCurrency(newTotal)}
-                    </p>
-                  </div>
-                </>
-              )}
-              {!isEditing && watchAmount > 0 && isProvento && (
-                <div className="flex items-center gap-2">
-                  <Coins aria-hidden className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                  <p className="max-w-[12rem] text-xs text-muted-foreground">{t("proventoHint")}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <MovementPreviewCard
+            currentTotal={currentTotal}
+            newTotal={newTotal}
+            amount={watchAmount}
+            isEditing={isEditing}
+            isPlanned={watchPlanned}
+            isWithdrawal={isWithdrawal}
+            isProvento={isProvento}
+          />
           {valueMarked && !isEditing && !isProvento && (
             <p className="text-xs text-muted-foreground">{t("movementValueNote")}</p>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="mov-amount">{t("formAmount")}</Label>
-              <Controller
-                name="amount"
-                control={control}
-                render={({ field }) => (
-                  <MoneyAmountInput
-                    id="mov-amount"
-                    ref={field.ref}
-                    name={field.name}
-                    locale={locale}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    onBlur={field.onBlur}
-                    placeholder={formatMoneyInput(0, locale)}
-                    aria-invalid={!!errors.amount}
-                    aria-describedby={errors.amount ? "mov-amount-error" : undefined}
-                  />
-                )}
-              />
-              <FieldError id="mov-amount-error" error={errors.amount} />
-              {resgateExceeds && (
-                <p
-                  className="text-sm text-amber-700 dark:text-amber-400"
-                  role="status"
-                  aria-live="polite"
-                >
-                  {t("resgateExceedsWarning")}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="mov-date">{t("formDate")}</Label>
-              <Controller
-                name="date"
-                control={control}
-                render={({ field }) => (
-                  <Input
-                    id="mov-date"
-                    type="date"
-                    name={field.name}
-                    value={toDateInputValue(field.value)}
-                    onChange={(e) => field.onChange(new Date(e.target.value))}
-                    onBlur={field.onBlur}
-                    aria-invalid={!!errors.date}
-                    aria-describedby={errors.date ? "mov-date-error" : undefined}
-                  />
-                )}
-              />
-              <FieldError id="mov-date-error" error={errors.date} />
-            </div>
-          </div>
+          <MovementAmountDateFields
+            control={control}
+            errors={errors}
+            resgateExceeds={resgateExceeds}
+          />
 
           <div className="flex items-center gap-2">
             <Checkbox id="mov-isPlanned" {...register("isPlanned")} />

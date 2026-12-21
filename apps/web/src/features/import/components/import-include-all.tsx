@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { EditableRow } from "../lib/import-wizard";
+import type { EditableRow } from "../lib/import-rows";
 
 /** Includes or leaves out every row; shows "some" (indeterminate) when only part are in. */
 export function ImportIncludeAll({

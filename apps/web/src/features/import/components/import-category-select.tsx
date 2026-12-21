@@ -5,7 +5,7 @@ import type { Category } from "@arcula/shared-types";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { categorySelectId, type EditableRow } from "../lib/import-wizard";
+import { categorySelectId, type EditableRow } from "../lib/import-rows";
 
 /**
  * A row's category. An included row with none is marked invalid in words, not

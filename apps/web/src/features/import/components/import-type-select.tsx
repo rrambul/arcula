@@ -5,7 +5,7 @@ import { TransactionType } from "@arcula/shared-types";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { pickOption } from "@/lib/pick-option";
-import type { EditableRow } from "../lib/import-wizard";
+import type { EditableRow } from "../lib/import-rows";
 
 /** A row's expense / income choice, named after the row so a screen reader can tell rows apart. */
 export function ImportTypeSelect({
