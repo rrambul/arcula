@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ComponentProps } from "react";
-import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
+import { render, screen, waitFor, within, act } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { WishlistList } from "./wishlist-list";
 import { useUiStore } from "@/lib/stores/ui-store";
@@ -8,6 +9,7 @@ import {
   makePurchaseList,
   makePurchaseListItem,
   makeWishlistItem,
+  renderWithUser,
   useQueryStub,
   useQueryLoadingStub,
   useQueryErrorStub,
@@ -154,10 +156,8 @@ beforeEach(() => {
 });
 
 /** Opens a row's "More actions" menu and returns the named entry in it. */
-function rowMenuItem(title: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: `More actions for ${title}` }), {
-    key: "Enter",
-  });
+async function rowMenuItem(user: UserEvent, title: string, label: string) {
+  await user.click(screen.getByRole("button", { name: `More actions for ${title}` }));
   return screen.getByRole("menuitem", { name: label });
 }
 
@@ -174,22 +174,22 @@ describe("WishlistList", () => {
     expect(screen.getByRole("status", { name: "Loading..." })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("shows error state with retry, keeping the page header", () => {
+  it("shows error state with retry, keeping the page header", async () => {
     const stub = useQueryErrorStub("fail");
     mockUseWishlist.mockReturnValue(stub as any);
-    render(<WishlistList />);
+    const { user } = renderWithUser(<WishlistList />);
     expect(screen.getByRole("heading", { level: 1, name: "Wishlist" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/Failed to load/i);
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByText("Try again"));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
-  it("says so when the month allowance can't load, instead of dropping every fit", () => {
+  it("says so when the month allowance can't load, instead of dropping every fit", async () => {
     const refetch = vi.fn();
     Object.assign(allowance, { isError: true, refetch });
-    render(<WishlistList />);
+    const { user } = renderWithUser(<WishlistList />);
     expect(screen.getByText("Couldn't work out what fits in each month.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalled();
   });
 
@@ -251,7 +251,7 @@ describe("WishlistList", () => {
     expect(within(totalRow).getByText("R$350.00")).toBeInTheDocument();
   });
 
-  it("shows the total price of the long-term tab", () => {
+  it("shows the total price of the long-term tab", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -272,8 +272,8 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("tab", { name: /Long term/ }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("tab", { name: /Long term/ }));
     const totalRow = screen.getByText("Total").parentElement!;
     expect(within(totalRow).getByText("R$5000.00")).toBeInTheDocument();
   });
@@ -317,9 +317,9 @@ describe("WishlistList", () => {
     expect(screen.getByRole("tab", { name: /Long term/ })).toBeInTheDocument();
   });
 
-  it("switches to Long term tab", () => {
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("tab", { name: /Long term/ }));
+  it("switches to Long term tab", async () => {
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("tab", { name: /Long term/ }));
     expect(screen.getByText("Vacation")).toBeInTheDocument();
   });
 
@@ -328,9 +328,9 @@ describe("WishlistList", () => {
     expect(screen.getByText("Bought, no date (1)")).toBeInTheDocument();
   });
 
-  it("expands purchased section to show items", () => {
-    render(<WishlistList />);
-    fireEvent.click(screen.getByLabelText("Expand"));
+  it("expands purchased section to show items", async () => {
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByLabelText("Expand"));
     expect(screen.getByText("Headphones")).toBeInTheDocument();
   });
 
@@ -387,7 +387,7 @@ describe("WishlistList", () => {
     expect(screen.queryByText(/Bought, no date \(/)).not.toBeInTheDocument();
   });
 
-  it("shows a dated bought item only in its own term's tab", () => {
+  it("shows a dated bought item only in its own term's tab", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -400,13 +400,13 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
+    const { user } = renderWithUser(<WishlistList />);
     expect(screen.queryByText("Sofa")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /Long term/ }));
+    await user.click(screen.getByRole("tab", { name: /Long term/ }));
     expect(screen.getByText("Sofa")).toBeInTheDocument();
   });
 
-  it("marks an undated bought item as not purchased from the Purchased section", () => {
+  it("marks an undated bought item as not purchased from the Purchased section", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -419,15 +419,15 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
+    const { user } = renderWithUser(<WishlistList />);
     expect(screen.getByText("Bought, no date (1)")).toBeInTheDocument();
     expect(screen.getByText(/Marked before we saved the purchase date/)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Expand"));
-    fireEvent.click(screen.getByLabelText("Mark as not purchased"));
+    await user.click(screen.getByLabelText("Expand"));
+    await user.click(screen.getByLabelText("Mark as not purchased"));
     expect(update.mutate).toHaveBeenCalledWith({ id: "u1", data: { purchased: false } });
   });
 
-  it("marks a bought item as not purchased from its month", () => {
+  it("marks a bought item as not purchased from its month", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -440,12 +440,12 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
-    fireEvent.click(screen.getByLabelText("Mark as not purchased"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByLabelText("Mark as not purchased"));
     expect(update.mutate).toHaveBeenCalledWith({ id: "b1", data: { purchased: false } });
   });
 
-  it("says nothing rather than guessing when the purchase date is unknown", () => {
+  it("says nothing rather than guessing when the purchase date is unknown", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -459,16 +459,16 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
-    fireEvent.click(screen.getByLabelText("Expand"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByLabelText("Expand"));
     expect(screen.getByText("Headphones")).toBeInTheDocument();
     expect(screen.queryByText(/Purchased on/)).not.toBeInTheDocument();
   });
 
-  it("gives each active item a labeled Bought it button and a More actions menu", () => {
-    render(<WishlistList />);
+  it("gives each active item a labeled Bought it button and a More actions menu", async () => {
+    const { user } = renderWithUser(<WishlistList />);
     expect(screen.getByRole("button", { name: /Bought it.*New Phone/ })).toBeVisible();
-    rowMenuItem("New Phone", "Edit");
+    await rowMenuItem(user, "New Phone", "Edit");
     for (const label of [
       "Schedule as a transaction",
       "Move up",
@@ -509,14 +509,17 @@ describe("WishlistList", () => {
     expect(screen.getByText(/To pick up a wishlist item/)).toBeInTheDocument();
   });
 
-  it("first item has move up disabled", () => {
-    render(<WishlistList />);
-    expect(rowMenuItem("New Phone", "Move up")).toHaveAttribute("aria-disabled", "true");
+  it("first item has move up disabled", async () => {
+    const { user } = renderWithUser(<WishlistList />);
+    expect(await rowMenuItem(user, "New Phone", "Move up")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
-  it("opens delete confirmation", () => {
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("New Phone", "Delete"));
+  it("opens delete confirmation", async () => {
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "New Phone", "Delete"));
     expect(screen.getByText("Delete item")).toBeInTheDocument();
   });
 
@@ -526,8 +529,8 @@ describe("WishlistList", () => {
   });
 
   it("marks an active item as purchased", async () => {
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("button", { name: /Bought it.*New Phone/ }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("button", { name: /Bought it.*New Phone/ }));
     await waitFor(() =>
       expect(update.mutate).toHaveBeenCalledWith(
         expect.objectContaining({ data: { purchased: true } }),
@@ -536,12 +539,12 @@ describe("WishlistList", () => {
     );
   });
 
-  it("confirms a purchase with undo and a way to record the expense", () => {
+  it("confirms a purchase with undo and a way to record the expense", async () => {
     update.mutate.mockImplementation((_vars: unknown, options?: { onSuccess?: () => void }) =>
       options?.onSuccess?.(),
     );
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("button", { name: /Bought it.*New Phone/ }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("button", { name: /Bought it.*New Phone/ }));
 
     expect(toast.success).toHaveBeenCalledWith("Marked as bought", expect.anything());
     const options = vi.mocked(toast.success).mock.calls[0]![1] as any;
@@ -561,7 +564,7 @@ describe("WishlistList", () => {
     });
   });
 
-  it("offers no expense to record for a scheduled item: its transaction already exists", () => {
+  it("offers no expense to record for a scheduled item: its transaction already exists", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -578,8 +581,8 @@ describe("WishlistList", () => {
     update.mutate.mockImplementation((_vars: unknown, options?: { onSuccess?: () => void }) =>
       options?.onSuccess?.(),
     );
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("button", { name: /Bought it.*Linked/ }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("button", { name: /Bought it.*Linked/ }));
 
     const options = vi.mocked(toast.success).mock.calls[0]![1] as any;
     expect(options.action).toBeUndefined();
@@ -587,10 +590,10 @@ describe("WishlistList", () => {
   });
 
   it("confirms deletion via the delete mutation", async () => {
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("New Phone", "Delete"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "New Phone", "Delete"));
     const buttons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(buttons[buttons.length - 1]!);
+    await user.click(buttons[buttons.length - 1]!);
     await waitFor(() => expect(del.mutateAsync).toHaveBeenCalled());
   });
 
@@ -637,8 +640,8 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("July thing", "Move to next month"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "July thing", "Move to next month"));
     await waitFor(() =>
       expect(moveMonth.mutate).toHaveBeenCalledWith(
         { id: "m1", plannedDate: "2026-08-15" },
@@ -660,8 +663,8 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("End of Jan", "Move to next month"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "End of Jan", "Move to next month"));
     await waitFor(() =>
       expect(moveMonth.mutate).toHaveBeenCalledWith(
         { id: "m1", plannedDate: "2026-02-28" },
@@ -670,7 +673,7 @@ describe("WishlistList", () => {
     );
   });
 
-  it("disables move down at the end of a month section, not just the list", () => {
+  it("disables move down at the end of a month section, not just the list", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -691,15 +694,15 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
+    const { user } = renderWithUser(<WishlistList />);
     // Each item is alone in its month, so both up and down are disabled everywhere.
     for (const title of ["July thing", "August thing"]) {
-      expect(rowMenuItem(title, "Move down")).toHaveAttribute("aria-disabled", "true");
+      expect(await rowMenuItem(user, title, "Move down")).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByRole("menuitem", { name: "Move up" })).toHaveAttribute(
         "aria-disabled",
         "true",
       );
-      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      await user.keyboard("{Escape}");
     }
   });
 
@@ -726,15 +729,15 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("A", "Move down"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "A", "Move down"));
     await waitFor(() => expect(reorder.mutate).toHaveBeenCalledWith(["w2", "w1"]));
   });
 
   it("restores a purchased item via undo", async () => {
-    render(<WishlistList />);
-    fireEvent.click(screen.getByLabelText("Expand"));
-    fireEvent.click(screen.getByLabelText("Mark as not purchased"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByLabelText("Expand"));
+    await user.click(screen.getByLabelText("Mark as not purchased"));
     await waitFor(() =>
       expect(update.mutate).toHaveBeenCalledWith(
         expect.objectContaining({ data: { purchased: false } }),
@@ -764,15 +767,15 @@ describe("WishlistList", () => {
         }),
       ]) as any,
     );
-    render(<WishlistList />);
+    const { user } = renderWithUser(<WishlistList />);
     expect(screen.getByText("Scheduled")).toBeInTheDocument();
 
-    fireEvent.click(rowMenuItem("Linked", "Unlink transaction"));
+    await user.click(await rowMenuItem(user, "Linked", "Unlink transaction"));
     await waitFor(() =>
       expect(update.mutate).toHaveBeenCalledWith({ id: "s1", data: { transactionId: null } }),
     );
 
-    fireEvent.click(rowMenuItem("Unlinked", "Schedule as a transaction"));
+    await user.click(await rowMenuItem(user, "Unlinked", "Schedule as a transaction"));
     expect(screen.getByText("Schedule purchase")).toBeInTheDocument();
   });
 
@@ -792,12 +795,12 @@ describe("WishlistList", () => {
     moveMonth.mutate.mockImplementationOnce((_vars: unknown, opts?: { onSuccess?: () => void }) =>
       opts?.onSuccess?.(),
     );
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("July thing", "Move to next month"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "July thing", "Move to next month"));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Moved to Aug 2026"));
   });
 
-  it("only claims the move once the server accepts it", () => {
+  it("only claims the move once the server accepts it", async () => {
     mockUseWishlist.mockReturnValue(
       useQueryStub([
         makeWishlistItem({
@@ -815,8 +818,8 @@ describe("WishlistList", () => {
       (_vars: unknown, opts?: { onError?: (e: Error) => void }) =>
         opts?.onError?.(new Error("boom")),
     );
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("July thing", "Move to next month"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "July thing", "Move to next month"));
     expect(moveMonth.mutate).toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
@@ -824,10 +827,10 @@ describe("WishlistList", () => {
 
   it("keeps the delete confirmation open when the delete fails", async () => {
     del.mutateAsync.mockRejectedValueOnce(new Error("boom"));
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("New Phone", "Delete"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "New Phone", "Delete"));
     const buttons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(buttons[buttons.length - 1]!);
+    await user.click(buttons[buttons.length - 1]!);
     await waitFor(() => expect(del.mutateAsync).toHaveBeenCalled());
     // The rejection is caught (no unhandled rejection) and the dialog stays for a retry.
     expect(toast.success).not.toHaveBeenCalled();
@@ -1147,20 +1150,20 @@ describe("WishlistList — purchase lists", () => {
     expect(screen.getByRole("link", { name: "Purchase list" })).toBeInTheDocument();
   });
 
-  it("opens the plan dialog from the header with no month prefilled", () => {
+  it("opens the plan dialog from the header with no month prefilled", async () => {
     purchaseLists.current = [makePurchaseList({ id: LIST_ID, total: 120 })];
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("button", { name: "Add purchase list" }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("button", { name: "Add purchase list" }));
     expect(screen.getByRole("dialog", { name: "plan list" })).toHaveTextContent("plan month: none");
-    fireEvent.click(screen.getByText("close plan"));
+    await user.click(screen.getByText("close plan"));
     expect(screen.queryByRole("dialog", { name: "plan list" })).not.toBeInTheDocument();
   });
 
-  it("offers the header action on an empty wishlist too", () => {
+  it("offers the header action on an empty wishlist too", async () => {
     purchaseLists.current = [makePurchaseList({ id: LIST_ID, total: 120 })];
     mockUseWishlist.mockReturnValue(useQueryStub([]) as any);
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("button", { name: "Add purchase list" }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("button", { name: "Add purchase list" }));
     expect(screen.getByRole("dialog", { name: "plan list" })).toBeInTheDocument();
   });
 
@@ -1178,10 +1181,10 @@ describe("WishlistList — purchase lists", () => {
     );
   });
 
-  it("prefills the month from a month header when a list is still unplanned", () => {
+  it("prefills the month from a month header when a list is still unplanned", async () => {
     purchaseLists.current = [makePurchaseList({ id: LIST_ID, total: 120 })];
-    render(<WishlistList />);
-    fireEvent.click(screen.getByRole("button", { name: "Add a purchase list to Aug 2026" }));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(screen.getByRole("button", { name: "Add a purchase list to Aug 2026" }));
     expect(screen.getByRole("dialog", { name: "plan list" })).toHaveTextContent(
       "plan month: 2026-08",
     );
@@ -1195,10 +1198,10 @@ describe("WishlistList — purchase lists", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("explains that a list's entry leaves the month but the list stays, on delete", () => {
+  it("explains that a list's entry leaves the month but the list stays, on delete", async () => {
     mockUseWishlist.mockReturnValue(useQueryStub([listEntry]) as any);
-    render(<WishlistList />);
-    fireEvent.click(rowMenuItem("Birthday party", "Delete"));
+    const { user } = renderWithUser(<WishlistList />);
+    await user.click(await rowMenuItem(user, "Birthday party", "Delete"));
     expect(screen.getByText(/The purchase list stays/)).toBeInTheDocument();
   });
 });

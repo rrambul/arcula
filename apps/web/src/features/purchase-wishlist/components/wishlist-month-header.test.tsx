@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithUser } from "@/test-utils";
 import { DndContext } from "@dnd-kit/core";
 import { WishlistMonthHeader } from "./wishlist-month-header";
 
@@ -9,7 +10,7 @@ vi.mock("@arcula/shared-utils", async (importOriginal) => ({
 }));
 
 const renderHeader = (props: Partial<Parameters<typeof WishlistMonthHeader>[0]> = {}) =>
-  render(
+  renderWithUser(
     <DndContext>
       <WishlistMonthHeader
         month="2026-03"
@@ -36,12 +37,12 @@ describe("WishlistMonthHeader", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("toggles a collapsible month", () => {
+  it("toggles a collapsible month", async () => {
     const onToggle = vi.fn();
-    renderHeader({ expanded: false, onToggle });
+    const { user } = renderHeader({ expanded: false, onToggle });
     const toggle = screen.getByRole("button", { name: "Expand Mar 2026" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(toggle);
+    await user.click(toggle);
     expect(onToggle).toHaveBeenCalled();
   });
 

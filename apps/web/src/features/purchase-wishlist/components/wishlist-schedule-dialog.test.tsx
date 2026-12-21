@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { WishlistScheduleDialog } from "./wishlist-schedule-dialog";
-import { makeWishlistItem } from "@/test-utils";
+import { makeWishlistItem, renderWithUser } from "@/test-utils";
 
 const { schedule, categories, transactions, useTransactionsMock } = vi.hoisted(() => ({
   schedule: { mutate: vi.fn(), mutateAsync: vi.fn(async () => ({})), isPending: false },
@@ -83,9 +83,11 @@ describe("WishlistScheduleDialog", () => {
 
   it("submits the selected category in create mode, toasts and closes", async () => {
     const onOpenChange = vi.fn();
-    render(<WishlistScheduleDialog open onOpenChange={onOpenChange} item={item} />);
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "cat-2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={onOpenChange} item={item} />,
+    );
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-2");
+    await user.click(screen.getByRole("button", { name: "Schedule" }));
 
     await waitFor(() =>
       expect(schedule.mutateAsync).toHaveBeenCalledWith({
@@ -100,8 +102,10 @@ describe("WishlistScheduleDialog", () => {
   it("stays open without a success toast when scheduling fails", async () => {
     schedule.mutateAsync.mockRejectedValueOnce(new Error("boom"));
     const onOpenChange = vi.fn();
-    render(<WishlistScheduleDialog open onOpenChange={onOpenChange} item={item} />);
-    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={onOpenChange} item={item} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Schedule" }));
 
     await waitFor(() => expect(schedule.mutateAsync).toHaveBeenCalled());
     // The rejection is caught (no unhandled rejection); the global handler shows the error.
@@ -118,14 +122,16 @@ describe("WishlistScheduleDialog", () => {
   });
 
   it("switches to link mode and submits the chosen transaction", async () => {
-    render(<WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />);
-    fireEvent.click(screen.getByLabelText("Link an existing transaction"));
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />,
+    );
+    await user.click(screen.getByLabelText("Link an existing transaction"));
 
     // Nothing selected yet → submit is blocked.
     expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Transaction"), { target: { value: "tx-2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    await user.selectOptions(screen.getByLabelText("Transaction"), "tx-2");
+    await user.click(screen.getByRole("button", { name: "Schedule" }));
 
     await waitFor(() =>
       expect(schedule.mutateAsync).toHaveBeenCalledWith({
@@ -135,27 +141,33 @@ describe("WishlistScheduleDialog", () => {
     );
   });
 
-  it("lists the month's transactions with their amounts in link mode", () => {
-    render(<WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />);
-    fireEvent.click(screen.getByLabelText("Link an existing transaction"));
+  it("lists the month's transactions with their amounts in link mode", async () => {
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />,
+    );
+    await user.click(screen.getByLabelText("Link an existing transaction"));
     expect(screen.getByRole("option", { name: "Rent — R$1200.00" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Internet — R$100.00" })).toBeInTheDocument();
   });
 
-  it("shows the empty hint when the planned month has no expense transactions", () => {
+  it("shows the empty hint when the planned month has no expense transactions", async () => {
     transactions.current = [];
-    render(<WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />);
-    fireEvent.click(screen.getByLabelText("Link an existing transaction"));
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />,
+    );
+    await user.click(screen.getByLabelText("Link an existing transaction"));
     expect(
       screen.getByText("No expense transactions in the item's planned month."),
     ).toBeInTheDocument();
   });
 
-  it("switches back to create mode from link mode", () => {
-    render(<WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />);
-    fireEvent.click(screen.getByLabelText("Link an existing transaction"));
+  it("switches back to create mode from link mode", async () => {
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={vi.fn()} item={item} />,
+    );
+    await user.click(screen.getByLabelText("Link an existing transaction"));
     expect(screen.getByLabelText("Transaction")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Create a planned expense"));
+    await user.click(screen.getByLabelText("Create a planned expense"));
     expect(screen.getByLabelText("Category")).toBeInTheDocument();
   });
 
@@ -165,10 +177,12 @@ describe("WishlistScheduleDialog", () => {
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
   });
 
-  it("closes via Cancel without scheduling", () => {
+  it("closes via Cancel without scheduling", async () => {
     const onOpenChange = vi.fn();
-    render(<WishlistScheduleDialog open onOpenChange={onOpenChange} item={item} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(
+      <WishlistScheduleDialog open onOpenChange={onOpenChange} item={item} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(schedule.mutateAsync).not.toHaveBeenCalled();
   });
