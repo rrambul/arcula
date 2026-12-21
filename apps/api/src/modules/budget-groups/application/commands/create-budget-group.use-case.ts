@@ -6,7 +6,7 @@ import {
 import type { z } from "zod";
 import { BudgetGroupSource } from "@arcula/shared-types";
 import type { createBudgetGroupSchema } from "@arcula/shared-validators";
-import { normaliseIncomeShare } from "./budget-group-income-share";
+import { BudgetGroupEntity } from "../../domain/entities/budget-group.entity";
 
 @Injectable()
 export class CreateBudgetGroupUseCase {
@@ -26,7 +26,7 @@ export class CreateBudgetGroupUseCase {
       color: data.color ?? null,
       monthlyTarget: data.monthlyTarget,
       sourceType,
-      ...normaliseIncomeShare(sourceType, data),
+      ...BudgetGroupEntity.incomeShareFor(sourceType, data),
     });
     return group.toPlain();
   }

@@ -7,9 +7,9 @@ export interface BudgetGroupWriteData {
   color: string | null;
   monthlyTarget: number;
   sourceType: BudgetGroupSource;
-  /** INVESTMENTS only; the use cases normalise it to null otherwise. */
+  /** INVESTMENTS only; BudgetGroupEntity.incomeShareFor normalises it to null otherwise. */
   incomePct: number | null;
-  /** INVESTMENTS only; the use cases normalise it to null otherwise. */
+  /** INVESTMENTS only; BudgetGroupEntity.incomeShareFor normalises it to null otherwise. */
   stretchTarget: number | null;
 }
 

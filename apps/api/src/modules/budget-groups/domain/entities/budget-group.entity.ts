@@ -1,3 +1,6 @@
+import type { BudgetGroupSource } from "@arcula/shared-types";
+import type { BudgetGroupWriteData } from "../repositories/budget-group.repository.interface";
+
 export interface BudgetGroupProps {
   id: string;
   userId: string;
@@ -85,6 +88,53 @@ export class BudgetGroupEntity {
   }
   get fundIds(): string[] {
     return this._fundIds;
+  }
+
+  /**
+   * `incomePct` ("20% da renda") and `stretchTarget` ("meta estendida") only
+   * mean something on an INVESTMENTS budget: the allowance claims the resolved
+   * floor off the top and reports stretch progress against what was invested.
+   * On any other source they are silently stored as null rather than rejected,
+   * so switching a group's source never leaves stale share-of-income state
+   * behind and a client that always sends both fields doesn't have to special-case.
+   */
+  static incomeShareFor(
+    sourceType: BudgetGroupSource | string,
+    fields: { incomePct?: number | null; stretchTarget?: number | null },
+  ): { incomePct: number | null; stretchTarget: number | null } {
+    if (sourceType !== "INVESTMENTS") return { incomePct: null, stretchTarget: null };
+    return {
+      incomePct: fields.incomePct ?? null,
+      stretchTarget: fields.stretchTarget ?? null,
+    };
+  }
+
+  /** The patch an edit writes: only the fields it sent, plus the share rule. */
+  edit(data: Partial<BudgetGroupWriteData>): Partial<BudgetGroupWriteData> {
+    const patch: Partial<BudgetGroupWriteData> = {};
+    if (data.name !== undefined) patch.name = data.name;
+    if (data.icon !== undefined) patch.icon = data.icon;
+    if (data.color !== undefined) patch.color = data.color;
+    if (data.monthlyTarget !== undefined) patch.monthlyTarget = data.monthlyTarget;
+    if (data.sourceType !== undefined) patch.sourceType = data.sourceType;
+
+    // The share-of-income fields follow the *resulting* source. On an
+    // INVESTMENTS group they are patched like any other field; on any other
+    // source they are cleared — whether the request sent them or the group
+    // is leaving INVESTMENTS with stale values behind.
+    const resultingSource = data.sourceType ?? this.sourceType;
+    if (resultingSource === "INVESTMENTS") {
+      if (data.incomePct !== undefined) patch.incomePct = data.incomePct;
+      if (data.stretchTarget !== undefined) patch.stretchTarget = data.stretchTarget;
+    } else if (
+      data.incomePct != null ||
+      data.stretchTarget != null ||
+      this.incomePct !== null ||
+      this.stretchTarget !== null
+    ) {
+      Object.assign(patch, BudgetGroupEntity.incomeShareFor(resultingSource, data));
+    }
+    return patch;
   }
 
   update(
