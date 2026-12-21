@@ -19,7 +19,6 @@ const EXEMPT = {
 };
 
 const OVERSIZE = {
-  "apps/web/src/features/installments/components/installment-form-dialog.tsx": 393,
   "apps/api/src/modules/allowance/application/queries/get-monthly-allowance.use-case.ts": 383,
   "apps/web/src/features/transactions/lib/monthly-report-pdf.ts": 375,
   "apps/web/src/app/(dashboard)/page.tsx": 333,
