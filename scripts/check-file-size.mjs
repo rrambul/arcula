@@ -19,8 +19,6 @@ const EXEMPT = {
 };
 
 const OVERSIZE = {
-  "apps/api/src/modules/allowance/application/queries/get-monthly-allowance.use-case.ts": 383,
-  "apps/api/src/infrastructure/ledger/linked-transactions.service.ts": 315,
 };
 
 const files = execFileSync(

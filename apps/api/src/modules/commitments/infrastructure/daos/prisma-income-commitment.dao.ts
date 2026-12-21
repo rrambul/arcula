@@ -33,40 +33,40 @@ export class PrismaIncomeCommitmentDao implements IIncomeCommitmentDao {
     }));
   }
 
+  /**
+   * One query: the parcelas grouped by purchase, joined to the purchase's
+   * title (the user's own purchase only; a purchase that could not be
+   * resolved keeps a null title). `date` is a date-only column, compared with
+   * the range's calendar days.
+   */
   async listInstallmentBreakdown(
     userId: string,
     { start, end }: { start: Date; end: Date },
   ): Promise<InstallmentBreakdownRow[]> {
-    const grouped = await this.uow.client.transaction.groupBy({
-      by: ["installmentPurchaseId"],
-      where: {
-        userId,
-        type: "EXPENSE",
-        installmentPurchaseId: { not: null },
-        date: { gte: start, lte: end },
-      },
-      _sum: { amount: true },
-      _count: true,
-    });
+    const rows = await this.uow.client.$queryRaw<
+      { installment_purchase_id: string; title: string | null; count: number; total: string }[]
+    >`
+      SELECT t."installment_purchase_id", ip."title",
+             count(*)::int AS count, sum(t."amount")::text AS total
+      FROM "transactions" t
+      LEFT JOIN "installment_purchases" ip
+        ON ip."id" = t."installment_purchase_id" AND ip."user_id" = ${userId}::uuid
+      WHERE t."user_id" = ${userId}::uuid
+        AND t."type" = 'EXPENSE'
+        AND t."installment_purchase_id" IS NOT NULL
+        AND t."date" BETWEEN ${toIsoDay(start)}::date AND ${toIsoDay(end)}::date
+      GROUP BY t."installment_purchase_id", ip."title"`;
 
-    const ids = grouped
-      .map((g) => g.installmentPurchaseId)
-      .filter((id): id is string => id !== null);
-    if (ids.length === 0) return [];
-
-    const purchases = await this.uow.client.installmentPurchase.findMany({
-      where: { id: { in: ids }, userId },
-      select: { id: true, title: true },
-    });
-    const titleById = new Map(purchases.map((p) => [p.id, p.title]));
-
-    return grouped
-      .filter((g) => g.installmentPurchaseId !== null)
-      .map((g) => ({
-        installmentPurchaseId: g.installmentPurchaseId as string,
-        title: titleById.get(g.installmentPurchaseId as string) ?? null,
-        count: g._count,
-        total: Number(g._sum.amount ?? 0),
-      }));
+    return rows.map((row) => ({
+      installmentPurchaseId: row.installment_purchase_id,
+      title: row.title,
+      count: row.count,
+      total: Number(row.total),
+    }));
   }
+}
+
+/** The calendar day (UTC) of a range bound, for comparing with a date-only column. */
+function toIsoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }

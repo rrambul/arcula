@@ -28,6 +28,12 @@ export interface BudgetGroupAmount {
   amount: number;
 }
 
+/** Money invested in a range, in all and per budget group. */
+export interface InvestedInRange {
+  total: number;
+  byBudgetGroup: BudgetGroupAmount[];
+}
+
 /**
  * A DAO: the monthly summary tallies transactions, investments, goals and
  * budget targets at once, which no single repository owns.
@@ -41,26 +47,23 @@ export interface IMonthlySummaryDao {
     userId: string,
     range: { start: Date; end: Date },
   ): Promise<SummaryTransactionRow[]>;
-  /** Money invested in the range: new positions plus aportes, planned rows left out. */
-  sumInvested(userId: string, range: { start: Date; end: Date }): Promise<number>;
+  /**
+   * Money invested in the range: new positions plus aportes, planned rows left
+   * out. `total` counts every position; `byBudgetGroup` splits the same money
+   * by the budget group of the position it went into (positions with no group
+   * are in `total` only). A budget is reached by money that moved, not by an
+   * investment the user is only considering.
+   */
+  sumInvested(userId: string, range: { start: Date; end: Date }): Promise<InvestedInRange>;
   /** The user's budget groups in display order. */
   listBudgetGroups(userId: string): Promise<SummaryBudgetGroupRow[]>;
   /**
-   * Per INVESTMENTS budget, the money put into its assigned positions in the
-   * range: the opening amount of positions started in it plus APORTE movements
-   * on them. Planned rows are left out: a budget is reached by money that
-   * moved, not by an investment the user is only considering.
+   * Per budget group, the deposits made in the range into the goals assigned
+   * to it, planned rows left out. Goals with no group are left out.
    */
-  sumInvestedByBudgetGroup(
-    userId: string,
-    range: { start: Date; end: Date },
-    budgetGroupIds: string[],
-  ): Promise<BudgetGroupAmount[]>;
-  /** Per FUND_DEPOSITS budget, the deposits into its assigned goals in the range, planned rows left out. */
   sumGoalDepositsByBudgetGroup(
     userId: string,
     range: { start: Date; end: Date },
-    budgetGroupIds: string[],
   ): Promise<BudgetGroupAmount[]>;
   /** The month's per-group target overrides. */
   listMonthlyTargetOverrides(userId: string, month: string): Promise<BudgetGroupAmount[]>;

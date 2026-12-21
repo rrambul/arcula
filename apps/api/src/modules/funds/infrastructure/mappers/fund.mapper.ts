@@ -8,7 +8,7 @@ type PrismaFundWithContributions = PrismaFund & {
 
 export const FundMapper = {
   toDomain: (raw: PrismaFundWithContributions): FundEntity => {
-    const contributions = raw.contributions?.map((c: PrismaFund) => toContributionProps(c));
+    const contributions = raw.contributions?.map((c: PrismaFund) => toContributionProps(c, raw.id));
 
     const ownAmount = Number(raw.amount);
     const contributionsTotal = contributions
@@ -37,11 +37,12 @@ export const FundMapper = {
   },
 };
 
-function toContributionProps(raw: PrismaFund): FundContributionProps {
+/** A contribution read through its goal's `contributions`, so its parent is that goal. */
+function toContributionProps(raw: PrismaFund, parentId: string): FundContributionProps {
   return {
     id: raw.id,
     userId: raw.userId,
-    parentId: raw.parentId ?? "",
+    parentId,
     name: raw.name,
     description: raw.description,
     amount: Number(raw.amount),

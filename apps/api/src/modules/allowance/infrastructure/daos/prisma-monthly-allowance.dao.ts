@@ -2,14 +2,16 @@ import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
 import {
   UNLINKED_TRANSACTION_WHERE,
-  sumGoalDepositsInRange,
-  sumInvestedInRange,
+  sumGoalDepositsByUtcMonth,
+  sumInvestedByUtcMonth,
 } from "../../../../infrastructure/ledger/linked-rows";
 import type {
   AllowanceBudgetGroupRow,
   AllowanceGoalRow,
   AllowanceTransactionRow,
+  DateRange,
   IMonthlyAllowanceDao,
+  MonthAmount,
   MonthlyTargetOverrideRow,
 } from "../../application/daos/monthly-allowance.dao.interface";
 
@@ -88,11 +90,17 @@ export class PrismaMonthlyAllowanceDao implements IMonthlyAllowanceDao {
 
   async listUnlinkedTransactions(
     userId: string,
-    { start, end }: { start: Date; end: Date },
+    ranges: readonly DateRange[],
   ): Promise<AllowanceTransactionRow[]> {
+    if (ranges.length === 0) return [];
     const rows = await this.uow.client.transaction.findMany({
-      where: { userId, date: { gte: start, lte: end }, ...UNLINKED_TRANSACTION_WHERE },
+      where: {
+        userId,
+        OR: ranges.map(({ start, end }) => ({ date: { gte: start, lte: end } })),
+        ...UNLINKED_TRANSACTION_WHERE,
+      },
       select: {
+        date: true,
         type: true,
         amount: true,
         status: true,
@@ -103,6 +111,7 @@ export class PrismaMonthlyAllowanceDao implements IMonthlyAllowanceDao {
       },
     });
     return rows.map((t) => ({
+      date: t.date,
       type: t.type,
       amount: Number(t.amount),
       status: t.status,
@@ -113,11 +122,11 @@ export class PrismaMonthlyAllowanceDao implements IMonthlyAllowanceDao {
     }));
   }
 
-  sumInvested(userId: string, { start, end }: { start: Date; end: Date }): Promise<number> {
-    return sumInvestedInRange(this.uow.client, userId, start, end);
+  sumInvestedByMonth(userId: string, ranges: readonly DateRange[]): Promise<MonthAmount[]> {
+    return sumInvestedByUtcMonth(this.uow.client, userId, ranges);
   }
 
-  sumGoalDeposits(userId: string, { start, end }: { start: Date; end: Date }): Promise<number> {
-    return sumGoalDepositsInRange(this.uow.client, userId, start, end);
+  sumGoalDepositsByMonth(userId: string, ranges: readonly DateRange[]): Promise<MonthAmount[]> {
+    return sumGoalDepositsByUtcMonth(this.uow.client, userId, ranges);
   }
 }

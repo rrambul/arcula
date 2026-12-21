@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   GoogleAccessRevokedError,
@@ -48,10 +48,24 @@ export class GoogleApisDriveGateway implements IGoogleDriveGateway {
     return !!(this.clientId && this.clientSecret && this.redirectUri);
   }
 
+  /**
+   * The OAuth client. The use cases check `isConfigured()` first; a call that
+   * gets here without one fails here, instead of sending Google an empty
+   * client id and reporting its rejection as the user's problem.
+   */
+  private oauthClient(): { clientId: string; clientSecret: string; redirectUri: string } {
+    const { clientId, clientSecret, redirectUri } = this;
+    if (!clientId || !clientSecret || !redirectUri) {
+      throw new ServiceUnavailableException("Google Drive sync is not configured");
+    }
+    return { clientId, clientSecret, redirectUri };
+  }
+
   buildAuthUrl(state: string): string {
+    const { clientId, redirectUri } = this.oauthClient();
     const params = new URLSearchParams({
-      client_id: this.clientId ?? "",
-      redirect_uri: this.redirectUri ?? "",
+      client_id: clientId,
+      redirect_uri: redirectUri,
       response_type: "code",
       scope: SCOPES.join(" "),
       // offline + consent: Google only returns a refresh token on a consent
@@ -65,14 +79,15 @@ export class GoogleApisDriveGateway implements IGoogleDriveGateway {
   }
 
   async exchangeCode(code: string): Promise<GoogleGrant> {
+    const { clientId, clientSecret, redirectUri } = this.oauthClient();
     const response = await this.request(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
-        client_id: this.clientId ?? "",
-        client_secret: this.clientSecret ?? "",
-        redirect_uri: this.redirectUri ?? "",
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
         grant_type: "authorization_code",
       }).toString(),
     });
@@ -107,13 +122,14 @@ export class GoogleApisDriveGateway implements IGoogleDriveGateway {
   }
 
   async getAccessToken(refreshToken: string): Promise<string> {
+    const { clientId, clientSecret } = this.oauthClient();
     const response = await this.request(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         refresh_token: refreshToken,
-        client_id: this.clientId ?? "",
-        client_secret: this.clientSecret ?? "",
+        client_id: clientId,
+        client_secret: clientSecret,
         grant_type: "refresh_token",
       }).toString(),
     });

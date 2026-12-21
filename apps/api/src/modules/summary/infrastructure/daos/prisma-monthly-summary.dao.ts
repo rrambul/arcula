@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
-import { sumInvestedInRange } from "../../../../infrastructure/ledger/linked-rows";
 import type {
   BudgetGroupAmount,
   IMonthlySummaryDao,
+  InvestedInRange,
   SummaryBudgetGroupRow,
   SummaryTransactionRow,
 } from "../../application/daos/monthly-summary.dao.interface";
@@ -37,8 +37,50 @@ export class PrismaMonthlySummaryDao implements IMonthlySummaryDao {
     }));
   }
 
-  sumInvested(userId: string, { start, end }: { start: Date; end: Date }): Promise<number> {
-    return sumInvestedInRange(this.uow.client, userId, start, end);
+  /**
+   * One query for the total and the per-budget split, over the same rows as
+   * `sumInvestedInRange` (infrastructure/ledger/linked-rows.ts): the opening
+   * amount of positions started in the range plus the aportes made in it,
+   * planned rows left out. Each amount goes to the budget group of the
+   * position it went into; the NULL group holds the positions with none.
+   * `date` is a date-only column, compared with the range's calendar days.
+   */
+  async sumInvested(
+    userId: string,
+    { start, end }: { start: Date; end: Date },
+  ): Promise<InvestedInRange> {
+    const from = toIsoDay(start);
+    const to = toIsoDay(end);
+    const rows = await this.uow.client.$queryRaw<
+      { budget_group_id: string | null; total: string }[]
+    >`
+      SELECT i."budget_group_id", sum(x."amount")::text AS total
+      FROM (
+        SELECT "id" AS investment_id, "amount"
+        FROM "investments"
+        WHERE "user_id" = ${userId}::uuid
+          AND "parent_id" IS NULL
+          AND "is_planned" = false
+          AND "date" BETWEEN ${from}::date AND ${to}::date
+        UNION ALL
+        SELECT "investment_id", "amount"
+        FROM "investment_movements"
+        WHERE "user_id" = ${userId}::uuid
+          AND "type" = 'APORTE'
+          AND "is_planned" = false
+          AND "date" BETWEEN ${from}::date AND ${to}::date
+      ) x
+      JOIN "investments" i ON i."id" = x.investment_id
+      GROUP BY i."budget_group_id"`;
+
+    let total = 0;
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+      const amount = Number(row.total);
+      total += amount;
+      addTo(totals, row.budget_group_id, amount);
+    }
+    return { total, byBudgetGroup: toAmounts(totals) };
   }
 
   async listBudgetGroups(userId: string): Promise<SummaryBudgetGroupRow[]> {
@@ -68,68 +110,24 @@ export class PrismaMonthlySummaryDao implements IMonthlySummaryDao {
     }));
   }
 
-  async sumInvestedByBudgetGroup(
-    userId: string,
-    { start, end }: { start: Date; end: Date },
-    budgetGroupIds: string[],
-  ): Promise<BudgetGroupAmount[]> {
-    if (budgetGroupIds.length === 0) return [];
-    const [positions, aportes] = await Promise.all([
-      this.uow.client.investment.groupBy({
-        by: ["budgetGroupId"],
-        where: {
-          userId,
-          parentId: null,
-          isPlanned: false,
-          date: { gte: start, lte: end },
-          budgetGroupId: { in: budgetGroupIds },
-        },
-        _sum: { amount: true },
-      }),
-      this.uow.client.investmentMovement.findMany({
-        where: {
-          userId,
-          type: "APORTE",
-          isPlanned: false,
-          date: { gte: start, lte: end },
-          investment: { budgetGroupId: { in: budgetGroupIds } },
-        },
-        select: { amount: true, investment: { select: { budgetGroupId: true } } },
-      }),
-    ]);
-
-    const totals = new Map<string, number>();
-    for (const row of positions) {
-      addTo(totals, row.budgetGroupId, Number(row._sum.amount ?? 0));
-    }
-    for (const mov of aportes) {
-      addTo(totals, mov.investment.budgetGroupId, Number(mov.amount));
-    }
-    return toAmounts(totals);
-  }
-
+  /**
+   * One query: deposits (child goal rows) made in the range, planned left out,
+   * summed by the budget group of the goal they went into.
+   */
   async sumGoalDepositsByBudgetGroup(
     userId: string,
     { start, end }: { start: Date; end: Date },
-    budgetGroupIds: string[],
   ): Promise<BudgetGroupAmount[]> {
-    if (budgetGroupIds.length === 0) return [];
-    const deposits = await this.uow.client.fund.findMany({
-      where: {
-        userId,
-        parentId: { not: null },
-        isPlanned: false,
-        date: { gte: start, lte: end },
-        parent: { budgetGroupId: { in: budgetGroupIds } },
-      },
-      select: { amount: true, parent: { select: { budgetGroupId: true } } },
-    });
-
-    const totals = new Map<string, number>();
-    for (const dep of deposits) {
-      addTo(totals, dep.parent?.budgetGroupId, Number(dep.amount));
-    }
-    return toAmounts(totals);
+    const rows = await this.uow.client.$queryRaw<{ budget_group_id: string; total: string }[]>`
+      SELECT p."budget_group_id", sum(c."amount")::text AS total
+      FROM "funds" c
+      JOIN "funds" p ON p."id" = c."parent_id"
+      WHERE c."user_id" = ${userId}::uuid
+        AND c."is_planned" = false
+        AND c."date" BETWEEN ${toIsoDay(start)}::date AND ${toIsoDay(end)}::date
+        AND p."budget_group_id" IS NOT NULL
+      GROUP BY p."budget_group_id"`;
+    return rows.map((row) => ({ budgetGroupId: row.budget_group_id, amount: Number(row.total) }));
   }
 
   async listMonthlyTargetOverrides(userId: string, month: string): Promise<BudgetGroupAmount[]> {
@@ -152,4 +150,9 @@ function addTo(
 
 function toAmounts(totals: Map<string, number>): BudgetGroupAmount[] {
   return Array.from(totals, ([budgetGroupId, amount]) => ({ budgetGroupId, amount }));
+}
+
+/** The calendar day (UTC) of a range bound, for comparing with a date-only column. */
+function toIsoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }

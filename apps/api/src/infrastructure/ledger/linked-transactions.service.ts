@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@arcula/database";
 import { MovementType } from "@arcula/shared-types";
-import { SYSTEM_CATEGORY_NAMES, type SystemCategoryKind } from "@arcula/shared-utils";
-import { normalizeLocale } from "../i18n/locale";
+import { ensureSystemCategory } from "./system-categories";
 
 /**
  * The money an investment, an aporte or a cofrinho deposit moves out of the
@@ -19,31 +18,6 @@ import { normalizeLocale } from "../i18n/locale";
 
 /** Any client that can run the handful of queries this service needs. */
 export type LedgerClient = Prisma.TransactionClient;
-
-interface SystemCategoryDef {
-  type: "EXPENSE" | "RECEIVABLE";
-  names: { "pt-BR": string; en: string };
-  icon: string;
-  color: string;
-}
-
-/**
- * The categories the linked transactions are filed under, created for the user
- * the first time they are needed. They stay assignable to a budget, and their
- * icon and color stay editable, but their name and type are fixed (the
- * categories module keeps them): they are found again by any of their
- * localized names, so a renamed one would be lost and a new one created next
- * to it. The names live in shared-utils so the apps can mark them.
- */
-const SYSTEM_CATEGORIES: Record<SystemCategoryKind, SystemCategoryDef> = {
-  INVESTMENTS: { ...SYSTEM_CATEGORY_NAMES.INVESTMENTS, icon: "📈", color: "#8b5cf6" },
-  INVESTMENT_WITHDRAWALS: {
-    ...SYSTEM_CATEGORY_NAMES.INVESTMENT_WITHDRAWALS,
-    icon: "🏦",
-    color: "#8b5cf6",
-  },
-  FUND_DEPOSITS: { ...SYSTEM_CATEGORY_NAMES.FUND_DEPOSITS, icon: "🐷", color: "#f59e0b" },
-};
 
 export interface RecordInvestmentInput {
   userId: string;
@@ -99,7 +73,7 @@ function statusFor(direction: "EXPENSE" | "RECEIVABLE", isPlanned: boolean) {
 @Injectable()
 export class LinkedTransactionsService {
   async recordInvestment(db: LedgerClient, input: RecordInvestmentInput): Promise<void> {
-    const categoryId = await this.ensureCategory(db, input.userId, "INVESTMENTS", input.locale);
+    const categoryId = await ensureSystemCategory(db, input.userId, "INVESTMENTS", input.locale);
     await db.transaction.create({
       data: {
         userId: input.userId,
@@ -136,7 +110,7 @@ export class LinkedTransactionsService {
   async recordMovement(db: LedgerClient, input: RecordMovementInput): Promise<void> {
     const direction = movementCashDirection(input.type);
     if (!direction) return;
-    const categoryId = await this.ensureCategory(
+    const categoryId = await ensureSystemCategory(
       db,
       input.userId,
       direction === "EXPENSE" ? "INVESTMENTS" : "INVESTMENT_WITHDRAWALS",
@@ -187,7 +161,7 @@ export class LinkedTransactionsService {
     const categoryId =
       existing.type === direction
         ? undefined
-        : await this.ensureCategory(
+        : await ensureSystemCategory(
             db,
             input.userId,
             direction === "EXPENSE" ? "INVESTMENTS" : "INVESTMENT_WITHDRAWALS",
@@ -225,7 +199,7 @@ export class LinkedTransactionsService {
    */
   async recordFundDeposit(db: LedgerClient, input: RecordFundDepositInput): Promise<void> {
     if (input.amount === 0) return;
-    const categoryId = await this.ensureCategory(db, input.userId, "FUND_DEPOSITS", input.locale);
+    const categoryId = await ensureSystemCategory(db, input.userId, "FUND_DEPOSITS", input.locale);
     await db.transaction.create({
       data: {
         userId: input.userId,
@@ -279,37 +253,5 @@ export class LinkedTransactionsService {
       where: { userId, fundContribution: { parentId: fundId } },
       data: { title: name },
     });
-  }
-
-  private async ensureCategory(
-    db: LedgerClient,
-    userId: string,
-    kind: SystemCategoryKind,
-    locale: string | undefined,
-  ): Promise<string> {
-    const def = SYSTEM_CATEGORIES[kind];
-    const names = Object.values(def.names);
-    const existing = await db.category.findFirst({
-      where: {
-        userId,
-        type: def.type,
-        OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })),
-      },
-      select: { id: true },
-      orderBy: { createdAt: "asc" },
-    });
-    if (existing) return existing.id;
-
-    const created = await db.category.create({
-      data: {
-        userId,
-        type: def.type,
-        name: def.names[normalizeLocale(locale)],
-        icon: def.icon,
-        color: def.color,
-      },
-      select: { id: true },
-    });
-    return created.id;
   }
 }

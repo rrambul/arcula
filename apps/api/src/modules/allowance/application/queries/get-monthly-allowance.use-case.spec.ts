@@ -12,7 +12,9 @@ describe("GetMonthlyAllowanceUseCase", () => {
   let dao: jest.Mocked<IMonthlyAllowanceDao>;
   const userId = "user-1";
 
+  // September 2026 unless said otherwise: the month most tests ask about.
   const txn = (over: Partial<AllowanceTransactionRow>): AllowanceTransactionRow => ({
+    date: new Date("2026-09-15T00:00:00Z"),
     type: "EXPENSE",
     amount: 0,
     status: "PAID",
@@ -25,6 +27,9 @@ describe("GetMonthlyAllowanceUseCase", () => {
   const income = (amount: number) => txn({ type: "RECEIVABLE", amount });
   const variable = (amount: number, over: Partial<AllowanceTransactionRow> = {}) =>
     txn({ amount, ...over });
+  const on = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  /** A DAO sum for one month (September 2026 unless said otherwise). */
+  const inMonth = (amount: number, month = "2026-09") => [{ month, amount }];
   const budget = (
     over: Partial<AllowanceBudgetGroupRow> & { id: string },
   ): AllowanceBudgetGroupRow => ({
@@ -41,8 +46,8 @@ describe("GetMonthlyAllowanceUseCase", () => {
       listGoalsWithDeadline: jest.fn().mockResolvedValue([]),
       listMonthlyTargetOverrides: jest.fn().mockResolvedValue([]),
       listUnlinkedTransactions: jest.fn().mockResolvedValue([]),
-      sumInvested: jest.fn().mockResolvedValue(0),
-      sumGoalDeposits: jest.fn().mockResolvedValue(0),
+      sumInvestedByMonth: jest.fn().mockResolvedValue([]),
+      sumGoalDepositsByMonth: jest.fn().mockResolvedValue([]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -57,7 +62,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
   it("claims what was invested through the investments themselves, never through the transactions they wrote", async () => {
     // The DAO already leaves the linked rows out; what it hands over is spending.
     dao.listUnlinkedTransactions.mockResolvedValue([income(10000), variable(300)]);
-    dao.sumInvested.mockResolvedValue(2500);
+    dao.sumInvestedByMonth.mockResolvedValue(inMonth(2500));
 
     const result = await useCase.execute(userId, "2026-09");
 
@@ -83,7 +88,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
       // Money spent *from* a goal — not a deposit.
       txn({ amount: 100, fundId: "f1" }),
     ]);
-    dao.sumGoalDeposits.mockResolvedValue(400);
+    dao.sumGoalDepositsByMonth.mockResolvedValue(inMonth(400));
 
     const result = await useCase.execute(userId, "2026-09");
 
@@ -100,9 +105,9 @@ describe("GetMonthlyAllowanceUseCase", () => {
       start: new Date("2026-09-01T00:00:00.000Z"),
       end: new Date("2026-09-30T23:59:59.999Z"),
     };
-    expect(dao.listUnlinkedTransactions).toHaveBeenCalledWith(userId, september);
-    expect(dao.sumInvested).toHaveBeenCalledWith(userId, september);
-    expect(dao.sumGoalDeposits).toHaveBeenCalledWith(userId, september);
+    expect(dao.listUnlinkedTransactions).toHaveBeenCalledWith(userId, [september]);
+    expect(dao.sumInvestedByMonth).toHaveBeenCalledWith(userId, [september]);
+    expect(dao.sumGoalDepositsByMonth).toHaveBeenCalledWith(userId, [september]);
   });
 
   it("claims the aporte off the top and burns the rest down with variable spend", async () => {
@@ -153,7 +158,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
   it("reserves what was actually invested when it overshoots the floor", async () => {
     dao.listUnlinkedTransactions.mockResolvedValue([income(10000)]);
     dao.listReservingBudgetGroups.mockResolvedValue([budget({ id: "bg1", monthlyTarget: 2000 })]);
-    dao.sumInvested.mockResolvedValue(3500);
+    dao.sumInvestedByMonth.mockResolvedValue(inMonth(3500));
 
     const result = await useCase.execute(userId, "2026-09");
 
@@ -265,7 +270,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
     it("reports zero stretch everywhere when no budget sets one", async () => {
       dao.listUnlinkedTransactions.mockResolvedValue([income(10000)]);
       dao.listReservingBudgetGroups.mockResolvedValue([budget({ id: "bg1", monthlyTarget: 1000 })]);
-      dao.sumInvested.mockResolvedValue(1500);
+      dao.sumInvestedByMonth.mockResolvedValue(inMonth(1500));
 
       const result = await useCase.execute(userId, "2026-09");
 
@@ -280,7 +285,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
         budget({ id: "bg1", monthlyTarget: 2000, stretchTarget: 1500 }),
         budget({ id: "bg2", monthlyTarget: 500, stretchTarget: 500 }),
       ]);
-      dao.sumInvested.mockResolvedValue(2800);
+      dao.sumInvestedByMonth.mockResolvedValue(inMonth(2800));
 
       const result = await useCase.execute(userId, "2026-09");
 
@@ -300,7 +305,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
       dao.listReservingBudgetGroups.mockResolvedValue([
         budget({ id: "bg1", monthlyTarget: 2000, stretchTarget: 1000 }),
       ]);
-      dao.sumInvested.mockResolvedValue(1200);
+      dao.sumInvestedByMonth.mockResolvedValue(inMonth(1200));
 
       const result = await useCase.execute(userId, "2026-09");
 
@@ -337,7 +342,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
       dao.listReservingBudgetGroups.mockResolvedValue([
         budget({ id: "bg1", monthlyTarget: 2000, stretchTarget: 1000 }),
       ]);
-      dao.sumInvested.mockResolvedValue(3400);
+      dao.sumInvestedByMonth.mockResolvedValue(inMonth(3400));
 
       const result = await useCase.execute(userId, "2026-09");
 
@@ -350,7 +355,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
       dao.listReservingBudgetGroups.mockResolvedValue([
         budget({ id: "bg1", monthlyTarget: 1000, incomePct: 20, stretchTarget: 2000 }),
       ]);
-      dao.sumInvested.mockResolvedValue(2500);
+      dao.sumInvestedByMonth.mockResolvedValue(inMonth(2500));
 
       const result = await useCase.execute(userId, "2026-09");
 
@@ -438,7 +443,9 @@ describe("GetMonthlyAllowanceUseCase", () => {
   });
 
   it("gives a past month no days left and no pace", async () => {
-    dao.listUnlinkedTransactions.mockResolvedValue([income(1000)]);
+    dao.listUnlinkedTransactions.mockResolvedValue([
+      txn({ type: "RECEIVABLE", amount: 1000, date: on("2020-01-10") }),
+    ]);
 
     const result = await useCase.execute(userId, "2020-01");
 
@@ -447,7 +454,9 @@ describe("GetMonthlyAllowanceUseCase", () => {
   });
 
   it("gives a future month its whole length and paces across it", async () => {
-    dao.listUnlinkedTransactions.mockResolvedValue([income(3100)]);
+    dao.listUnlinkedTransactions.mockResolvedValue([
+      txn({ type: "RECEIVABLE", amount: 3100, date: on("2099-01-10") }),
+    ]);
 
     const result = await useCase.execute(userId, "2099-01");
 
@@ -457,9 +466,10 @@ describe("GetMonthlyAllowanceUseCase", () => {
 
   describe("several months at once", () => {
     it("answers every month asked for, in order", async () => {
-      dao.listUnlinkedTransactions
-        .mockResolvedValueOnce([income(10000)])
-        .mockResolvedValueOnce([income(8000)]);
+      dao.listUnlinkedTransactions.mockResolvedValue([
+        txn({ type: "RECEIVABLE", amount: 8000, date: on("2026-10-01") }),
+        income(10000),
+      ]);
 
       const results = await useCase.executeMany(userId, ["2026-09", "2026-10"]);
 
@@ -468,7 +478,7 @@ describe("GetMonthlyAllowanceUseCase", () => {
       expect(results[1]!.allowance).toBe(8000);
     });
 
-    it("looks the budgets, goals and overrides up once, not once per month", async () => {
+    it("reads every table once for all the months, not once per month", async () => {
       dao.listUnlinkedTransactions.mockResolvedValue([income(1000)]);
 
       await useCase.executeMany(userId, ["2026-09", "2026-10", "2026-11"]);
@@ -481,10 +491,41 @@ describe("GetMonthlyAllowanceUseCase", () => {
         "2026-10",
         "2026-11",
       ]);
-      // Only the genuinely month-scoped reads repeat.
-      expect(dao.listUnlinkedTransactions).toHaveBeenCalledTimes(3);
-      expect(dao.sumInvested).toHaveBeenCalledTimes(3);
-      expect(dao.sumGoalDeposits).toHaveBeenCalledTimes(3);
+      const ranges = [
+        { start: on("2026-09-01"), end: new Date("2026-09-30T23:59:59.999Z") },
+        { start: on("2026-10-01"), end: new Date("2026-10-31T23:59:59.999Z") },
+        { start: on("2026-11-01"), end: new Date("2026-11-30T23:59:59.999Z") },
+      ];
+      expect(dao.listUnlinkedTransactions).toHaveBeenCalledTimes(1);
+      expect(dao.listUnlinkedTransactions).toHaveBeenCalledWith(userId, ranges);
+      expect(dao.sumInvestedByMonth).toHaveBeenCalledTimes(1);
+      expect(dao.sumInvestedByMonth).toHaveBeenCalledWith(userId, ranges);
+      expect(dao.sumGoalDepositsByMonth).toHaveBeenCalledTimes(1);
+      expect(dao.sumGoalDepositsByMonth).toHaveBeenCalledWith(userId, ranges);
+    });
+
+    it("puts each row and each sum in its own UTC month, month-boundary days included", async () => {
+      dao.listUnlinkedTransactions.mockResolvedValue([
+        txn({ type: "RECEIVABLE", amount: 5000, date: on("2026-09-30") }),
+        txn({ type: "RECEIVABLE", amount: 7000, date: on("2026-10-01") }),
+        variable(100, { date: on("2026-10-31") }),
+      ]);
+      dao.sumInvestedByMonth.mockResolvedValue([
+        { month: "2026-10", amount: 700 },
+        { month: "2026-09", amount: 500 },
+      ]);
+      dao.sumGoalDepositsByMonth.mockResolvedValue(inMonth(250, "2026-10"));
+
+      const [sep, oct] = await useCase.executeMany(userId, ["2026-09", "2026-10"]);
+
+      expect(sep).toMatchObject({ expectedIncome: 5000, variableSpent: 0, invested: 500 });
+      expect(sep!.goalDeposited).toBe(0);
+      expect(oct).toMatchObject({
+        expectedIncome: 7000,
+        variableSpent: 100,
+        invested: 700,
+        goalDeposited: 250,
+      });
     });
 
     it("starts the month reads without waiting for the budgets, goals and overrides", async () => {
@@ -498,9 +539,9 @@ describe("GetMonthlyAllowanceUseCase", () => {
       const pending = useCase.executeMany(userId, ["2026-09", "2026-10"]);
       await Promise.resolve();
 
-      expect(dao.listUnlinkedTransactions).toHaveBeenCalledTimes(2);
-      expect(dao.sumInvested).toHaveBeenCalledTimes(2);
-      expect(dao.sumGoalDeposits).toHaveBeenCalledTimes(2);
+      expect(dao.listUnlinkedTransactions).toHaveBeenCalledTimes(1);
+      expect(dao.sumInvestedByMonth).toHaveBeenCalledTimes(1);
+      expect(dao.sumGoalDepositsByMonth).toHaveBeenCalledTimes(1);
       releaseBudgets([]);
       await expect(pending).resolves.toHaveLength(2);
     });

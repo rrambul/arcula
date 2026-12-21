@@ -1,5 +1,17 @@
 import type { BudgetGroupSource, TransactionStatus, TransactionType } from "@arcula/database";
 
+/** A date window, both ends included. */
+export interface DateRange {
+  start: Date;
+  end: Date;
+}
+
+/** A sum for one UTC calendar month (`YYYY-MM`). */
+export interface MonthAmount {
+  month: string;
+  amount: number;
+}
+
 /** An INVESTMENTS or FUND_DEPOSITS budget, as the allowance resolves its floor. Decimals already numbers. */
 export interface AllowanceBudgetGroupRow {
   id: string;
@@ -29,6 +41,8 @@ export interface MonthlyTargetOverrideRow {
 
 /** One of the month's transactions, with the links that put it in a bucket. Decimals already numbers. */
 export interface AllowanceTransactionRow {
+  /** Date-only (UTC midnight): `toUtcMonth` names its month. */
+  date: Date;
   type: TransactionType;
   amount: number;
   status: TransactionStatus;
@@ -50,20 +64,21 @@ export interface IMonthlyAllowanceDao {
   /** The target overrides for the given months, in one query. */
   listMonthlyTargetOverrides(userId: string, months: string[]): Promise<MonthlyTargetOverrideRow[]>;
   /**
-   * The range's transactions, leaving out the one an investment, an aporte, a
+   * The ranges' transactions, leaving out the one an investment, an aporte, a
    * resgate or a goal deposit wrote, income or expense: the money out is
-   * claimed through `sumInvested` and `sumGoalDeposits`, which read the
-   * investments and the goals themselves, and money back from a resgate is
-   * not income to size a share-of-income budget or the safety margin by.
+   * claimed through `sumInvestedByMonth` and `sumGoalDepositsByMonth`, which
+   * read the investments and the goals themselves, and money back from a
+   * resgate is not income to size a share-of-income budget or the safety
+   * margin by. One query for every range.
    */
   listUnlinkedTransactions(
     userId: string,
-    range: { start: Date; end: Date },
+    ranges: readonly DateRange[],
   ): Promise<AllowanceTransactionRow[]>;
-  /** Money invested in the range: new positions plus aportes, planned rows left out. */
-  sumInvested(userId: string, range: { start: Date; end: Date }): Promise<number>;
-  /** Money put into goals in the range: opening amounts plus deposits, planned rows left out. */
-  sumGoalDeposits(userId: string, range: { start: Date; end: Date }): Promise<number>;
+  /** Money invested per UTC month of the ranges: new positions plus aportes, planned rows left out. */
+  sumInvestedByMonth(userId: string, ranges: readonly DateRange[]): Promise<MonthAmount[]>;
+  /** Money put into goals per UTC month of the ranges: opening amounts plus deposits, planned rows left out. */
+  sumGoalDepositsByMonth(userId: string, ranges: readonly DateRange[]): Promise<MonthAmount[]>;
 }
 
 export const MONTHLY_ALLOWANCE_DAO = Symbol("IMonthlyAllowanceDao");

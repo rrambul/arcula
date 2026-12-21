@@ -45,6 +45,19 @@ describe("GoogleApisDriveGateway", () => {
     ).toBe(false);
   });
 
+  it("refuses to talk to Google without the OAuth client, instead of sending an empty one", async () => {
+    const unconfigured = new GoogleApisDriveGateway(configWith({ ...ENV, GOOGLE_CLIENT_ID: "" }));
+
+    expect(() => unconfigured.buildAuthUrl("state")).toThrow("Google Drive sync is not configured");
+    await expect(unconfigured.exchangeCode("code")).rejects.toThrow(
+      "Google Drive sync is not configured",
+    );
+    await expect(unconfigured.getAccessToken("refresh")).rejects.toThrow(
+      "Google Drive sync is not configured",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("asks for offline access to drive.file and the email, with the state", () => {
     const url = new URL(gateway.buildAuthUrl("the-state"));
     expect(url.origin + url.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
