@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NotificationBell } from "./notification-bell";
 
 const { mockPush } = vi.hoisted(() => ({ mockPush: vi.fn() }));
@@ -40,51 +41,57 @@ beforeEach(() => {
 });
 
 describe("NotificationBell", () => {
-  it("shows the empty state when there are no notifications", () => {
+  it("shows the empty state when there are no notifications", async () => {
+    const user = userEvent.setup();
     render(<NotificationBell />);
-    fireEvent.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button"));
     expect(screen.getByText("You're all caught up.")).toBeInTheDocument();
   });
 
-  it("shows a count badge and lists notifications when opened", () => {
+  it("shows a count badge and lists notifications when opened", async () => {
+    const user = userEvent.setup();
     stub(notifs);
     render(<NotificationBell />);
     expect(screen.getByText("2")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button"));
     expect(screen.getByText("testMsgA")).toBeInTheDocument();
     expect(screen.getByText("testMsgB")).toBeInTheDocument();
   });
 
-  it("navigates to the notification href and closes on click", () => {
+  it("navigates to the notification href and closes on click", async () => {
+    const user = userEvent.setup();
     stub(notifs);
     render(<NotificationBell />);
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("testMsgA"));
+    await user.click(screen.getByRole("button"));
+    await user.click(screen.getByText("testMsgA"));
     expect(mockPush).toHaveBeenCalledWith("/credit-cards");
     expect(screen.queryByText("testMsgB")).not.toBeInTheDocument();
   });
 
-  it("dismisses a single notification via its dismiss button", () => {
+  it("dismisses a single notification via its dismiss button", async () => {
+    const user = userEvent.setup();
     stub(notifs);
     render(<NotificationBell />);
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getAllByLabelText("Dismiss")[0]!);
+    await user.click(screen.getByRole("button"));
+    await user.click(screen.getAllByLabelText("Dismiss")[0]!);
     expect(dismiss).toHaveBeenCalledWith("sigA");
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("dismisses every notification via clear all", () => {
+  it("dismisses every notification via clear all", async () => {
+    const user = userEvent.setup();
     stub(notifs);
     render(<NotificationBell />);
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("Clear all"));
+    await user.click(screen.getByRole("button"));
+    await user.click(screen.getByText("Clear all"));
     expect(dismiss).toHaveBeenCalledWith("sigA");
     expect(dismiss).toHaveBeenCalledWith("sigB");
   });
 
-  it("hides clear all when there are no notifications", () => {
+  it("hides clear all when there are no notifications", async () => {
+    const user = userEvent.setup();
     render(<NotificationBell />);
-    fireEvent.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button"));
     expect(screen.queryByText("Clear all")).not.toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render as rtlRender, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@/test-utils";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { OnboardingWizard } from "./onboarding-wizard";
@@ -52,11 +53,12 @@ beforeEach(() => {
 
 describe("OnboardingWizard", () => {
   it("walks through the steps and completes onboarding", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
 
     // Step 1 — profile
     expect(screen.getByText("Welcome to Arcula")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Continue"));
+    await user.click(screen.getByText("Continue"));
     await waitFor(() =>
       expect(updateProfile.mutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ currency: "BRL" }),
@@ -65,12 +67,12 @@ describe("OnboardingWizard", () => {
 
     // Step 2 — starter categories
     expect(await screen.findByText("Start with some categories")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Add starter categories"));
+    await user.click(screen.getByText("Add starter categories"));
     await waitFor(() => expect(seedCategories.mutateAsync).toHaveBeenCalled());
 
     // Step 3 — finish
     expect(await screen.findByText("You're all set")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Go to dashboard"));
+    await user.click(screen.getByText("Go to dashboard"));
     await waitFor(() =>
       expect(updateProfile.mutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ onboardedAt: expect.any(Date) }),
@@ -80,9 +82,10 @@ describe("OnboardingWizard", () => {
   });
 
   it("moves on with the suggested categories without seeding them here", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
-    fireEvent.click(await screen.findByText("Use the suggested ones"));
+    await user.click(screen.getByText("Continue"));
+    await user.click(await screen.findByText("Use the suggested ones"));
     expect(await screen.findByText("You're all set")).toBeInTheDocument();
     expect(seedCategories.mutateAsync).not.toHaveBeenCalled();
   });
@@ -103,10 +106,11 @@ describe("OnboardingWizard", () => {
   });
 
   it("finishes onboarding straight into the new-transaction form", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
-    fireEvent.click(await screen.findByText("Use the suggested ones"));
-    fireEvent.click(await screen.findByText("Add my first transaction"));
+    await user.click(screen.getByText("Continue"));
+    await user.click(await screen.findByText("Use the suggested ones"));
+    await user.click(await screen.findByText("Add my first transaction"));
     await waitFor(() =>
       expect(updateProfile.mutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ onboardedAt: expect.any(Date) }),
@@ -116,29 +120,32 @@ describe("OnboardingWizard", () => {
   });
 
   it("finishes onboarding into the budgets page", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
-    fireEvent.click(await screen.findByText("Use the suggested ones"));
-    fireEvent.click(await screen.findByText("Set up a budget"));
+    await user.click(screen.getByText("Continue"));
+    await user.click(await screen.findByText("Use the suggested ones"));
+    await user.click(await screen.findByText("Set up a budget"));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/budget-groups"));
   });
 
   // A failed save is caught (no unhandled rejection), the global mutation
   // handler shows the error, and the user stays on the step to retry.
   it("stays on the profile step when saving the profile fails", async () => {
+    const user = userEvent.setup();
     updateProfile.mutateAsync.mockRejectedValueOnce(new Error("boom"));
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
+    await user.click(screen.getByText("Continue"));
     await waitFor(() => expect(updateProfile.mutateAsync).toHaveBeenCalled());
     expect(screen.getByText("Welcome to Arcula")).toBeInTheDocument();
     expect(screen.queryByText("Start with some categories")).not.toBeInTheDocument();
   });
 
   it("stays on the categories step when adding them fails", async () => {
+    const user = userEvent.setup();
     seedCategories.mutateAsync.mockRejectedValueOnce(new Error("boom"));
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
-    fireEvent.click(await screen.findByText("Add starter categories"));
+    await user.click(screen.getByText("Continue"));
+    await user.click(await screen.findByText("Add starter categories"));
     await waitFor(() => expect(seedCategories.mutateAsync).toHaveBeenCalled());
     // The button is usable again for a retry.
     await waitFor(() =>
@@ -148,31 +155,34 @@ describe("OnboardingWizard", () => {
   });
 
   it("does not leave onboarding when marking it finished fails", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
-    fireEvent.click(await screen.findByText("Use the suggested ones"));
+    await user.click(screen.getByText("Continue"));
+    await user.click(await screen.findByText("Use the suggested ones"));
     updateProfile.mutateAsync.mockRejectedValueOnce(new Error("boom"));
-    fireEvent.click(await screen.findByText("Go to dashboard"));
+    await user.click(await screen.findByText("Go to dashboard"));
     await waitFor(() => expect(updateProfile.mutateAsync).toHaveBeenCalledTimes(2));
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it("finishes onboarding into the income form, the first thing the dashboard needs", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
-    fireEvent.click(await screen.findByText("Use the suggested ones"));
-    fireEvent.click(await screen.findByText("Add this month's income"));
+    await user.click(screen.getByText("Continue"));
+    await user.click(await screen.findByText("Use the suggested ones"));
+    await user.click(await screen.findByText("Add this month's income"));
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith("/transactions?new=1&type=income"),
     );
   });
 
   it("shows the empty-name error in the app's words, not Zod's", async () => {
+    const user = userEvent.setup();
     mockUseProfile.mockReturnValue({
       data: { displayName: "", currency: "BRL", onboardedAt: null },
     } as never);
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
+    await user.click(screen.getByText("Continue"));
     const error = await screen.findByText("Tell us what to call you");
     expect(screen.getByLabelText("Your name")).toHaveAttribute("aria-describedby", error.id);
     expect(screen.queryByText(/String must contain/)).not.toBeInTheDocument();
@@ -180,34 +190,38 @@ describe("OnboardingWizard", () => {
   });
 
   it("goes back a step", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Continue"));
+    await user.click(screen.getByText("Continue"));
     expect(await screen.findByText("Start with some categories")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByText("Welcome to Arcula")).toBeInTheDocument();
   });
 
   it("moves focus to the new step's title and reports progress", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
     const progress = screen.getByRole("progressbar");
     expect(progress).toHaveAttribute("aria-valuenow", "1");
-    fireEvent.click(screen.getByText("Continue"));
+    await user.click(screen.getByText("Continue"));
     const title = await screen.findByRole("heading", { name: "Start with some categories" });
     await waitFor(() => expect(title).toHaveFocus());
     expect(progress).toHaveAttribute("aria-valuenow", "2");
     expect(progress).toHaveAttribute("aria-valuetext", "Step 2 of 3");
   });
 
-  it("lets a user signed in with the wrong account sign out", () => {
+  it("lets a user signed in with the wrong account sign out", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(signOutAndLeave).toHaveBeenCalled();
   });
 
   it("lists the starter expenses and income apart", async () => {
+    const user = userEvent.setup();
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByText("Continue"));
+    await user.click(screen.getByText("Continue"));
     expect(await screen.findByRole("list", { name: "Expenses" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Income" })).toBeInTheDocument();
   });
