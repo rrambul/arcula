@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { InstallmentSummaryCard } from "./installment-summary-card";
 import { CardInstallments } from "./card-installments";
 import {
   makeInstallmentPurchase,
+  renderWithUser,
   useQueryErrorStub,
   useQueryLoadingStub,
   useQueryStub,
@@ -77,13 +78,13 @@ describe("InstallmentSummaryCard", () => {
     expect(screen.queryByText("Laptop")).not.toBeInTheDocument();
   });
 
-  it("says a failed load failed, with a retry, never that there is nothing", () => {
+  it("says a failed load failed, with a retry, never that there is nothing", async () => {
     const stub = useQueryErrorStub("boom");
     mockUse.mockReturnValue(stub as any);
-    render(<InstallmentSummaryCard />);
+    const { user } = renderWithUser(<InstallmentSummaryCard />);
     expect(screen.getByText("Couldn't load your installment purchases.")).toBeInTheDocument();
     expect(screen.queryByText(/No installment/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -103,11 +104,11 @@ describe("CardInstallments", () => {
     expect(screen.queryByText("Course")).not.toBeInTheDocument();
   });
 
-  it("says when the card carries none, and offers a purchase already on it", () => {
+  it("says when the card carries none, and offers a purchase already on it", async () => {
     const onCreate = vi.fn();
-    render(<CardInstallments creditCardId="other" onCreate={onCreate} />);
+    const { user } = renderWithUser(<CardInstallments creditCardId="other" onCreate={onCreate} />);
     expect(screen.getByText("No installment purchase on this card.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "New installment purchase" }));
+    await user.click(screen.getByRole("button", { name: "New installment purchase" }));
     expect(onCreate).toHaveBeenCalled();
   });
 
@@ -120,6 +121,7 @@ describe("CardInstallments", () => {
   it("shows a placeholder while loading", () => {
     mockUse.mockReturnValue(useQueryLoadingStub() as any);
     const { container } = render(<CardInstallments creditCardId="nu" onCreate={vi.fn()} />);
+    // No accessible handle: the loading Skeleton is a bare div with no role or label.
     expect(container.querySelector("[class*='animate-pulse']")).toBeInTheDocument();
   });
 });

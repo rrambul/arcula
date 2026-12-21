@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PasswordInput } from "./password-input";
 
 describe("PasswordInput", () => {
-  it("hides the password until the button is pressed, and says so with aria-pressed", () => {
+  it("hides the password until the button is pressed, and says so with aria-pressed", async () => {
+    const user = userEvent.setup();
     render(
       <>
         <label htmlFor="pw">Password</label>
@@ -18,11 +20,11 @@ describe("PasswordInput", () => {
     expect(toggle).toHaveAttribute("aria-controls", "pw");
     expect(toggle).toHaveAttribute("type", "button");
 
-    fireEvent.click(toggle);
+    await user.click(toggle);
     expect(input).toHaveAttribute("type", "text");
     expect(toggle).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(toggle);
+    await user.click(toggle);
     expect(input).toHaveAttribute("type", "password");
   });
 

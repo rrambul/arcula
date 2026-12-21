@@ -54,7 +54,9 @@ describe("HealthScoreCard", () => {
   it("shows a loading state while fetching", () => {
     mockUseHealthScore.mockReturnValue(ai({ isFetching: true }));
     render(<HealthScoreCard />);
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Generating… this takes a few seconds.");
+    expect(status.parentElement).toHaveAttribute("aria-busy", "true");
   });
 
   it("shows an error state with retry", () => {

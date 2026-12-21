@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { GoogleDriveStatus } from "@arcula/shared-types";
 import { useQueryStub, useQueryLoadingStub, useQueryErrorStub } from "@/test-utils";
 import { GoogleDriveSection } from "./google-drive-section";
@@ -55,7 +56,8 @@ beforeEach(() => {
 });
 
 describe("GoogleDriveSection", () => {
-  it("shows a skeleton while loading and a retry on error", () => {
+  it("shows a skeleton while loading and a retry on error", async () => {
+    const user = userEvent.setup();
     mockStatus.mockReturnValue(useQueryLoadingStub() as any);
     const { rerender } = render(<GoogleDriveSection />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -63,7 +65,7 @@ describe("GoogleDriveSection", () => {
     const errorStub = useQueryErrorStub("down");
     mockStatus.mockReturnValue(errorStub as any);
     rerender(<GoogleDriveSection />);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(errorStub.refetch).toHaveBeenCalled();
   });
 
@@ -73,13 +75,14 @@ describe("GoogleDriveSection", () => {
     expect(screen.getByText("Google Drive sync is not set up on this server.")).toBeInTheDocument();
   });
 
-  it("sends the browser to Google's consent screen", () => {
+  it("sends the browser to Google's consent screen", async () => {
+    const user = userEvent.setup();
     mockStatus.mockReturnValue(useQueryStub(notConnected) as any);
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });
     render(<GoogleDriveSection />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect Google Drive" }));
+    await user.click(screen.getByRole("button", { name: "Connect Google Drive" }));
     const [, options] = stubs.start.mutate.mock.calls[0]!;
     options.onSuccess({ url: "https://accounts.google.com/x" });
 
@@ -114,9 +117,10 @@ describe("GoogleDriveSection", () => {
     );
   });
 
-  it("syncs now and reports how many months it wrote", () => {
+  it("syncs now and reports how many months it wrote", async () => {
+    const user = userEvent.setup();
     render(<GoogleDriveSection />);
-    fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
+    await user.click(screen.getByRole("button", { name: "Sync now" }));
 
     const [, options] = stubs.sync.mutate.mock.calls[0]!;
     options.onSuccess({ synced: 12, remaining: 2 });
@@ -125,9 +129,10 @@ describe("GoogleDriveSection", () => {
     );
   });
 
-  it("turns automatic sync off", () => {
+  it("turns automatic sync off", async () => {
+    const user = userEvent.setup();
     render(<GoogleDriveSection />);
-    fireEvent.click(screen.getByRole("switch", { name: "Automatic sync" }));
+    await user.click(screen.getByRole("switch", { name: "Automatic sync" }));
 
     const [input, options] = stubs.update.mutate.mock.calls[0]!;
     expect(input).toEqual({ autoSync: false });
@@ -135,7 +140,8 @@ describe("GoogleDriveSection", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Automatic sync is off");
   });
 
-  it("asks to connect again when access was revoked, and shows the last error otherwise", () => {
+  it("asks to connect again when access was revoked, and shows the last error otherwise", async () => {
+    const user = userEvent.setup();
     mockStatus.mockReturnValue(
       useQueryStub({ ...connected, status: "REVOKED", lastError: "x" }) as any,
     );
@@ -145,7 +151,7 @@ describe("GoogleDriveSection", () => {
     expect(toggle).toBeDisabled();
     // Revoked access syncs nothing, so the switch does not read as on.
     expect(toggle).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "Connect again" }));
+    await user.click(screen.getByRole("button", { name: "Connect again" }));
     expect(stubs.start.mutate).toHaveBeenCalled();
 
     mockStatus.mockReturnValue(useQueryStub({ ...connected, lastError: "HTTP 500" }) as any);
@@ -171,13 +177,14 @@ describe("GoogleDriveSection", () => {
     expect(screen.getByRole("note")).toHaveTextContent(/changes you make in them are lost/);
   });
 
-  it("confirms before disconnecting", () => {
+  it("confirms before disconnecting", async () => {
+    const user = userEvent.setup();
     render(<GoogleDriveSection />);
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Disconnect Google Drive?")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
+    await user.click(within(dialog).getByRole("button", { name: "Disconnect" }));
     const [, options] = stubs.disconnect.mutate.mock.calls[0]!;
     act(() => {
       options.onSuccess();
@@ -187,10 +194,11 @@ describe("GoogleDriveSection", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("closes the dialog on Cancel without disconnecting", () => {
+  it("closes the dialog on Cancel without disconnecting", async () => {
+    const user = userEvent.setup();
     render(<GoogleDriveSection />);
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(stubs.disconnect.mutate).not.toHaveBeenCalled();
   });

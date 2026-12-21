@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useQueryStub, useQueryLoadingStub } from "@/test-utils";
 import type { AiStatus } from "../api/use-ai-status";
 
@@ -27,12 +28,13 @@ beforeEach(() => {
 });
 
 describe("AiDataNotice", () => {
-  it("says where the data goes, once, for a local server", () => {
+  it("says where the data goes, once, for a local server", async () => {
+    const user = userEvent.setup();
     mockStatus.mockReturnValue(useQueryStub(status()) as never);
     const { unmount } = render(<AiDataNotice />);
     expect(screen.getByText("Before you use the AI features")).toBeInTheDocument();
     expect(screen.getByText(/runs on ollama:11434, on your own network/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    await user.click(screen.getByRole("button", { name: "Got it" }));
     expect(screen.queryByText("Before you use the AI features")).not.toBeInTheDocument();
     unmount();
 

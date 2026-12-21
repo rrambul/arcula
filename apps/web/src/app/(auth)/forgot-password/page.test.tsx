@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { requestPasswordReset } from "@/lib/auth/auth-api";
 import { useAuthStatus } from "@/lib/auth/use-auth-status";
 import { useQueryLoadingStub, useQueryStub } from "@/test-utils";
 import ForgotPasswordPage from "./page";
 import { apiError, makeAuthStatus } from "../auth-test-helpers";
+
+type User = ReturnType<typeof userEvent.setup>;
 
 const { search } = vi.hoisted(() => ({ search: { value: "" } }));
 vi.mock("next/navigation", () => ({
@@ -16,9 +19,9 @@ vi.mock("@/lib/auth/use-auth-status", () => ({ useAuthStatus: vi.fn() }));
 const mockRequestReset = vi.mocked(requestPasswordReset);
 const mockUseAuthStatus = vi.mocked(useAuthStatus);
 
-function send(email: string) {
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
-  fireEvent.submit(screen.getByRole("button", { name: "Send reset link" }).closest("form")!);
+async function send(user: User, email: string) {
+  await user.type(screen.getByLabelText("Email"), email);
+  await user.click(screen.getByRole("button", { name: "Send reset link" }));
 }
 
 describe("ForgotPasswordPage", () => {
@@ -29,10 +32,11 @@ describe("ForgotPasswordPage", () => {
   });
 
   it("sends the reset link in the UI's language and says so in the heading, with the address", async () => {
+    const user = userEvent.setup();
     mockRequestReset.mockResolvedValue(undefined);
     render(<ForgotPasswordPage />);
 
-    send("a@b.co");
+    await send(user, "a@b.co");
 
     const heading = await screen.findByRole("heading", { name: "Check your email" });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -42,24 +46,26 @@ describe("ForgotPasswordPage", () => {
   });
 
   it("resends the link, or goes back to the form for another address", async () => {
+    const user = userEvent.setup();
     mockRequestReset.mockResolvedValue(undefined);
     render(<ForgotPasswordPage />);
-    send("a@b.co");
+    await send(user, "a@b.co");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Resend email" }));
+    await user.click(await screen.findByRole("button", { name: "Resend email" }));
     expect(await screen.findByText("Sent again. Check your inbox.")).toBeInTheDocument();
     expect(mockRequestReset).toHaveBeenCalledTimes(2);
     expect(mockRequestReset).toHaveBeenLastCalledWith("a@b.co", "en");
 
-    fireEvent.click(screen.getByRole("button", { name: "Use another email" }));
+    await user.click(screen.getByRole("button", { name: "Use another email" }));
     expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 
   it("translates the server's error and keeps the form", async () => {
+    const user = userEvent.setup();
     mockRequestReset.mockRejectedValue(apiError(429, "Too Many Requests"));
     render(<ForgotPasswordPage />);
 
-    send("a@b.co");
+    await send(user, "a@b.co");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts in a row.");
     expect(screen.queryByText("Too Many Requests")).not.toBeInTheDocument();
@@ -68,9 +74,10 @@ describe("ForgotPasswordPage", () => {
   });
 
   it("checks the e-mail before sending", async () => {
+    const user = userEvent.setup();
     render(<ForgotPasswordPage />);
 
-    send("nope");
+    await send(user, "nope");
 
     expect(await screen.findByText("Enter a valid email, like you@example.com.")).toHaveAttribute(
       "id",

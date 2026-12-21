@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { renderWithUser } from "@/test-utils";
 import type { ProposedAction } from "@arcula/shared-types";
 import { toast } from "sonner";
 import { ActionConfirmCard } from "./action-confirm-card";
@@ -60,24 +61,26 @@ describe("ActionConfirmCard", () => {
   });
 
   it("sends only the action id when confirming", async () => {
-    render(<ActionConfirmCard action={makeAction()} />);
-    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+    const { user } = renderWithUser(<ActionConfirmCard action={makeAction()} />);
+    await user.click(screen.getByRole("button", { name: /confirm/i }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith("action-1"));
   });
 
   it("hands the server's answer to onDecided, so the card can become a receipt", async () => {
     const onDecided = vi.fn();
-    render(<ActionConfirmCard action={makeAction()} onDecided={onDecided} />);
-    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+    const { user } = renderWithUser(
+      <ActionConfirmCard action={makeAction()} onDecided={onDecided} />,
+    );
+    await user.click(screen.getByRole("button", { name: /confirm/i }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith({ status: "CONFIRMED" }));
 
-    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+    await user.click(screen.getByRole("button", { name: /dismiss/i }));
     await waitFor(() => expect(onDecided).toHaveBeenLastCalledWith({ status: "REJECTED" }));
   });
 
   it("dismisses without writing anything", async () => {
-    render(<ActionConfirmCard action={makeAction()} />);
-    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+    const { user } = renderWithUser(<ActionConfirmCard action={makeAction()} />);
+    await user.click(screen.getByRole("button", { name: /dismiss/i }));
     await waitFor(() => expect(mockReject).toHaveBeenCalledWith("action-1"));
     expect(mockConfirm).not.toHaveBeenCalled();
   });
@@ -131,8 +134,8 @@ describe("ActionConfirmCard", () => {
   it("shows exactly one error message when confirming fails", async () => {
     // The hook opts out of the global toast, so this card's message is the only one.
     mockConfirm.mockRejectedValue(new Error("boom"));
-    render(<ActionConfirmCard action={makeAction()} />);
-    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+    const { user } = renderWithUser(<ActionConfirmCard action={makeAction()} />);
+    await user.click(screen.getByRole("button", { name: /confirm/i }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     expect(toast.error).toHaveBeenCalledWith("That didn't go through. Ask the assistant again.");

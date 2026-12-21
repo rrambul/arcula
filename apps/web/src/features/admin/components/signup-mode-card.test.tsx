@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SignupMode } from "@arcula/shared-types";
 import { useQueryErrorStub, useQueryLoadingStub, useQueryStub } from "@/test-utils";
 import { SignupModeCard } from "./signup-mode-card";
@@ -27,7 +28,8 @@ beforeEach(() => {
 });
 
 describe("SignupModeCard", () => {
-  it("shows a skeleton while loading and a retry on error", () => {
+  it("shows a skeleton while loading and a retry on error", async () => {
+    const user = userEvent.setup();
     vi.mocked(useInstanceSettings).mockReturnValue(useQueryLoadingStub() as any);
     const { rerender } = render(<SignupModeCard />);
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
@@ -36,7 +38,7 @@ describe("SignupModeCard", () => {
     vi.mocked(useInstanceSettings).mockReturnValue(error as any);
     rerender(<SignupModeCard />);
     expect(screen.getByText("Couldn't load the sign-up setting.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(error.refetch).toHaveBeenCalled();
   });
 
@@ -49,10 +51,11 @@ describe("SignupModeCard", () => {
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 
-  it("opens sign-up when asked and confirms it", () => {
+  it("opens sign-up when asked and confirms it", async () => {
+    const user = userEvent.setup();
     stub.mutate.mockImplementation((_v, opts: { onSuccess: () => void }) => opts.onSuccess());
     render(<SignupModeCard />);
-    fireEvent.click(
+    await user.click(
       screen.getByRole("radio", { name: "Anyone with the link to this app can sign up" }),
     );
     expect(stub.mutate).toHaveBeenCalledWith({ signupMode: "OPEN" }, expect.anything());

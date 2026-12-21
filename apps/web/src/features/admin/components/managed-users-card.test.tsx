@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { UserRole } from "@arcula/shared-types";
 import {
   makeManagedUser,
@@ -49,8 +50,8 @@ const caio = makeManagedUser({
   createdAt: "2026-12-05T12:00:00.000Z",
 });
 
-function menuItem(trigger: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "Enter" });
+async function menuItem(user: ReturnType<typeof userEvent.setup>, trigger: string, label: string) {
+  await user.click(screen.getByRole("button", { name: trigger }));
   return screen.getByRole("menuitem", { name: label });
 }
 
@@ -62,7 +63,8 @@ beforeEach(() => {
 });
 
 describe("ManagedUsersCard", () => {
-  it("shows a skeleton while loading, and a retry when the list fails", () => {
+  it("shows a skeleton while loading, and a retry when the list fails", async () => {
+    const user = userEvent.setup();
     vi.mocked(useManagedUsers).mockReturnValue(useQueryLoadingStub() as any);
     const { rerender } = render(<ManagedUsersCard selfId="admin-1" />);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -71,7 +73,7 @@ describe("ManagedUsersCard", () => {
     vi.mocked(useManagedUsers).mockReturnValue(error as any);
     rerender(<ManagedUsersCard selfId="admin-1" />);
     expect(screen.getByText("Couldn't load the users.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(error.refetch).toHaveBeenCalled();
   });
 
@@ -97,19 +99,20 @@ describe("ManagedUsersCard", () => {
     expect(screen.getByRole("button", { name: "Actions for Caio" })).toBeInTheDocument();
   });
 
-  it("makes a member an admin, and an admin a member", () => {
+  it("makes a member an admin, and an admin a member", async () => {
+    const user = userEvent.setup();
     stubs.update.mutate.mockImplementation((_v, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     render(<ManagedUsersCard selfId="admin-1" />);
-    fireEvent.click(menuItem("Actions for Bia", "Make admin"));
+    await user.click(await menuItem(user, "Actions for Bia", "Make admin"));
     expect(stubs.update.mutate).toHaveBeenCalledWith(
       { id: "user-2", data: { role: "ADMIN" } },
       expect.anything(),
     );
     expect(toast.success).toHaveBeenCalledWith("Bia is now an admin");
 
-    fireEvent.click(menuItem("Actions for Caio", "Make member"));
+    await user.click(await menuItem(user, "Actions for Caio", "Make member"));
     expect(stubs.update.mutate).toHaveBeenLastCalledWith(
       { id: "user-3", data: { role: "MEMBER" } },
       expect.anything(),
@@ -118,19 +121,20 @@ describe("ManagedUsersCard", () => {
     stubs.update.mutate.mockReset();
   });
 
-  it("disables an active user and enables a disabled one", () => {
+  it("disables an active user and enables a disabled one", async () => {
+    const user = userEvent.setup();
     stubs.update.mutate.mockImplementation((_v, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     render(<ManagedUsersCard selfId="admin-1" />);
-    fireEvent.click(menuItem("Actions for Bia", "Disable"));
+    await user.click(await menuItem(user, "Actions for Bia", "Disable"));
     expect(stubs.update.mutate).toHaveBeenCalledWith(
       { id: "user-2", data: { disabled: true } },
       expect.anything(),
     );
     expect(toast.success).toHaveBeenCalledWith("Bia can no longer sign in");
 
-    fireEvent.click(menuItem("Actions for Caio", "Enable"));
+    await user.click(await menuItem(user, "Actions for Caio", "Enable"));
     expect(stubs.update.mutate).toHaveBeenLastCalledWith(
       { id: "user-3", data: { disabled: false } },
       expect.anything(),
@@ -139,31 +143,34 @@ describe("ManagedUsersCard", () => {
     stubs.update.mutate.mockReset();
   });
 
-  it("confirms before deleting a user, says all their data goes, then closes", () => {
+  it("confirms before deleting a user, says all their data goes, then closes", async () => {
+    const user = userEvent.setup();
     stubs.remove.mutate.mockImplementation((_v, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     render(<ManagedUsersCard selfId="admin-1" />);
-    fireEvent.click(menuItem("Actions for Bia", "Delete user"));
+    await user.click(await menuItem(user, "Actions for Bia", "Delete user"));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Delete Bia?")).toBeInTheDocument();
     expect(within(dialog).getByText(/bia@example.com and all of its data/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(stubs.remove.mutate).toHaveBeenCalledWith("user-2", expect.anything());
     expect(toast.success).toHaveBeenCalledWith("User deleted");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     stubs.remove.mutate.mockReset();
   });
 
-  it("opens the reset link dialog for the chosen user", () => {
+  it("opens the reset link dialog for the chosen user", async () => {
+    const user = userEvent.setup();
     render(<ManagedUsersCard selfId="admin-1" />);
-    fireEvent.click(menuItem("Actions for Bia", "Make reset link"));
+    await user.click(await menuItem(user, "Actions for Bia", "Make reset link"));
     expect(screen.getByRole("dialog")).toHaveTextContent("Reset link for Bia");
-    fireEvent.click(screen.getByRole("button", { name: "Make link" }));
+    await user.click(screen.getByRole("button", { name: "Make link" }));
     expect(stubs.resetLink.mutate).toHaveBeenCalledWith("user-2");
   });
 
-  it("stacks the users on a phone, with the same actions", () => {
+  it("stacks the users on a phone, with the same actions", async () => {
+    const user = userEvent.setup();
     vi.mocked(useIsMobile).mockReturnValue(true);
     render(<ManagedUsersCard selfId="admin-1" />);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -172,7 +179,7 @@ describe("ManagedUsersCard", () => {
     expect(within(items[0]!).getByText("You")).toBeInTheDocument();
     expect(within(items[1]!).getByText("Joined 11/2/26")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for Sam" })).not.toBeInTheDocument();
-    fireEvent.click(menuItem("Actions for Bia", "Disable"));
+    await user.click(await menuItem(user, "Actions for Bia", "Disable"));
     expect(stubs.update.mutate).toHaveBeenCalledWith(
       { id: "user-2", data: { disabled: true } },
       expect.anything(),

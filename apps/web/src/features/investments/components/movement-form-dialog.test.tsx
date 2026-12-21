@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MovementFormDialog } from "./movement-form-dialog";
 import { MovementType } from "@arcula/shared-types";
-import { makeInvestmentMovement } from "@/test-utils";
+import { makeInvestmentMovement, renderWithUser } from "@/test-utils";
 
 const { add, update } = vi.hoisted(() => ({
   add: { mutate: vi.fn(), isPending: false },
@@ -44,33 +44,34 @@ describe("MovementFormDialog", () => {
   });
 
   it("records a provento and shows the income hint", async () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText("Type"), { target: { value: MovementType.PROVENTO } });
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "120" } });
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.selectOptions(screen.getByLabelText("Type"), MovementType.PROVENTO);
+    await user.type(screen.getByLabelText(/Amount/), "120");
     expect(screen.getByText(/doesn't change your invested total/)).toBeInTheDocument();
-    fireEvent.submit(document.querySelector("form")!);
+    await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(add.mutate).toHaveBeenCalled());
     const [payload] = add.mutate.mock.calls[0]!;
     expect(payload.data).toMatchObject({ amount: 120, type: MovementType.PROVENTO });
   });
 
   it("warns when a resgate exceeds the current total without blocking submit", async () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText("Type"), { target: { value: MovementType.RESGATE } });
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "15000" } });
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.selectOptions(screen.getByLabelText("Type"), MovementType.RESGATE);
+    await user.type(screen.getByLabelText(/Amount/), "15000");
     expect(
       screen.getByText("This withdrawal is larger than the position's current total."),
     ).toBeInTheDocument();
-    fireEvent.submit(document.querySelector("form")!);
+    await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(add.mutate).toHaveBeenCalled());
   });
 
-  it("previews a resgate from the current total and stops the new total at zero", () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText("Type"), { target: { value: MovementType.RESGATE } });
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "2500" } });
+  it("previews a resgate from the current total and stops the new total at zero", async () => {
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.selectOptions(screen.getByLabelText("Type"), MovementType.RESGATE);
+    await user.type(screen.getByLabelText(/Amount/), "2500");
     expect(screen.getByText("R$7500.00")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "15000" } });
+    await user.clear(screen.getByLabelText(/Amount/));
+    await user.type(screen.getByLabelText(/Amount/), "15000");
     expect(screen.getByText("R$0.00")).toBeInTheDocument();
   });
 
@@ -81,27 +82,27 @@ describe("MovementFormDialog", () => {
     expect(screen.getByText(/Saving doesn't change/)).toBeInTheDocument();
   });
 
-  it("shows no new total for a planned movement, which changes nothing yet", () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "500" } });
+  it("shows no new total for a planned movement, which changes nothing yet", async () => {
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.type(screen.getByLabelText(/Amount/), "500");
     expect(screen.getByText("R$10500.00")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Hasn't happened yet (planned)"));
+    await user.click(screen.getByLabelText("Hasn't happened yet (planned)"));
     expect(screen.queryByText("R$10500.00")).not.toBeInTheDocument();
   });
 
   it("can leave an aporte out of the month's transactions", async () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "50" } });
-    fireEvent.click(screen.getByLabelText("Add to this month's transactions"));
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.type(screen.getByLabelText(/Amount/), "50");
+    await user.click(screen.getByLabelText("Add to this month's transactions"));
+    await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(add.mutate).toHaveBeenCalled());
     expect(add.mutate.mock.calls[0]![0].data).toMatchObject({ recordTransaction: false });
   });
 
   it("submits a new aporte movement", async () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "500" } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.type(screen.getByLabelText(/Amount/), "500");
+    await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(add.mutate).toHaveBeenCalled());
     const [payload] = add.mutate.mock.calls[0]!;
     expect(payload).toMatchObject({
@@ -140,30 +141,33 @@ describe("MovementFormDialog", () => {
   });
 
   it("blocks submit and flags the amount when not positive", async () => {
-    render(<MovementFormDialog {...baseProps} />);
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<MovementFormDialog {...baseProps} />);
+    await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() =>
       expect(screen.getByLabelText(/Amount/)).toHaveAttribute("aria-invalid", "true"),
     );
     expect(add.mutate).not.toHaveBeenCalled();
   });
 
-  it("closes via Cancel", () => {
+  it("closes via Cancel", async () => {
     const onOpenChange = vi.fn();
-    render(<MovementFormDialog {...baseProps} onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(
+      <MovementFormDialog {...baseProps} onOpenChange={onOpenChange} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("submits an edit to an existing movement", async () => {
-    render(
+    const { user } = renderWithUser(
       <MovementFormDialog
         {...baseProps}
         movement={makeInvestmentMovement({ id: "m9", amount: 1000 }) as never}
       />,
     );
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "1500" } });
-    fireEvent.submit(document.querySelector("form")!);
+    await user.clear(screen.getByLabelText(/Amount/));
+    await user.type(screen.getByLabelText(/Amount/), "1500");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(update.mutate).toHaveBeenCalled());
     const [payload] = update.mutate.mock.calls[0]!;
     expect(payload).toMatchObject({

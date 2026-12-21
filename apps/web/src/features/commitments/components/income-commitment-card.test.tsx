@@ -101,6 +101,7 @@ describe("IncomeCommitmentCard", () => {
   it("shows a loading state", () => {
     mockUse.mockReturnValue(query({ isLoading: true }) as any);
     render(<IncomeCommitmentCard from="2026-06" />);
+    // No accessible handle: the busy region holds only decorative skeleton bars, no role or text.
     expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
   });
 

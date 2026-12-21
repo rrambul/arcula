@@ -1,21 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { setupAdmin } from "@/lib/auth/auth-api";
 import SetupPage from "./page";
 import { apiError } from "../auth-test-helpers";
+
+type User = ReturnType<typeof userEvent.setup>;
 
 const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock("@/lib/auth/auth-api", () => ({ setupAdmin: vi.fn() }));
 const mockSetupAdmin = vi.mocked(setupAdmin);
 
-function fill(code = "ABCD-EFGH-JKMN") {
-  fireEvent.change(screen.getByLabelText("Setup code"), { target: { value: code } });
-  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Admin" } });
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "admin@b.co" } });
-  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "12345678" } });
-  fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "12345678" } });
-  fireEvent.click(screen.getByRole("button", { name: "Create admin account" }));
+async function fill(user: User, code = "ABCD-EFGH-JKMN") {
+  // user.type rejects an empty string, and an empty field needs no typing.
+  if (code) await user.type(screen.getByLabelText("Setup code"), code);
+  await user.type(screen.getByLabelText("Your name"), "Admin");
+  await user.type(screen.getByLabelText("Email"), "admin@b.co");
+  await user.type(screen.getByLabelText("Password"), "12345678");
+  await user.type(screen.getByLabelText("Confirm password"), "12345678");
+  await user.click(screen.getByRole("button", { name: "Create admin account" }));
 }
 
 describe("SetupPage", () => {
@@ -31,10 +35,11 @@ describe("SetupPage", () => {
   });
 
   it("creates the admin and goes to the dashboard, staying busy meanwhile", async () => {
+    const user = userEvent.setup();
     mockSetupAdmin.mockResolvedValue({} as never);
     render(<SetupPage />);
 
-    fill();
+    await fill(user);
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
@@ -48,19 +53,21 @@ describe("SetupPage", () => {
   });
 
   it("needs the setup code before it calls the API", async () => {
+    const user = userEvent.setup();
     render(<SetupPage />);
 
-    fill("");
+    await fill(user, "");
 
     expect(await screen.findByText("Enter the setup code.")).toBeInTheDocument();
     expect(mockSetupAdmin).not.toHaveBeenCalled();
   });
 
   it("says when the setup code is wrong", async () => {
+    const user = userEvent.setup();
     mockSetupAdmin.mockRejectedValue(apiError(403));
     render(<SetupPage />);
 
-    fill("ABCD-EFGH-JKMX");
+    await fill(user, "ABCD-EFGH-JKMX");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "That setup code is not right. Copy it again from the server's log.",
@@ -69,10 +76,11 @@ describe("SetupPage", () => {
   });
 
   it("says when another visitor set the install up first", async () => {
+    const user = userEvent.setup();
     mockSetupAdmin.mockRejectedValue(apiError(409));
     render(<SetupPage />);
 
-    fill();
+    await fill(user);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This install is already set up. Sign in instead.",

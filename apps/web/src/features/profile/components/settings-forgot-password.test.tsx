@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { requestPasswordReset } from "@/lib/auth/auth-api";
 import { setSession } from "@/lib/auth/session";
@@ -44,11 +45,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("SettingsForgotPassword", () => {
   it("mails a reset link to the signed-in account, in the UI's language", async () => {
+    const user = userEvent.setup();
     mockRequestReset.mockResolvedValue(undefined);
     signIn();
     render(<SettingsForgotPassword />);
 
-    fireEvent.click(button());
+    await user.click(button());
 
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
@@ -60,12 +62,13 @@ describe("SettingsForgotPassword", () => {
   });
 
   it("is disabled while the link is being sent", async () => {
+    const user = userEvent.setup();
     let finish: () => void = () => {};
     mockRequestReset.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
     signIn();
     render(<SettingsForgotPassword />);
 
-    fireEvent.click(button());
+    await user.click(button());
 
     await waitFor(() => expect(button()).toBeDisabled());
     await act(async () => finish());
@@ -73,11 +76,12 @@ describe("SettingsForgotPassword", () => {
   });
 
   it("toasts the refusal in the app's words", async () => {
+    const user = userEvent.setup();
     mockRequestReset.mockRejectedValue(new ApiError("Too Many Requests", 429, null));
     signIn();
     render(<SettingsForgotPassword />);
 
-    fireEvent.click(button());
+    await user.click(button());
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(

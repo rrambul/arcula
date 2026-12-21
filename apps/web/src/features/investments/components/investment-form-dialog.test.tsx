@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { InvestmentFormDialog } from "./investment-form-dialog";
-import { makeInvestment } from "@/test-utils";
+import { makeInvestment, renderWithUser } from "@/test-utils";
 
 const { create, update } = vi.hoisted(() => ({
   create: { mutate: vi.fn(), isPending: false },
@@ -35,18 +35,18 @@ describe("InvestmentFormDialog", () => {
   });
 
   it("blocks submit and flags the name when empty", async () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true"),
     );
     expect(create.mutate).not.toHaveBeenCalled();
   });
 
-  it("closes via Cancel", () => {
+  it("closes via Cancel", async () => {
     const onOpenChange = vi.fn();
-    render(<InvestmentFormDialog open onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={onOpenChange} />);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -74,12 +74,12 @@ describe("InvestmentFormDialog", () => {
     expect(screen.getByRole("option", { name: "COE" })).toBeInTheDocument();
   });
 
-  it("folds the position details behind More details on a new position", () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+  it("folds the position details behind More details on a new position", async () => {
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
     const toggle = screen.getByRole("button", { name: "More details (optional)" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Institution / Issuer (optional)")).not.toBeInTheDocument();
-    fireEvent.click(toggle);
+    await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByLabelText("Institution / Issuer (optional)")).toBeInTheDocument();
     expect(screen.getByLabelText("Liquidity (optional)")).toBeInTheDocument();
@@ -99,9 +99,9 @@ describe("InvestmentFormDialog", () => {
     expect(screen.getByLabelText("Liquidity (optional)")).toHaveValue("AT_MATURITY");
   });
 
-  it("lets you declare a benchmark contract", () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "More details (optional)" }));
+  it("lets you declare a benchmark contract", async () => {
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "More details (optional)" }));
     expect(screen.getByLabelText("Benchmark (optional)")).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "% of CDI" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "IPCA + spread" })).toBeInTheDocument();
@@ -127,8 +127,8 @@ describe("InvestmentFormDialog", () => {
   });
 
   it("says what is missing in the UI's language", async () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Enter a name")).toBeInTheDocument();
     expect(screen.getByText("Enter an amount greater than zero")).toBeInTheDocument();
   });
@@ -146,21 +146,21 @@ describe("InvestmentFormDialog", () => {
   });
 
   it("submits a new investment", async () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Tesouro IPCA" } });
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "5000" } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Tesouro IPCA");
+    await user.type(screen.getByLabelText(/Amount/), "5000");
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     const [payload] = create.mutate.mock.calls[0]!;
     expect(payload).toMatchObject({ name: "Tesouro IPCA", amount: 5000, recordTransaction: true });
   });
 
   it("can leave the month's transactions out, for money that never left the account", async () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Cashback" } });
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "250" } });
-    fireEvent.click(screen.getByLabelText("Add to this month's transactions"));
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Cashback");
+    await user.type(screen.getByLabelText(/Amount/), "250");
+    await user.click(screen.getByLabelText("Add to this month's transactions"));
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ recordTransaction: false });
   });
@@ -193,42 +193,40 @@ describe("InvestmentFormDialog", () => {
   });
 
   it("previews progress toward the target as it's typed", async () => {
-    render(
+    const { user } = renderWithUser(
       <InvestmentFormDialog
         open
         onOpenChange={vi.fn()}
         investment={makeInvestment({ currentValue: 25000, totalAmount: 20000 }) as never}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Target value (optional)"), {
-      target: { value: "50000" },
-    });
+    await user.clear(screen.getByLabelText("Target value (optional)"));
+    await user.type(screen.getByLabelText("Target value (optional)"), "50000");
     await waitFor(() => expect(screen.getByText("Target progress")).toBeInTheDocument());
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
   });
 
   it("submits the target value with the investment", async () => {
-    render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Tesouro IPCA" } });
-    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "5000" } });
-    fireEvent.change(screen.getByLabelText("Target value (optional)"), {
-      target: { value: "20000" },
-    });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Tesouro IPCA");
+    await user.type(screen.getByLabelText(/Amount/), "5000");
+    await user.type(screen.getByLabelText("Target value (optional)"), "20000");
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ targetValue: 20000 });
   });
 
   it("submits an edit to an existing investment", async () => {
-    render(
+    const { user } = renderWithUser(
       <InvestmentFormDialog
         open
         onOpenChange={vi.fn()}
         investment={makeInvestment({ name: "Old" }) as never}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "New Name" } });
-    fireEvent.submit(document.querySelector("form")!);
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "New Name");
+    await user.click(screen.getByRole("button", { name: "Update" }));
     await waitFor(() => expect(update.mutate).toHaveBeenCalled());
   });
 });

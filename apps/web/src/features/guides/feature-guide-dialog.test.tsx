@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { FeatureGuideDialog } from "./feature-guide-dialog";
 import { useTour } from "./tour";
 
@@ -53,11 +54,12 @@ describe("FeatureGuideDialog", () => {
     expect(screen.getByText(/What does .planned. vs .paid\/received. mean\?/i)).toBeInTheDocument();
   });
 
-  it("navigates and closes when the Try it button is clicked", () => {
+  it("navigates and closes when the Try it button is clicked", async () => {
+    const user = userEvent.setup();
     const onOpenChange = vi.fn();
     render(<FeatureGuideDialog guideKey="transactions" open onOpenChange={onOpenChange} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add a transaction" }));
+    await user.click(screen.getByRole("button", { name: "Add a transaction" }));
 
     expect(mockPush).toHaveBeenCalledWith("/transactions?new=1");
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -78,11 +80,12 @@ describe("FeatureGuideDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("clicking a chip pushes to /chat?ask=<encoded> and closes", () => {
+  it("clicking a chip pushes to /chat?ask=<encoded> and closes", async () => {
+    const user = userEvent.setup();
     const onOpenChange = vi.fn();
     render(<FeatureGuideDialog guideKey="transactions" open onOpenChange={onOpenChange} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "How much did I spend last month?" }));
+    await user.click(screen.getByRole("button", { name: "How much did I spend last month?" }));
 
     expect(mockPush).toHaveBeenCalledWith(
       `/chat?ask=${encodeURIComponent("How much did I spend last month?")}`,
@@ -98,14 +101,15 @@ describe("FeatureGuideDialog", () => {
     expect(screen.queryByRole("button", { name: /add/i })).not.toBeInTheDocument();
   });
 
-  it("shows a Take the tour button for a guide with a tour and starts it", () => {
+  it("shows a Take the tour button for a guide with a tour and starts it", async () => {
+    const user = userEvent.setup();
     const onOpenChange = vi.fn();
     render(<FeatureGuideDialog guideKey="import" open onOpenChange={onOpenChange} />);
 
     const tourBtn = screen.getByRole("button", { name: "Take the tour" });
     expect(tourBtn).toBeInTheDocument();
 
-    fireEvent.click(tourBtn);
+    await user.click(tourBtn);
 
     expect(mockStartTour).toHaveBeenCalledWith("import");
     expect(onOpenChange).toHaveBeenCalledWith(false);

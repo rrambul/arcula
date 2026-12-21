@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { InstallmentTable } from "./installment-table";
-import { makeInstallmentPurchase } from "@/test-utils";
+import { makeInstallmentPurchase, renderWithUser } from "@/test-utils";
 import type { InstallmentPurchaseWithDetails } from "../api/use-installments";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -101,8 +102,8 @@ const phone = makeInstallmentPurchase({
 const creditCardMap = new Map([["cc-1", { name: "Nubank", color: "#820ad1" }]]);
 
 /** Opens a menu by its trigger's name and returns the named entry in it. */
-function menuItem(trigger: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "Enter" });
+async function menuItem(user: UserEvent, trigger: string, label: string) {
+  await user.click(screen.getByRole("button", { name: trigger }));
   return screen.getByRole("menuitem", { name: label });
 }
 
@@ -114,7 +115,7 @@ function renderTable(
   const onDelete = vi.fn();
   const onManage = vi.fn();
   const onConfirm = vi.fn();
-  const result = render(
+  const result = renderWithUser(
     <InstallmentTable
       purchases={purchases}
       creditCardMap={creditCardMap}
@@ -200,23 +201,23 @@ describe("InstallmentTable", () => {
     expect(screen.getByText("2026-02-20")).toBeInTheDocument();
   });
 
-  it("flips the creation date to oldest first when its header is clicked", () => {
-    renderTable();
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Created/ }));
+  it("flips the creation date to oldest first when its header is clicked", async () => {
+    const { user } = renderTable();
+    await user.click(screen.getByRole("button", { name: /Sort by Created/ }));
     expect(rowTitles()[0]).toContain("Laptop");
     expect(screen.getByRole("columnheader", { name: /Sort by Created/ })).toHaveAttribute(
       "aria-sort",
       "ascending",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Created/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Created/ }));
     expect(rowTitles()[0]).toContain("Phone");
   });
 
-  it("returns to newest first when the creation date is re-picked from another column", () => {
-    renderTable();
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Purchase/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Created/ }));
+  it("returns to newest first when the creation date is re-picked from another column", async () => {
+    const { user } = renderTable();
+    await user.click(screen.getByRole("button", { name: /Sort by Purchase/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Created/ }));
     expect(rowTitles()[0]).toContain("Phone");
     expect(screen.getByRole("columnheader", { name: /Sort by Created/ })).toHaveAttribute(
       "aria-sort",
@@ -256,28 +257,28 @@ describe("InstallmentTable", () => {
     );
   });
 
-  it("sorts by the estimated completion date, soonest first", () => {
-    renderTable();
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Est. completion/ }));
+  it("sorts by the estimated completion date, soonest first", async () => {
+    const { user } = renderTable();
+    await user.click(screen.getByRole("button", { name: /Sort by Est. completion/ }));
     // Phone finishes in August, Laptop in December.
     expect(rowTitles()[0]).toContain("Phone");
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Est. completion/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Est. completion/ }));
     expect(rowTitles()[0]).toContain("Laptop");
   });
 
-  it("sorts by a column and flips direction when the same header is clicked again", () => {
-    renderTable();
+  it("sorts by a column and flips direction when the same header is clicked again", async () => {
+    const { user } = renderTable();
     const totalHeader = screen.getByRole("button", { name: /Sort by Total/ });
 
     // Numeric columns start highest-first.
-    fireEvent.click(totalHeader);
+    await user.click(totalHeader);
     expect(rowTitles()[0]).toContain("Laptop");
     expect(screen.getByRole("columnheader", { name: /Total/ })).toHaveAttribute(
       "aria-sort",
       "descending",
     );
 
-    fireEvent.click(totalHeader);
+    await user.click(totalHeader);
     expect(rowTitles()[0]).toContain("Phone");
     expect(screen.getByRole("columnheader", { name: /Total/ })).toHaveAttribute(
       "aria-sort",
@@ -285,64 +286,64 @@ describe("InstallmentTable", () => {
     );
   });
 
-  it("sorts text columns ascending on first click", () => {
-    renderTable();
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Purchase/ }));
+  it("sorts text columns ascending on first click", async () => {
+    const { user } = renderTable();
+    await user.click(screen.getByRole("button", { name: /Sort by Purchase/ }));
     expect(rowTitles()[0]).toContain("Laptop");
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Purchase/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Purchase/ }));
     expect(rowTitles()[0]).toContain("Phone");
   });
 
-  it("sorts by the remaining, progress, card and per-installment columns", () => {
-    renderTable();
+  it("sorts by the remaining, progress, card and per-installment columns", async () => {
+    const { user } = renderTable();
 
     // Remaining: Laptop still owes 3500, Phone owes nothing.
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Remaining/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Remaining/ }));
     expect(rowTitles()[0]).toContain("Laptop");
 
     // Progress: Phone is 100% paid.
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Progress/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Progress/ }));
     expect(rowTitles()[0]).toContain("Phone");
 
     // Card ascending: Phone has no card, so its empty name sorts first.
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Card/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Card/ }));
     expect(rowTitles()[0]).toContain("Phone");
 
     // Per installment: both are 500, so the title breaks the tie.
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Per installment/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Per installment/ }));
     expect(rowTitles()[0]).toContain("Laptop");
   });
 
-  it("keeps finished plans last when sorting by next payment", () => {
-    renderTable();
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Next payment/ }));
+  it("keeps finished plans last when sorting by next payment", async () => {
+    const { user } = renderTable();
+    await user.click(screen.getByRole("button", { name: /Sort by Next payment/ }));
     expect(rowTitles()[0]).toContain("Laptop");
   });
 
-  it("marks the next installment as paid from its row", () => {
-    renderTable();
-    fireEvent.click(screen.getByLabelText("Laptop 6/12: Mark as paid"));
+  it("marks the next installment as paid from its row", async () => {
+    const { user } = renderTable();
+    await user.click(screen.getByRole("button", { name: "Laptop 6/12: Mark as paid" }));
     expect(update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t6", data: { status: "PAID" } }),
       expect.anything(),
     );
   });
 
-  it("calls the edit and delete handlers for the right purchase", () => {
-    const { onEdit, onDelete } = renderTable();
-    fireEvent.click(menuItem("Actions for Laptop", "Edit"));
+  it("calls the edit and delete handlers for the right purchase", async () => {
+    const { user, onEdit, onDelete } = renderTable();
+    await user.click(await menuItem(user, "Actions for Laptop", "Edit"));
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }));
-    fireEvent.click(menuItem("Actions for Phone", "Delete"));
+    await user.click(await menuItem(user, "Actions for Phone", "Delete"));
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "p2" }));
   });
 
-  it("stacks each purchase on a phone instead of ten columns, with its actions in reach", () => {
+  it("stacks each purchase on a phone instead of ten columns, with its actions in reach", async () => {
     vi.mocked(useIsMobile).mockReturnValue(true);
-    const { onEdit } = renderTable();
+    const { user, onEdit } = renderTable();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByText("Nubank · 12x R$500.00 · 5/12")).toBeInTheDocument();
-    fireEvent.click(menuItem("Actions for Laptop", "Edit"));
+    await user.click(await menuItem(user, "Actions for Laptop", "Edit"));
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }));
     vi.mocked(useIsMobile).mockReturnValue(false);
   });

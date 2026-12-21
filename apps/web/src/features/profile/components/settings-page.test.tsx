@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SettingsPage } from "./settings-page";
 import { useQueryStub, useQueryLoadingStub, useQueryErrorStub } from "@/test-utils";
 
@@ -88,7 +89,8 @@ describe("SettingsPage", () => {
     expect(screen.getByLabelText("Current password")).toBeInTheDocument();
   });
 
-  it("keeps every other section when the profile fails to load, with a retry in its card", () => {
+  it("keeps every other section when the profile fails to load, with a retry in its card", async () => {
+    const user = userEvent.setup();
     const stub = useQueryErrorStub("Internal server error");
     mockUseProfile.mockReturnValue(stub as any);
     render(<SettingsPage />);
@@ -97,7 +99,7 @@ describe("SettingsPage", () => {
     expect(screen.queryByText(/Internal server error/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Current password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByText("Try again"));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -106,11 +108,13 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("sam@example.com")).toBeInTheDocument();
   });
 
-  it("keeps Save off until something changed", () => {
+  it("keeps Save off until something changed", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
     const save = screen.getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Jane" } });
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "Jane");
     expect(save).toBeEnabled();
   });
 
@@ -127,14 +131,15 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Danger zone" })).toBeInTheDocument();
   });
 
-  it("shows the current language as pressed and switches without a reload", () => {
+  it("shows the current language as pressed and switches without a reload", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
     const english = screen.getByRole("button", { name: "English" });
     const portuguese = screen.getByRole("button", { name: "Português (BR)" });
     expect(english).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(english);
+    await user.click(english);
     expect(refresh).not.toHaveBeenCalled();
-    fireEvent.click(portuguese);
+    await user.click(portuguese);
     expect(document.cookie).toContain("locale=pt-BR");
     expect(refresh).toHaveBeenCalled();
     document.cookie = "locale=;path=/;max-age=0";
@@ -161,12 +166,13 @@ describe("SettingsPage", () => {
     );
   });
 
-  it("marks the jumped-to section as current", () => {
+  it("marks the jumped-to section as current", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
     const nav = screen.getByRole("navigation", { name: "Settings" });
     const passwordLink = within(nav).getByRole("link", { name: "Password" });
     expect(passwordLink).not.toHaveAttribute("aria-current");
-    fireEvent.click(passwordLink);
+    await user.click(passwordLink);
     expect(passwordLink).toHaveAttribute("aria-current", "true");
   });
 
@@ -180,13 +186,14 @@ describe("SettingsPage", () => {
     expect(toggle).toBeChecked();
   });
 
-  it("persists the feature tips preference when toggled off", () => {
+  it("persists the feature tips preference when toggled off", async () => {
+    const user = userEvent.setup();
     window.localStorage.clear();
     render(<SettingsPage />);
     const toggle = screen.getByRole("switch", {
       name: "Show the new-guide dot on the help button",
     });
-    fireEvent.click(toggle);
+    await user.click(toggle);
     expect(window.localStorage.getItem("arcula:guides:nudges")).toBe("false");
   });
 
@@ -243,35 +250,37 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Delete account")).toBeInTheDocument();
   });
 
-  it("opens delete confirmation dialog", () => {
+  it("opens delete confirmation dialog", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.click(screen.getByText("Delete account"));
+    await user.click(screen.getByText("Delete account"));
     expect(screen.getByText(/This action is permanent/)).toBeInTheDocument();
     expect(screen.getByPlaceholderText("DELETE")).toBeInTheDocument();
   });
 
-  it("disables delete button until confirmation is typed", () => {
+  it("disables delete button until confirmation is typed", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.click(screen.getByText("Delete account"));
+    await user.click(screen.getByText("Delete account"));
 
     const confirmButtons = screen.getAllByText("Delete account");
     const dialogDeleteButton = confirmButtons[confirmButtons.length - 1]!;
     expect(dialogDeleteButton).toBeDisabled();
 
-    fireEvent.change(screen.getByPlaceholderText("DELETE"), {
-      target: { value: "DELETE" },
-    });
+    await user.type(screen.getByPlaceholderText("DELETE"), "DELETE");
 
     expect(dialogDeleteButton).toBeEnabled();
   });
 
   it("saves profile changes via the update mutation, then takes them as the new baseline", async () => {
+    const user = userEvent.setup();
     updateStub.mutate.mockImplementation((_v: unknown, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Jane" } });
-    fireEvent.click(screen.getByText("Save changes"));
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "Jane");
+    await user.click(screen.getByText("Save changes"));
     await waitFor(() => expect(updateStub.mutate).toHaveBeenCalled());
     expect(toast.success).toHaveBeenCalledWith("Profile updated");
     await waitFor(() =>
@@ -290,14 +299,13 @@ describe("SettingsPage", () => {
   });
 
   it("marks the current password invalid when it is wrong", async () => {
+    const user = userEvent.setup();
     vi.mocked(changePassword).mockRejectedValueOnce(new ApiError("Wrong password", 403, null));
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "wrong" } });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
-    fireEvent.change(screen.getByLabelText("Confirm new password"), {
-      target: { value: "newpass12" },
-    });
-    fireEvent.click(screen.getByText("Change password"));
+    await user.type(screen.getByLabelText("Current password"), "wrong");
+    await user.type(screen.getByLabelText("New password"), "newpass12");
+    await user.type(screen.getByLabelText("Confirm new password"), "newpass12");
+    await user.click(screen.getByText("Change password"));
     await waitFor(() =>
       expect(screen.getByLabelText("Current password")).toHaveAttribute("aria-invalid", "true"),
     );
@@ -305,36 +313,33 @@ describe("SettingsPage", () => {
   });
 
   it("emails a reset link from 'forgot your current password'", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Forgot your current password?" }));
+    await user.click(screen.getByRole("button", { name: "Forgot your current password?" }));
     await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledWith("sam@example.com", "en"));
     expect(toast.success).toHaveBeenCalled();
   });
 
   it("rejects mismatched passwords", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Current password"), {
-      target: { value: "current123" },
-    });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpassword1" } });
-    fireEvent.change(screen.getByLabelText("Confirm new password"), {
-      target: { value: "different1234" },
-    });
-    fireEvent.click(screen.getByText("Change password"));
+    await user.type(screen.getByLabelText("Current password"), "current123");
+    await user.type(screen.getByLabelText("New password"), "newpassword1");
+    await user.type(screen.getByLabelText("Confirm new password"), "different1234");
+    await user.click(screen.getByText("Change password"));
     // Validation runs through the form resolver, which is async.
     expect(await screen.findByText("Passwords do not match")).toBeInTheDocument();
     expect(changePassword).not.toHaveBeenCalled();
   });
 
   it("says the sign-in expired, not that a reset link did, when the session is gone", async () => {
+    const user = userEvent.setup();
     vi.mocked(changePassword).mockRejectedValueOnce(new ApiError("Unauthorized", 401, null));
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "current1!" } });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
-    fireEvent.change(screen.getByLabelText("Confirm new password"), {
-      target: { value: "newpass12" },
-    });
-    fireEvent.click(screen.getByText("Change password"));
+    await user.type(screen.getByLabelText("Current password"), "current1!");
+    await user.type(screen.getByLabelText("New password"), "newpass12");
+    await user.type(screen.getByLabelText("Confirm new password"), "newpass12");
+    await user.click(screen.getByText("Change password"));
 
     expect(
       await screen.findByText("Your session has expired. Sign in again to change your password."),
@@ -343,18 +348,18 @@ describe("SettingsPage", () => {
   });
 
   it("clears the fields after a successful change", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "current1!" } });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
-    fireEvent.change(screen.getByLabelText("Confirm new password"), {
-      target: { value: "newpass12" },
-    });
-    fireEvent.click(screen.getByText("Change password"));
+    await user.type(screen.getByLabelText("Current password"), "current1!");
+    await user.type(screen.getByLabelText("New password"), "newpass12");
+    await user.type(screen.getByLabelText("Confirm new password"), "newpass12");
+    await user.click(screen.getByText("Change password"));
     await waitFor(() => expect(screen.getByLabelText("New password")).toHaveValue(""));
     expect(screen.getByLabelText("Current password")).toHaveValue("");
   });
 
-  it("triggers data export, saving a file named in the UI's language", () => {
+  it("triggers data export, saving a file named in the UI's language", async () => {
+    const user = userEvent.setup();
     const createUrl = vi.fn(() => "blob:x");
     const revoke = vi.fn();
     Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revoke });
@@ -368,7 +373,7 @@ describe("SettingsPage", () => {
     );
     try {
       render(<SettingsPage />);
-      fireEvent.click(screen.getByText("Download my data"));
+      await user.click(screen.getByText("Download my data"));
       expect(exportStub.mutate).toHaveBeenCalled();
       expect(fileName).toMatch(/^arcula-data-\d{4}-\d{2}-\d{2}\.json$/);
     } finally {
@@ -377,56 +382,57 @@ describe("SettingsPage", () => {
     }
   });
 
-  it("clears the typed word when the delete dialog closes, and accepts any case", () => {
+  it("clears the typed word when the delete dialog closes, and accepts any case", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.click(screen.getByText("Delete account"));
+    await user.click(screen.getByText("Delete account"));
     const input = screen.getByPlaceholderText("DELETE");
-    fireEvent.change(input, { target: { value: " delete " } });
+    await user.type(input, " delete ");
     const buttons = screen.getAllByText("Delete account");
     expect(buttons[buttons.length - 1]!).toBeEnabled();
 
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    fireEvent.click(screen.getByText("Delete account"));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByText("Delete account"));
     expect(screen.getByPlaceholderText("DELETE")).toHaveValue("");
   });
 
-  it("offers to export the data from inside the delete dialog", () => {
+  it("offers to export the data from inside the delete dialog", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.click(screen.getByText("Delete account"));
-    fireEvent.click(screen.getByRole("button", { name: "Export my data first" }));
+    await user.click(screen.getByText("Delete account"));
+    await user.click(screen.getByRole("button", { name: "Export my data first" }));
     expect(exportStub.mutate).toHaveBeenCalled();
   });
 
-  it("deletes the account once DELETE is confirmed", () => {
+  it("deletes the account once DELETE is confirmed", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.click(screen.getByText("Delete account"));
-    fireEvent.change(screen.getByPlaceholderText("DELETE"), { target: { value: "DELETE" } });
+    await user.click(screen.getByText("Delete account"));
+    await user.type(screen.getByPlaceholderText("DELETE"), "DELETE");
     const buttons = screen.getAllByText("Delete account");
-    fireEvent.click(buttons[buttons.length - 1]!);
+    await user.click(buttons[buttons.length - 1]!);
     expect(deleteStub.mutate).toHaveBeenCalled();
   });
 
   it("changes the password when the current one is valid", async () => {
+    const user = userEvent.setup();
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "current1!" } });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
-    fireEvent.change(screen.getByLabelText("Confirm new password"), {
-      target: { value: "newpass12" },
-    });
-    fireEvent.click(screen.getByText("Change password"));
+    await user.type(screen.getByLabelText("Current password"), "current1!");
+    await user.type(screen.getByLabelText("New password"), "newpass12");
+    await user.type(screen.getByLabelText("Confirm new password"), "newpass12");
+    await user.click(screen.getByText("Change password"));
     await waitFor(() => expect(changePassword).toHaveBeenCalledWith("current1!", "newpass12"));
     expect(toast.success).toHaveBeenCalledWith("Password updated");
   });
 
   it("surfaces an error when the current password is incorrect", async () => {
+    const user = userEvent.setup();
     vi.mocked(changePassword).mockRejectedValueOnce(new ApiError("Wrong password", 403, null));
     render(<SettingsPage />);
-    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "wrong" } });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass12" } });
-    fireEvent.change(screen.getByLabelText("Confirm new password"), {
-      target: { value: "newpass12" },
-    });
-    fireEvent.click(screen.getByText("Change password"));
+    await user.type(screen.getByLabelText("Current password"), "wrong");
+    await user.type(screen.getByLabelText("New password"), "newpass12");
+    await user.type(screen.getByLabelText("Confirm new password"), "newpass12");
+    await user.click(screen.getByText("Change password"));
     await waitFor(() =>
       expect(screen.getByText("Current password is incorrect")).toBeInTheDocument(),
     );
@@ -434,16 +440,17 @@ describe("SettingsPage", () => {
   });
 
   it("signs out, clears cached user data and hard-redirects after the account is deleted", async () => {
+    const user = userEvent.setup();
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
     deleteStub.mutate.mockImplementation((_v: unknown, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     try {
       render(<SettingsPage />);
-      fireEvent.click(screen.getByText("Delete account"));
-      fireEvent.change(screen.getByPlaceholderText("DELETE"), { target: { value: "DELETE" } });
+      await user.click(screen.getByText("Delete account"));
+      await user.type(screen.getByPlaceholderText("DELETE"), "DELETE");
       const buttons = screen.getAllByText("Delete account");
-      fireEvent.click(buttons[buttons.length - 1]!);
+      await user.click(buttons[buttons.length - 1]!);
       await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
       expect(signOut).toHaveBeenCalledTimes(1);
       expect(clearLocalUserData).toHaveBeenCalledWith(mockQueryClient);

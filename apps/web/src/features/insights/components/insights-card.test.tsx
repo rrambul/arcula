@@ -49,7 +49,9 @@ describe("InsightsCard", () => {
   it("shows a loading state while fetching", () => {
     mockUseInsights.mockReturnValue(ai({ isFetching: true }));
     render(<InsightsCard />);
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Generating… this takes a few seconds.");
+    expect(status.parentElement).toHaveAttribute("aria-busy", "true");
   });
 
   it("shows an error state with retry", () => {

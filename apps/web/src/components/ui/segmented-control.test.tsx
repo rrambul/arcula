@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SegmentedControl } from "./segmented-control";
 
 const options = [
@@ -16,17 +17,24 @@ describe("SegmentedControl", () => {
     expect(screen.getByRole("radio", { name: "Income" })).toHaveAttribute("tabindex", "-1");
   });
 
-  it("chooses on click and with the arrow keys, wrapping around", () => {
+  it("chooses on click and with the arrow keys, wrapping around", async () => {
+    const user = userEvent.setup();
     const onChange = vi.fn();
     render(<SegmentedControl label="Type" options={options} value="EXPENSE" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Income" }));
+    await user.click(screen.getByRole("radio", { name: "Income" }));
     expect(onChange).toHaveBeenLastCalledWith("RECEIVABLE");
 
-    fireEvent.keyDown(screen.getByRole("radio", { name: "Expense" }), { key: "ArrowLeft" });
+    // The value stays EXPENSE (onChange is a spy), so put focus back on Expense before each key.
+    screen.getByRole("radio", { name: "Expense" }).focus();
+    await user.keyboard("{ArrowLeft}");
     expect(onChange).toHaveBeenLastCalledWith("RECEIVABLE");
-    fireEvent.keyDown(screen.getByRole("radio", { name: "Expense" }), { key: "ArrowRight" });
+    screen.getByRole("radio", { name: "Expense" }).focus();
+    await user.keyboard("{ArrowRight}");
     expect(onChange).toHaveBeenLastCalledWith("RECEIVABLE");
-    fireEvent.keyDown(screen.getByRole("radio", { name: "Expense" }), { key: "Enter" });
-    expect(onChange).toHaveBeenCalledTimes(3);
+    screen.getByRole("radio", { name: "Expense" }).focus();
+    await user.keyboard("{Enter}");
+    // A real Enter clicks the focused option once; the arrow-key handler adds no call of its own.
+    expect(onChange).toHaveBeenCalledTimes(4);
+    expect(onChange).toHaveBeenLastCalledWith("EXPENSE");
   });
 });

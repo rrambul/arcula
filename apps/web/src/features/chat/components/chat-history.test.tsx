@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { renderWithUser } from "@/test-utils";
 import { toast } from "sonner";
 import { ChatHistory } from "./chat-history";
 
@@ -48,67 +49,66 @@ describe("ChatHistory", () => {
     expect(screen.getByText(/conversations will show up here/i)).toBeInTheDocument();
   });
 
-  it("reports the picked thread to the parent", () => {
+  it("reports the picked thread to the parent", async () => {
     const onSelect = vi.fn();
-    render(<ChatHistory activeThreadId={null} onSelect={onSelect} />);
-    fireEvent.click(screen.getByText("Spending review"));
+    const { user } = renderWithUser(<ChatHistory activeThreadId={null} onSelect={onSelect} />);
+    await user.click(screen.getByText("Spending review"));
     expect(onSelect).toHaveBeenCalledWith("thread-1");
   });
 
   it("renames a conversation through the dialog", async () => {
-    render(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /rename conversation/i }));
+    const { user } = renderWithUser(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /rename conversation/i }));
 
     const field = screen.getByLabelText(/conversation name/i);
     expect(field).toHaveValue("Spending review");
-    fireEvent.change(field, { target: { value: "Japan trip" } });
-    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await user.clear(field);
+    await user.type(field, "Japan trip");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() =>
       expect(mockRename).toHaveBeenCalledWith({ id: "thread-1", title: "Japan trip" }),
     );
   });
 
-  it("cancelling the rename leaves the conversation untouched", () => {
-    render(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /rename conversation/i }));
-    fireEvent.change(screen.getByLabelText(/conversation name/i), {
-      target: { value: "Discarded" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+  it("cancelling the rename leaves the conversation untouched", async () => {
+    const { user } = renderWithUser(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /rename conversation/i }));
+    await user.clear(screen.getByLabelText(/conversation name/i));
+    await user.type(screen.getByLabelText(/conversation name/i), "Discarded");
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
 
     expect(mockRename).not.toHaveBeenCalled();
     expect(screen.queryByLabelText(/conversation name/i)).not.toBeInTheDocument();
   });
 
-  it("cancelling the delete keeps the conversation", () => {
-    render(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /delete conversation/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+  it("cancelling the delete keeps the conversation", async () => {
+    const { user } = renderWithUser(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /delete conversation/i }));
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
 
     expect(mockDelete).not.toHaveBeenCalled();
     expect(screen.queryByText(/can't be undone/i)).not.toBeInTheDocument();
   });
 
   it("asks for confirmation before deleting a conversation", async () => {
-    render(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /delete conversation/i }));
+    const { user } = renderWithUser(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /delete conversation/i }));
 
     expect(screen.getByText(/can't be undone/i)).toBeInTheDocument();
     expect(mockDelete).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    await user.click(screen.getByRole("button", { name: /^delete$/i }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith("thread-1"));
   });
 
   it("keeps the rename dialog open when the rename fails", async () => {
     mockRename.mockRejectedValue(new Error("boom"));
-    render(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /rename conversation/i }));
-    fireEvent.change(screen.getByLabelText(/conversation name/i), {
-      target: { value: "Japan trip" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    const { user } = renderWithUser(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /rename conversation/i }));
+    await user.clear(screen.getByLabelText(/conversation name/i));
+    await user.type(screen.getByLabelText(/conversation name/i), "Japan trip");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(mockRename).toHaveBeenCalled());
     // The rejection is caught (no unhandled rejection) and the user can retry.
@@ -118,9 +118,9 @@ describe("ChatHistory", () => {
 
   it("keeps the delete confirmation open when the delete fails", async () => {
     mockDelete.mockRejectedValue(new Error("boom"));
-    render(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /delete conversation/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    const { user } = renderWithUser(<ChatHistory activeThreadId="thread-1" onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /delete conversation/i }));
+    await user.click(screen.getByRole("button", { name: /^delete$/i }));
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalled());
     expect(screen.getByText(/can't be undone/i)).toBeInTheDocument();

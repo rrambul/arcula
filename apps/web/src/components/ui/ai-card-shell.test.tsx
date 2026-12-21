@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { IconSparkles } from "@tabler/icons-react";
 import { AiCardShell } from "./ai-card-shell";
 
@@ -16,7 +17,8 @@ const base = {
 };
 
 describe("AiCardShell", () => {
-  it("shows the prompt and the call to action before anything was generated", () => {
+  it("shows the prompt and the call to action before anything was generated", async () => {
+    const user = userEvent.setup();
     const onGenerate = vi.fn();
     render(
       <AiCardShell
@@ -35,7 +37,7 @@ describe("AiCardShell", () => {
     expect(screen.queryByText("result")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Regenerate" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await user.click(screen.getByRole("button", { name: "Generate" }));
     expect(onGenerate).toHaveBeenCalledTimes(1);
   });
 
@@ -45,13 +47,14 @@ describe("AiCardShell", () => {
         <p>result</p>
       </AiCardShell>,
     );
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    expect(screen.getByRole("status").parentElement).toHaveAttribute("aria-busy", "true");
     expect(screen.getByTestId("skeleton-line")).toBeInTheDocument();
     expect(screen.queryByText("Generate insights for this month")).not.toBeInTheDocument();
     expect(screen.queryByText("result")).not.toBeInTheDocument();
   });
 
-  it("shows the error with a retry button", () => {
+  it("shows the error with a retry button", async () => {
+    const user = userEvent.setup();
     const onGenerate = vi.fn();
     render(
       <AiCardShell {...base} isFetching={false} isError hasResult={false} onGenerate={onGenerate}>
@@ -59,12 +62,13 @@ describe("AiCardShell", () => {
       </AiCardShell>,
     );
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(onGenerate).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("result")).not.toBeInTheDocument();
   });
 
-  it("renders the result and a regenerate button once there is one", () => {
+  it("renders the result and a regenerate button once there is one", async () => {
+    const user = userEvent.setup();
     const onGenerate = vi.fn();
     render(
       <AiCardShell {...base} isFetching={false} isError={false} hasResult onGenerate={onGenerate}>
@@ -74,7 +78,7 @@ describe("AiCardShell", () => {
     expect(screen.getByText("result")).toBeInTheDocument();
     const regenerate = screen.getByRole("button", { name: "Regenerate" });
     expect(regenerate).not.toBeDisabled();
-    fireEvent.click(regenerate);
+    await user.click(regenerate);
     expect(onGenerate).toHaveBeenCalledTimes(1);
   });
 
@@ -86,6 +90,7 @@ describe("AiCardShell", () => {
     );
     const regenerate = screen.getByRole("button", { name: "Regenerate" });
     expect(regenerate).toBeDisabled();
+    // No accessible handle: the spinning icon is a decorative SVG inside the button.
     expect(regenerate.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
     expect(screen.queryByText("result")).not.toBeInTheDocument();
   });
@@ -146,6 +151,7 @@ describe("AiCardShell", () => {
       </AiCardShell>,
     );
     expect(screen.getByText("Generate insights for this month").parentElement).toHaveClass("py-2");
+    // No accessible handle: the check is that the title holds no inner element at all.
     expect(screen.getByText("Insights").querySelector("span")).toBeNull();
     expect(screen.getByRole("button", { name: "Generate" })).toHaveClass("border");
   });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { renderWithUser } from "@/test-utils";
 import type { ChangelogEntry } from "../changelog-data";
 import { CHANGELOG } from "../changelog-data";
 import { INITIAL_RELEASES } from "../lib/changelog-groups";
@@ -22,8 +23,8 @@ vi.mock("../changelog-data", async (importOriginal) => {
 });
 
 describe("ChangelogList", () => {
-  it("shows the latest releases first and the rest behind a button", () => {
-    render(<ChangelogList />);
+  it("shows the latest releases first and the rest behind a button", async () => {
+    const { user } = renderWithUser(<ChangelogList />);
     const newest = CHANGELOG[0]!;
     expect(screen.getByText(`v${newest.version}`)).toBeInTheDocument();
     expect(screen.queryByText("v0.1.0-beta.1")).not.toBeInTheDocument();
@@ -31,7 +32,7 @@ describe("ChangelogList", () => {
       Math.min(INITIAL_RELEASES, CHANGELOG.length),
     );
 
-    fireEvent.click(
+    await user.click(
       screen.getByRole("button", {
         name: `Show earlier releases (${CHANGELOG.length - INITIAL_RELEASES})`,
       }),
@@ -58,9 +59,9 @@ describe("ChangelogList", () => {
     expect(screen.getAllByRole("heading", { level: 3, name: day }).length).toBeGreaterThan(0);
   });
 
-  it("lists the changes under type headings, in the locale's copy", () => {
-    render(<ChangelogList />);
-    fireEvent.click(screen.getByRole("button", { name: /show earlier/i }));
+  it("lists the changes under type headings, in the locale's copy", async () => {
+    const { user } = renderWithUser(<ChangelogList />);
+    await user.click(screen.getByRole("button", { name: /show earlier/i }));
     expect(screen.getAllByRole("heading", { level: 4, name: "New" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("heading", { level: 4, name: "Improved" }).length).toBeGreaterThan(
       0,

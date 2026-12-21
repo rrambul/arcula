@@ -139,4 +139,23 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
+  {
+    // Web tests drive the UI the way a user does. fireEvent skips focus, pointer
+    // events and native form validation; the few cases user-event cannot drive
+    // (a native color or range input, drag and drop) disable this with a reason.
+    files: ["apps/web/**/*.{spec,test}.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: ["@testing-library/react", "@testing-library/dom"].map((name) => ({
+            name,
+            importNames: ["fireEvent"],
+            message:
+              "Use user-event: renderWithUser() from @/test-utils or userEvent.setup(), and await user.click/type/keyboard.",
+          })),
+        },
+      ],
+    },
+  },
 );

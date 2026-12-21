@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { GuideDeepLink } from "./guide-deep-link";
+import { renderWithUser } from "@/test-utils";
 
 const mockReplace = vi.fn();
 let searchString = "";
@@ -54,26 +56,26 @@ describe("GuideDeepLink", () => {
   });
 
   describe("closing the dialog", () => {
-    function closeDialog() {
-      fireEvent.click(screen.getByRole("button", { name: /close/i }));
+    async function closeDialog(user: UserEvent) {
+      await user.click(screen.getByRole("button", { name: /close/i }));
     }
 
-    it("strips only the guide param, leaving the month the user was browsing", () => {
+    it("strips only the guide param, leaving the month the user was browsing", async () => {
       searchString = "month=2026-03&guide=transactions";
-      render(<GuideDeepLink />);
+      const { user } = renderWithUser(<GuideDeepLink />);
 
-      closeDialog();
+      await closeDialog(user);
 
       expect(mockReplace).toHaveBeenCalledWith("/transactions?month=2026-03", {
         scroll: false,
       });
     });
 
-    it("keeps every other param, not just the first one", () => {
+    it("keeps every other param, not just the first one", async () => {
       searchString = "month=2026-03&guide=transactions&type=EXPENSE&status=PLANNED";
-      render(<GuideDeepLink />);
+      const { user } = renderWithUser(<GuideDeepLink />);
 
-      closeDialog();
+      await closeDialog(user);
 
       const [url] = mockReplace.mock.calls[0]!;
       const [path, query] = (url as string).split("?");
@@ -86,11 +88,11 @@ describe("GuideDeepLink", () => {
       });
     });
 
-    it("drops the question mark entirely when guide was the only param", () => {
+    it("drops the question mark entirely when guide was the only param", async () => {
       searchString = "guide=transactions";
-      render(<GuideDeepLink />);
+      const { user } = renderWithUser(<GuideDeepLink />);
 
-      closeDialog();
+      await closeDialog(user);
 
       expect(mockReplace).toHaveBeenCalledWith("/transactions", { scroll: false });
     });

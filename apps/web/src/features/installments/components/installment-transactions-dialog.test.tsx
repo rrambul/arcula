@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { toast } from "sonner";
 import { InstallmentTransactionsDialog } from "./installment-transactions-dialog";
 import type { InstallmentPurchaseWithDetails } from "../api/use-installments";
+import { renderWithUser } from "@/test-utils";
 
 const { bulkUpdate, bulkDelete } = vi.hoisted(() => ({
   bulkUpdate: { mutate: vi.fn(), isPending: false },
@@ -57,7 +58,7 @@ const purchase = {
 } as unknown as InstallmentPurchaseWithDetails;
 
 function open(overrides: Partial<InstallmentPurchaseWithDetails> = {}) {
-  return render(
+  return renderWithUser(
     <InstallmentTransactionsDialog
       purchase={{ ...purchase, ...overrides }}
       open
@@ -75,20 +76,20 @@ describe("InstallmentTransactionsDialog", () => {
     expect(screen.getByText("3/3")).toBeInTheDocument();
   });
 
-  it("keeps the bulk actions inert until something is selected", () => {
-    open();
+  it("keeps the bulk actions inert until something is selected", async () => {
+    const { user } = open();
     expect(screen.getByRole("button", { name: /Delete selected/i })).toBeDisabled();
 
-    fireEvent.click(screen.getByLabelText("Select installment 2"));
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 2" }));
 
     expect(screen.getByRole("button", { name: /Delete selected/i })).not.toBeDisabled();
   });
 
-  it("applies a status change to exactly the selected installments", () => {
-    open();
-    fireEvent.click(screen.getByLabelText("Select installment 2"));
-    fireEvent.click(screen.getByLabelText("Select installment 3"));
-    fireEvent.click(screen.getByRole("button", { name: /Mark as paid/i }));
+  it("applies a status change to exactly the selected installments", async () => {
+    const { user } = open();
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 2" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 3" }));
+    await user.click(screen.getByRole("button", { name: /Mark as paid/i }));
 
     expect(bulkUpdate.mutate).toHaveBeenCalledWith(
       { id: "p1", data: { select: { ids: ["t2", "t3"] }, patch: { status: "PAID" } } },
@@ -96,10 +97,10 @@ describe("InstallmentTransactionsDialog", () => {
     );
   });
 
-  it("selects everything from the first unpaid installment onward", () => {
-    open();
-    fireEvent.click(screen.getByRole("button", { name: /Select remaining/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Mark as paid/i }));
+  it("selects everything from the first unpaid installment onward", async () => {
+    const { user } = open();
+    await user.click(screen.getByRole("button", { name: /Select remaining/i }));
+    await user.click(screen.getByRole("button", { name: /Mark as paid/i }));
 
     expect(bulkUpdate.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ select: { ids: ["t2", "t3"] } }) }),
@@ -107,13 +108,13 @@ describe("InstallmentTransactionsDialog", () => {
     );
   });
 
-  it("recategorizes the selection", () => {
-    open();
-    fireEvent.click(screen.getByLabelText("Select installment 2"));
-    fireEvent.change(screen.getByLabelText(/Category/), { target: { value: "cat-1" } });
+  it("recategorizes the selection", async () => {
+    const { user } = open();
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 2" }));
+    await user.selectOptions(screen.getByLabelText(/Category/), "cat-1");
     // Choosing alone changes nothing: a closed select fires a change per arrow key.
     expect(bulkUpdate.mutate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Apply category" }));
+    await user.click(screen.getByRole("button", { name: "Apply category" }));
 
     expect(bulkUpdate.mutate).toHaveBeenCalledWith(
       { id: "p1", data: { select: { ids: ["t2"] }, patch: { categoryId: "cat-1" } } },
@@ -121,14 +122,14 @@ describe("InstallmentTransactionsDialog", () => {
     );
   });
 
-  it("asks before deleting, then deletes only the selection", () => {
-    open();
-    fireEvent.click(screen.getByLabelText("Select installment 3"));
-    fireEvent.click(screen.getByRole("button", { name: /Delete selected/i }));
+  it("asks before deleting, then deletes only the selection", async () => {
+    const { user } = open();
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 3" }));
+    await user.click(screen.getByRole("button", { name: /Delete selected/i }));
 
     expect(bulkDelete.mutate).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Delete$/i }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/i }));
 
     expect(bulkDelete.mutate).toHaveBeenCalledWith(
       { id: "p1", data: { select: { ids: ["t3"] } } },
@@ -136,35 +137,35 @@ describe("InstallmentTransactionsDialog", () => {
     );
   });
 
-  it("leaves a failed bulk edit's error to the global handler", () => {
+  it("leaves a failed bulk edit's error to the global handler", async () => {
     bulkUpdate.mutate.mockImplementationOnce(
       (_vars: unknown, opts: { onError?: (e: Error) => void }) => opts.onError?.(new Error("boom")),
     );
-    open();
-    fireEvent.click(screen.getByLabelText("Select installment 2"));
-    fireEvent.click(screen.getByRole("button", { name: /Mark as paid/i }));
+    const { user } = open();
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 2" }));
+    await user.click(screen.getByRole("button", { name: /Mark as paid/i }));
 
     expect(bulkUpdate.mutate).toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("closes the delete confirmation on failure without a second error toast", () => {
+  it("closes the delete confirmation on failure without a second error toast", async () => {
     bulkDelete.mutate.mockImplementationOnce(
       (_vars: unknown, opts: { onError?: (e: Error) => void }) => opts.onError?.(new Error("boom")),
     );
-    open();
-    fireEvent.click(screen.getByLabelText("Select installment 3"));
-    fireEvent.click(screen.getByRole("button", { name: /Delete selected/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^Delete$/i }));
+    const { user } = open();
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 3" }));
+    await user.click(screen.getByRole("button", { name: /Delete selected/i }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/i }));
 
     expect(bulkDelete.mutate).toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /^Delete$/i })).not.toBeInTheDocument();
   });
 
-  it("hides the paid toggles for a purchase that hasn't been made yet", () => {
-    open({ isPlanned: true });
-    fireEvent.click(screen.getByLabelText("Select installment 2"));
+  it("hides the paid toggles for a purchase that hasn't been made yet", async () => {
+    const { user } = open({ isPlanned: true });
+    await user.click(screen.getByRole("checkbox", { name: "Select installment 2" }));
 
     expect(screen.queryByRole("button", { name: /Mark as paid/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Delete selected/i })).not.toBeDisabled();

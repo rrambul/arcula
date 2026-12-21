@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { BudgetGroupList } from "./budget-group-list";
 import { BudgetGroupSource } from "@arcula/shared-types";
 import { makeCategory, useQueryStub, useQueryLoadingStub } from "@/test-utils";
@@ -151,48 +152,53 @@ describe("BudgetGroupList", () => {
     expect(screen.getByText("No budgets yet")).toBeInTheDocument();
   });
 
-  it("opens the create dialog from the Add button", () => {
+  it("opens the create dialog from the Add button", async () => {
+    const user = userEvent.setup();
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getByRole("button", { name: "Add budget" }));
+    await user.click(screen.getByRole("button", { name: "Add budget" }));
     expect(screen.getByText("New budget")).toBeInTheDocument();
   });
 
-  it("opens the delete confirmation and fires the delete mutation", () => {
+  it("opens the delete confirmation and fires the delete mutation", async () => {
+    const user = userEvent.setup();
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getAllByLabelText("Delete")[0]!);
+    await user.click(screen.getAllByLabelText("Delete")[0]!);
     expect(screen.getByText("Delete budget")).toBeInTheDocument();
     const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
-    fireEvent.click(deleteButtons[deleteButtons.length - 1]!); // dialog confirm
+    await user.click(deleteButtons[deleteButtons.length - 1]!); // dialog confirm
     expect(del.mutate).toHaveBeenCalledWith("bg-1", expect.any(Object));
   });
 
-  it("opens the assign-categories dialog, toggles a category, and saves", () => {
+  it("opens the assign-categories dialog, toggles a category, and saves", async () => {
+    const user = userEvent.setup();
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getByLabelText("Choose categories"));
+    await user.click(screen.getByLabelText("Choose categories"));
     expect(screen.getByRole("heading", { name: "Choose categories" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(assign.mutate).toHaveBeenCalled();
   });
 
-  it("opens the assign-investments dialog and saves the selection", () => {
+  it("opens the assign-investments dialog and saves the selection", async () => {
+    const user = userEvent.setup();
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getByLabelText("Choose investments"));
+    await user.click(screen.getByLabelText("Choose investments"));
     expect(screen.getByRole("heading", { name: "Choose investments" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox")); // toggle "Tesouro Selic" off
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("checkbox")); // toggle "Tesouro Selic" off
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(assignInv.mutate).toHaveBeenCalledWith(
       { id: "bg-2", data: { investmentIds: [] } },
       expect.any(Object),
     );
   });
 
-  it("opens the assign-goals dialog and saves the selection", () => {
+  it("opens the assign-goals dialog and saves the selection", async () => {
+    const user = userEvent.setup();
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getByLabelText("Choose goals"));
+    await user.click(screen.getByLabelText("Choose goals"));
     expect(screen.getByRole("heading", { name: "Choose goals" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox")); // toggle "Trip Fund" on
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("checkbox")); // toggle "Trip Fund" on
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(assignFund.mutate).toHaveBeenCalledWith(
       { id: "bg-3", data: { fundIds: ["fund-1"] } },
       expect.any(Object),
@@ -253,12 +259,13 @@ describe("BudgetGroupList", () => {
     expect(screen.getByText("Custom")).toBeInTheDocument();
   });
 
-  it("opens the per-month target dialog and saves an override", () => {
+  it("opens the per-month target dialog and saves an override", async () => {
+    const user = userEvent.setup();
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getAllByRole("button", { name: /Edit this month/ })[0]!);
+    await user.click(screen.getAllByRole("button", { name: /Edit this month/ })[0]!);
     // Dialog description references the group name.
     expect(screen.getByText(/Set a target for “Fixed Costs”/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(setTarget.mutate).toHaveBeenCalled();
     expect(setTarget.mutate.mock.calls[0]![0]).toMatchObject({
       id: "bg-1",
@@ -293,13 +300,14 @@ describe("BudgetGroupList", () => {
       expect(screen.queryByText(/Stretch goal/)).not.toBeInTheDocument();
     });
 
-    it("opens 'Edit this month' on the target the card shows, not the fallback", () => {
+    it("opens 'Edit this month' on the target the card shows, not the fallback", async () => {
+      const user = userEvent.setup();
       mockGroups.mockReturnValue(useQueryStub([investing]) as never);
       summaryRef.current = {
         budgetGroupSummary: [{ budgetGroupId: "bg-4", actual: 1000, monthlyTarget: 2840 }],
       };
       render(<BudgetGroupList />);
-      fireEvent.click(screen.getByRole("button", { name: /Edit this month/ }));
+      await user.click(screen.getByRole("button", { name: /Edit this month/ }));
       expect(screen.getByLabelText("This month")).toHaveValue("2840.00");
       expect(screen.getByText("Default: 20% of expected income (R$ 2.840,00)")).toBeInTheDocument();
     });
@@ -332,17 +340,18 @@ describe("BudgetGroupList", () => {
       render(<BudgetGroupList />);
       expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
       expect(screen.queryByText("Left to spend")).not.toBeInTheDocument();
-      expect(document.querySelectorAll('[aria-busy="true"]').length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Loading...").length).toBeGreaterThan(0);
     });
 
-    it("says the month failed, with a retry, and shows no figures as if nothing was spent", () => {
+    it("says the month failed, with a retry, and shows no figures as if nothing was spent", async () => {
+      const user = userEvent.setup();
       summaryRef.state = "error";
       render(<BudgetGroupList />);
       expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the spending for");
       expect(screen.queryByText("Internal server error")).not.toBeInTheDocument();
       expect(screen.queryByText("Left to spend")).not.toBeInTheDocument();
       expect(screen.getAllByText("Spending unavailable").length).toBe(3);
-      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await user.click(screen.getByRole("button", { name: "Try again" }));
       expect(summaryRef.refetch).toHaveBeenCalled();
     });
 
@@ -369,7 +378,8 @@ describe("BudgetGroupList", () => {
       expect(screen.getByText("1 budget over target:")).toBeInTheDocument();
     });
 
-    it("shows the month's spending no budget tracks, and offers to add it to one", () => {
+    it("shows the month's spending no budget tracks, and offers to add it to one", async () => {
+      const user = userEvent.setup();
       summaryRef.current = {
         budgetGroupSummary: [{ budgetGroupId: "bg-1", actual: 400 }],
         expensesByCategory: [
@@ -380,7 +390,7 @@ describe("BudgetGroupList", () => {
       };
       render(<BudgetGroupList />);
       expect(screen.getByText("Outside budgets: R$ 120,00 in 1 category")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Add to “Fixed Costs”" }));
+      await user.click(screen.getByRole("button", { name: "Add to “Fixed Costs”" }));
       expect(screen.getByRole("heading", { name: "Choose categories" })).toBeInTheDocument();
     });
 
@@ -405,7 +415,8 @@ describe("BudgetGroupList", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Fixed Costs" })).toBeInTheDocument();
   });
 
-  it("names the items another budget holds and moves them on save", () => {
+  it("names the items another budget holds and moves them on save", async () => {
+    const user = userEvent.setup();
     mockGroups.mockReturnValue(
       useQueryStub([
         groups[0]!,
@@ -413,7 +424,7 @@ describe("BudgetGroupList", () => {
       ]) as never,
     );
     render(<BudgetGroupList />);
-    fireEvent.click(screen.getAllByLabelText("Choose categories")[1]!);
+    await user.click(screen.getAllByLabelText("Choose categories")[1]!);
     expect(screen.getByText("in Fixed Costs")).toBeInTheDocument();
     expect(screen.getByText("In other budgets")).toBeInTheDocument();
   });

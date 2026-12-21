@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { UpdateValueDialog } from "./update-value-dialog";
-import { makeInvestment } from "@/test-utils";
+import { makeInvestment, renderWithUser } from "@/test-utils";
 
 const { upd } = vi.hoisted(() => ({
   upd: { mutate: vi.fn(), isPending: false },
@@ -56,11 +56,10 @@ describe("UpdateValueDialog", () => {
   });
 
   it("submits the new current value through the update mutation", async () => {
-    render(<UpdateValueDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText("Current value"), {
-      target: { value: "14000" },
-    });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<UpdateValueDialog {...baseProps} />);
+    await user.clear(screen.getByLabelText("Current value"));
+    await user.type(screen.getByLabelText("Current value"), "14000");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(upd.mutate).toHaveBeenCalled());
     const [payload] = upd.mutate.mock.calls[0]!;
     expect(payload).toMatchObject({
@@ -86,9 +85,9 @@ describe("UpdateValueDialog", () => {
   });
 
   it("asks for a value instead of saving a blank one", async () => {
-    render(<UpdateValueDialog {...baseProps} />);
-    fireEvent.change(screen.getByLabelText("Current value"), { target: { value: "" } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<UpdateValueDialog {...baseProps} />);
+    await user.clear(screen.getByLabelText("Current value"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Enter the current value")).toBeInTheDocument();
     expect(screen.getByLabelText("Current value")).toHaveAttribute(
       "aria-describedby",
@@ -97,10 +96,12 @@ describe("UpdateValueDialog", () => {
     expect(upd.mutate).not.toHaveBeenCalled();
   });
 
-  it("closes via Cancel", () => {
+  it("closes via Cancel", async () => {
     const onOpenChange = vi.fn();
-    render(<UpdateValueDialog {...baseProps} onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(
+      <UpdateValueDialog {...baseProps} onOpenChange={onOpenChange} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

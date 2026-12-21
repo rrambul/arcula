@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { EmojiPicker } from "./emoji-picker";
 
 describe("EmojiPicker", () => {
@@ -14,20 +15,22 @@ describe("EmojiPicker", () => {
     expect(screen.getByRole("button", { name: "Choose an emoji" })).toHaveTextContent("🏠");
   });
 
-  it("opens the grid and selects an emoji, then closes", () => {
+  it("opens the grid and selects an emoji, then closes", async () => {
+    const user = userEvent.setup();
     const onChange = vi.fn();
     render(<EmojiPicker value={null} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Choose an emoji" }));
+    await user.click(screen.getByRole("button", { name: "Choose an emoji" }));
     const option = screen.getByRole("button", { name: "🏡" });
-    fireEvent.click(option);
+    await user.click(option);
     expect(onChange).toHaveBeenCalledWith("🏡");
     expect(screen.queryByRole("button", { name: "🏡" })).not.toBeInTheDocument();
   });
 
-  it("clears the value via Remove", () => {
+  it("clears the value via Remove", async () => {
+    const user = userEvent.setup();
     const onChange = vi.fn();
     render(<EmojiPicker value="🏠" onChange={onChange} />);
-    fireEvent.click(screen.getByText("Remove"));
+    await user.click(screen.getByText("Remove"));
     expect(onChange).toHaveBeenCalledWith(null);
   });
 });

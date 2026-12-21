@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MonthSelector } from "./month-selector";
 import { currentMonth, shiftMonth, useMonthStore } from "@/lib/stores/month-store";
 
@@ -22,15 +23,16 @@ describe("MonthSelector", () => {
     expect(screen.getByText("June 2026")).toHaveAttribute("aria-live", "polite");
   });
 
-  it("navigates to the previous and next month", () => {
+  it("navigates to the previous and next month", async () => {
+    const user = userEvent.setup();
     render(<MonthSelector />);
 
-    fireEvent.click(prev());
+    await user.click(prev());
     expect(selected()).toBe("2026-05");
     expect(screen.getByText("May 2026")).toBeInTheDocument();
 
-    fireEvent.click(next());
-    fireEvent.click(next());
+    await user.click(next());
+    await user.click(next());
     expect(selected()).toBe("2026-07");
   });
 
@@ -45,17 +47,19 @@ describe("MonthSelector", () => {
     }
   });
 
-  it("handles year rollover both ways", () => {
+  it("handles year rollover both ways", async () => {
+    const user = userEvent.setup();
     useMonthStore.setState({ picked: "2026-01" });
     render(<MonthSelector />);
 
-    fireEvent.click(prev());
+    await user.click(prev());
     expect(selected()).toBe("2025-12");
-    fireEvent.click(next());
+    await user.click(next());
     expect(selected()).toBe("2026-01");
   });
 
-  it("steps the month with [ and ], but not while typing", () => {
+  it("steps the month with [ and ], but not while typing", async () => {
+    const user = userEvent.setup();
     render(
       <>
         <MonthSelector />
@@ -63,22 +67,26 @@ describe("MonthSelector", () => {
       </>,
     );
 
-    fireEvent.keyDown(window, { key: "]" });
+    await user.keyboard("]");
     expect(selected()).toBe("2026-07");
-    fireEvent.keyDown(window, { key: "[" });
-    fireEvent.keyDown(window, { key: "[" });
+    // "[[" is user-event's escape for a literal "[" key.
+    await user.keyboard("[[[[");
     expect(selected()).toBe("2026-05");
 
-    fireEvent.keyDown(screen.getByLabelText("field"), { key: "]" });
-    fireEvent.keyDown(window, { key: "]", ctrlKey: true });
+    await user.click(screen.getByLabelText("field"));
+    await user.keyboard("]");
+    // Leave the field so the Ctrl+] below is ignored for the modifier, not for the typing.
+    await user.click(document.body);
+    await user.keyboard("{Control>}]{/Control}");
     expect(selected()).toBe("2026-05");
   });
 
-  it("offers a way back to the current month once you move away", () => {
+  it("offers a way back to the current month once you move away", async () => {
+    const user = userEvent.setup();
     useMonthStore.setState({ picked: shiftMonth(currentMonth(), -2) });
     render(<MonthSelector />);
 
-    fireEvent.click(screen.getByRole("button", { name: "This month" }));
+    await user.click(screen.getByRole("button", { name: "This month" }));
     expect(selected()).toBe(currentMonth());
     expect(screen.queryByRole("button", { name: "This month" })).not.toBeInTheDocument();
   });

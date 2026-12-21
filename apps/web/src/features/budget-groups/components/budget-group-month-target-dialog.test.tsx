@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { BudgetGroupMonthTargetDialog } from "./budget-group-month-target-dialog";
 import { BudgetGroupSource } from "@arcula/shared-types";
 import type { BudgetGroup } from "@arcula/shared-types";
@@ -57,7 +58,8 @@ describe("BudgetGroupMonthTargetDialog", () => {
     expect(screen.getByText("Default: 20% of expected income (R$ 2.840,00)")).toBeInTheDocument();
   });
 
-  it("saving an unchanged share-of-income target keeps the amount the card shows", () => {
+  it("saving an unchanged share-of-income target keeps the amount the card shows", async () => {
+    const user = userEvent.setup();
     render(
       <BudgetGroupMonthTargetDialog
         open
@@ -67,7 +69,7 @@ describe("BudgetGroupMonthTargetDialog", () => {
         defaultTarget={2840}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(setTarget.mutate).toHaveBeenCalledWith(
       { id: "bg-1", data: { month: "2026-12", amount: 2840 } },
       expect.any(Object),
@@ -88,7 +90,8 @@ describe("BudgetGroupMonthTargetDialog", () => {
     expect(field()).toHaveValue("1200.00");
   });
 
-  it("saves an edited amount, typed the Brazilian way", () => {
+  it("saves an edited amount, typed the Brazilian way", async () => {
+    const user = userEvent.setup();
     render(
       <BudgetGroupMonthTargetDialog
         open
@@ -98,15 +101,17 @@ describe("BudgetGroupMonthTargetDialog", () => {
         defaultTarget={800}
       />,
     );
-    fireEvent.change(field(), { target: { value: "1.500,50" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.clear(field());
+    await user.type(field(), "1.500,50");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(setTarget.mutate).toHaveBeenCalledWith(
       { id: "bg-1", data: { month: "2026-07", amount: 1500.5 } },
       expect.any(Object),
     );
   });
 
-  it("says inline what is wrong with a zero instead of saving", () => {
+  it("says inline what is wrong with a zero instead of saving", async () => {
+    const user = userEvent.setup();
     render(
       <BudgetGroupMonthTargetDialog
         open
@@ -116,8 +121,9 @@ describe("BudgetGroupMonthTargetDialog", () => {
         defaultTarget={800}
       />,
     );
-    fireEvent.change(field(), { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.clear(field());
+    await user.type(field(), "0");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(setTarget.mutate).not.toHaveBeenCalled();
     expect(screen.getByText("Enter an amount greater than zero")).toHaveAttribute(
       "id",
@@ -140,7 +146,8 @@ describe("BudgetGroupMonthTargetDialog", () => {
     expect(screen.queryByRole("button", { name: "Reset to default" })).not.toBeInTheDocument();
   });
 
-  it("resets the override via resetMonthlyTarget when one exists", () => {
+  it("resets the override via resetMonthlyTarget when one exists", async () => {
+    const user = userEvent.setup();
     render(
       <BudgetGroupMonthTargetDialog
         open
@@ -151,7 +158,7 @@ describe("BudgetGroupMonthTargetDialog", () => {
         defaultTarget={800}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
+    await user.click(screen.getByRole("button", { name: "Reset to default" }));
     expect(resetTarget.mutate).toHaveBeenCalledWith(
       { id: "bg-1", month: "2026-07" },
       expect.any(Object),

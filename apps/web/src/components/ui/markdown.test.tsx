@@ -38,12 +38,14 @@ describe("Markdown", () => {
 
   it("does not render raw HTML as markup (safe for untrusted AI output)", () => {
     const { container } = render(<Markdown>{"<img src=x onerror=alert(1)> hello"}</Markdown>);
+    // No accessible handle: the check is that no <img> element exists at all, whatever its role.
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toContain("hello");
   });
 
   it("applies a custom className", () => {
     const { container } = render(<Markdown className="custom-cls">{"text"}</Markdown>);
+    // No accessible handle: the class lands on the wrapper, which has no role or name.
     expect(container.querySelector(".custom-cls")).toBeInTheDocument();
   });
 });

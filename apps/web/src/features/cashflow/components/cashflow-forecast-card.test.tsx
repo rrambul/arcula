@@ -57,7 +57,8 @@ describe("CashflowForecastCard", () => {
   it("shows a loading state while projecting", () => {
     mockUse.mockReturnValue(ai({ isFetching: true }));
     render(<CashflowForecastCard />);
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    // The "generating" notice sits inside the busy region.
+    expect(screen.getByRole("status").closest('[aria-busy="true"]')).toBeInTheDocument();
   });
 
   it("shows an error state with retry", () => {

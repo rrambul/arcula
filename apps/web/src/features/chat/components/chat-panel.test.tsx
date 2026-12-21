@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { renderWithUser } from "@/test-utils";
 import { ChatPanel } from "./chat-panel";
 
 const mockMutate = vi.fn();
@@ -42,12 +43,10 @@ describe("ChatPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("sends a message and renders the user bubble", () => {
-    render(<ChatPanel />);
-    fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-      target: { value: "How much did I spend?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+  it("sends a message and renders the user bubble", async () => {
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.type(screen.getByLabelText(/ask about your finances/i), "How much did I spend?");
+    await user.click(screen.getByRole("button", { name: /send/i }));
     expect(screen.getByText("How much did I spend?")).toBeInTheDocument();
     expect(mockMutate).toHaveBeenCalledWith(
       { messages: [{ role: "user", content: "How much did I spend?" }], threadId: undefined },
@@ -64,11 +63,9 @@ describe("ChatPanel", () => {
         pendingActions: [],
       }),
     );
-    render(<ChatPanel />);
-    fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-      target: { value: "spend?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.type(screen.getByLabelText(/ask about your finances/i), "spend?");
+    await user.click(screen.getByRole("button", { name: /send/i }));
     await waitFor(() => expect(screen.getByText("You spent R$1.000.")).toBeInTheDocument());
   });
 
@@ -81,11 +78,9 @@ describe("ChatPanel", () => {
         pendingActions: [],
       }),
     );
-    render(<ChatPanel />);
-    fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-      target: { value: "categories?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.type(screen.getByLabelText(/ask about your finances/i), "categories?");
+    await user.click(screen.getByRole("button", { name: /send/i }));
 
     // "**top**" becomes a <strong>, list items become <li> — not literal markdown.
     await waitFor(() => expect(screen.getByText("top").tagName).toBe("STRONG"));
@@ -93,9 +88,9 @@ describe("ChatPanel", () => {
     expect(screen.getByText("Rent").closest("li")).toBeInTheDocument();
   });
 
-  it("clicking a suggestion sends it immediately", () => {
-    render(<ChatPanel />);
-    fireEvent.click(screen.getByRole("button", { name: /biggest expenses this year/i }));
+  it("clicking a suggestion sends it immediately", async () => {
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.click(screen.getByRole("button", { name: /biggest expenses this year/i }));
     expect(mockMutate).toHaveBeenCalledWith(
       {
         messages: [{ role: "user", content: "What are my biggest expenses this year?" }],
@@ -124,9 +119,9 @@ describe("ChatPanel", () => {
     expect(screen.getByRole("button", { name: /send/i })).not.toBeDisabled();
   });
 
-  it("sends the prefilled question only when the user presses send", () => {
-    render(<ChatPanel initialAsk="How much did I spend last month?" />);
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+  it("sends the prefilled question only when the user presses send", async () => {
+    const { user } = renderWithUser(<ChatPanel initialAsk="How much did I spend last month?" />);
+    await user.click(screen.getByRole("button", { name: /send/i }));
     expect(mockMutate).toHaveBeenCalledTimes(1);
     expect(mockMutate).toHaveBeenCalledWith(
       {
@@ -137,11 +132,12 @@ describe("ChatPanel", () => {
     );
   });
 
-  it("lets the user edit the prefilled question before sending", () => {
-    render(<ChatPanel initialAsk="How much did I spend last month?" />);
+  it("lets the user edit the prefilled question before sending", async () => {
+    const { user } = renderWithUser(<ChatPanel initialAsk="How much did I spend last month?" />);
     const input = screen.getByRole("textbox", { name: /ask about your finances/i });
-    fireEvent.change(input, { target: { value: "How much did I spend on food?" } });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    await user.clear(input);
+    await user.type(input, "How much did I spend on food?");
+    await user.click(screen.getByRole("button", { name: /send/i }));
     expect(mockMutate).toHaveBeenCalledWith(
       expect.objectContaining({
         messages: [{ role: "user", content: "How much did I spend on food?" }],
@@ -150,10 +146,12 @@ describe("ChatPanel", () => {
     );
   });
 
-  it("does not re-seed the composer on rerender once the user cleared it", () => {
-    const { rerender } = render(<ChatPanel initialAsk="How much did I spend last month?" />);
+  it("does not re-seed the composer on rerender once the user cleared it", async () => {
+    const { user, rerender } = renderWithUser(
+      <ChatPanel initialAsk="How much did I spend last month?" />,
+    );
     const input = screen.getByRole("textbox", { name: /ask about your finances/i });
-    fireEvent.change(input, { target: { value: "" } });
+    await user.clear(input);
     rerender(<ChatPanel initialAsk="How much did I spend last month?" />);
     expect(input).toHaveValue("");
     expect(mockMutate).not.toHaveBeenCalled();
@@ -166,16 +164,16 @@ describe("ChatPanel", () => {
   });
 
   it("opens the memory manager from the toolbar", async () => {
-    render(<ChatPanel />);
-    fireEvent.click(screen.getByRole("button", { name: /^memory$/i }));
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.click(screen.getByRole("button", { name: /^memory$/i }));
     await waitFor(() =>
       expect(screen.getByText(/what arcula remembers about you/i)).toBeInTheDocument(),
     );
   });
 
   it("opens the history sheet from the toolbar", async () => {
-    render(<ChatPanel />);
-    fireEvent.click(screen.getByRole("button", { name: /^history$/i }));
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.click(screen.getByRole("button", { name: /^history$/i }));
     await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
   });
 
@@ -188,15 +186,15 @@ describe("ChatPanel", () => {
         pendingActions: [],
       }),
     );
-    render(<ChatPanel />);
+    const { user } = renderWithUser(<ChatPanel />);
     const input = screen.getByLabelText(/ask about your finances/i);
 
-    fireEvent.change(input, { target: { value: "first" } });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    await user.type(input, "first");
+    await user.click(screen.getByRole("button", { name: /send/i }));
     await waitFor(() => expect(screen.getByText("First answer.")).toBeInTheDocument());
 
-    fireEvent.change(input, { target: { value: "second" } });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    await user.type(input, "second");
+    await user.click(screen.getByRole("button", { name: /send/i }));
 
     expect(mockMutate).toHaveBeenLastCalledWith(
       expect.objectContaining({ threadId: "thread-9" }),
@@ -229,22 +227,18 @@ describe("ChatPanel", () => {
         pendingActions: [],
       }),
     );
-    render(<ChatPanel />);
-    fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-      target: { value: "hello" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.type(screen.getByLabelText(/ask about your finances/i), "hello");
+    await user.click(screen.getByRole("button", { name: /send/i }));
     await waitFor(() => expect(screen.getByText("An answer.")).toBeInTheDocument());
 
-    fireEvent.click(screen.getAllByRole("button", { name: /new conversation/i })[0]!);
+    await user.click(screen.getAllByRole("button", { name: /new conversation/i })[0]!);
 
     expect(screen.queryByText("An answer.")).not.toBeInTheDocument();
     expect(screen.getByText(/your finance assistant/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-      target: { value: "fresh start" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    await user.type(screen.getByLabelText(/ask about your finances/i), "fresh start");
+    await user.click(screen.getByRole("button", { name: /send/i }));
     expect(mockMutate).toHaveBeenLastCalledWith(
       expect.objectContaining({ threadId: undefined }),
       expect.any(Object),
@@ -253,17 +247,15 @@ describe("ChatPanel", () => {
 
   it("keeps a failed turn out of the conversation and sends the same question again on retry", async () => {
     mockMutate.mockImplementationOnce((_vars, opts) => opts.onError(new Error("boom")));
-    render(<ChatPanel />);
-    fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-      target: { value: "spend?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    const { user } = renderWithUser(<ChatPanel />);
+    await user.type(screen.getByLabelText(/ask about your finances/i), "spend?");
+    await user.click(screen.getByRole("button", { name: /send/i }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/couldn't answer that/i);
     // The question stays on screen, dimmed, but is not part of the next request twice.
     expect(screen.getByText("spend?")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    await user.click(screen.getByRole("button", { name: /try again/i }));
     expect(mockMutate).toHaveBeenLastCalledWith(
       { messages: [{ role: "user", content: "spend?" }], threadId: undefined },
       expect.any(Object),
@@ -276,26 +268,26 @@ describe("ChatPanel", () => {
     expect(log).toHaveAttribute("aria-live", "polite");
   });
 
-  it("keeps the composer usable while the assistant thinks, sending only once it answers", () => {
+  it("keeps the composer usable while the assistant thinks, sending only once it answers", async () => {
     mockUseSendChat.mockReturnValue({ mutate: mockMutate, isPending: true } as any);
-    render(<ChatPanel />);
+    const { user } = renderWithUser(<ChatPanel />);
     const input = screen.getByLabelText(/ask about your finances/i);
     expect(input).not.toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent(/thinking/i);
-    fireEvent.change(input, { target: { value: "next one" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    await user.type(input, "next one");
+    await user.keyboard("{Enter}");
     expect(mockMutate).not.toHaveBeenCalled();
     expect(input).toHaveValue("next one");
   });
 
-  it("sends on Enter and keeps Shift+Enter for a new line", () => {
-    render(<ChatPanel />);
+  it("sends on Enter and keeps Shift+Enter for a new line", async () => {
+    const { user } = renderWithUser(<ChatPanel />);
     const input = screen.getByLabelText(/ask about your finances/i);
-    fireEvent.change(input, { target: { value: "first line" } });
-    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    await user.type(input, "first line");
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
     expect(mockMutate).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(input, { key: "Enter" });
+    await user.keyboard("{Enter}");
     expect(mockMutate).toHaveBeenCalledTimes(1);
   });
 
@@ -323,11 +315,9 @@ describe("ChatPanel", () => {
           pendingActions: [action],
         }),
       );
-      render(<ChatPanel />);
-      fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-        target: { value: "add a coffee expense" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /send/i }));
+      const { user } = renderWithUser(<ChatPanel />);
+      await user.type(screen.getByLabelText(/ask about your finances/i), "add a coffee expense");
+      await user.click(screen.getByRole("button", { name: /send/i }));
 
       await waitFor(() => expect(screen.getByTestId("action-confirm-card")).toBeInTheDocument());
       expect(screen.getByText(/nothing has changed yet/i)).toBeInTheDocument();
@@ -343,14 +333,12 @@ describe("ChatPanel", () => {
           pendingActions: [action],
         }),
       );
-      render(<ChatPanel />);
-      fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-        target: { value: "add a coffee expense" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /send/i }));
+      const { user } = renderWithUser(<ChatPanel />);
+      await user.type(screen.getByLabelText(/ask about your finances/i), "add a coffee expense");
+      await user.click(screen.getByRole("button", { name: /send/i }));
       await waitFor(() => expect(screen.getByTestId("action-confirm-card")).toBeInTheDocument());
 
-      fireEvent.click(screen.getByRole("button", { name: /^confirm$/i }));
+      await user.click(screen.getByRole("button", { name: /^confirm$/i }));
       await waitFor(() =>
         expect(screen.queryByTestId("action-confirm-card")).not.toBeInTheDocument(),
       );
@@ -381,14 +369,12 @@ describe("ChatPanel", () => {
           pendingActions: [action],
         }),
       );
-      render(<ChatPanel />);
-      fireEvent.change(screen.getByLabelText(/ask about your finances/i), {
-        target: { value: "add it" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /send/i }));
+      const { user } = renderWithUser(<ChatPanel />);
+      await user.type(screen.getByLabelText(/ask about your finances/i), "add it");
+      await user.click(screen.getByRole("button", { name: /send/i }));
       await waitFor(() => expect(screen.getByTestId("action-confirm-card")).toBeInTheDocument());
 
-      fireEvent.click(screen.getAllByRole("button", { name: /new conversation/i })[0]!);
+      await user.click(screen.getAllByRole("button", { name: /new conversation/i })[0]!);
       expect(screen.queryByTestId("action-confirm-card")).not.toBeInTheDocument();
     });
   });

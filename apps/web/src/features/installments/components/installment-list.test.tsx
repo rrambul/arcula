@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { InstallmentList } from "./installment-list";
 import {
   makeInstallmentPurchase,
+  renderWithUser,
   useQueryStub,
   useQueryLoadingStub,
   useQueryErrorStub,
@@ -245,31 +247,32 @@ beforeEach(() => {
 });
 
 /** Opens a menu by its trigger's name and returns the named entry in it. */
-function menuItem(trigger: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "Enter" });
+async function menuItem(user: UserEvent, trigger: string, label: string) {
+  await user.click(screen.getByRole("button", { name: trigger }));
   return screen.getByRole("menuitem", { name: label });
 }
 
 /** Leave the default table view for the card view. */
-function showCards() {
-  fireEvent.click(screen.getByRole("button", { name: "Details" }));
+async function showCards(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "Details" }));
 }
 
 describe("InstallmentList", () => {
   it("shows loading state", () => {
     mockUseInstallments.mockReturnValue(useQueryLoadingStub() as any);
     render(<InstallmentList />);
+    // No accessible handle: the loading skeletons are bare divs with no role or label.
     expect(document.querySelectorAll("[class*='animate-pulse']").length).toBeGreaterThan(0);
   });
 
-  it("keeps the header on a failed load and says so in plain words, with a retry", () => {
+  it("keeps the header on a failed load and says so in plain words, with a retry", async () => {
     const stub = useQueryErrorStub("oops");
     mockUseInstallments.mockReturnValue(stub as any);
-    render(<InstallmentList />);
+    const { user } = renderWithUser(<InstallmentList />);
     expect(screen.getByRole("heading", { level: 1, name: "Installments" })).toBeInTheDocument();
     expect(screen.getByText("Couldn't load your installment purchases.")).toBeInTheDocument();
     expect(screen.queryByText(/oops/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -293,74 +296,74 @@ describe("InstallmentList", () => {
     expect(tile).toHaveTextContent("R$500.00");
   });
 
-  it("renders active tab with purchase cards", () => {
-    render(<InstallmentList />);
-    showCards();
+  it("renders active tab with purchase cards", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
     expect(screen.getByText("Laptop")).toBeInTheDocument();
   });
 
-  it("uses translated labels for amounts and the payment timeline", () => {
-    render(<InstallmentList />);
-    showCards();
+  it("uses translated labels for amounts and the payment timeline", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
     expect(screen.getAllByText("Total").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Per installment").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Payment timeline").length).toBeGreaterThan(0);
   });
 
-  it("shows completed tab with completed purchases", () => {
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
+  it("shows completed tab with completed purchases", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("tab", { name: /Completed/ }));
     expect(screen.getByText("Phone")).toBeInTheDocument();
   });
 
-  it("shows progress for active purchase", () => {
-    render(<InstallmentList />);
-    showCards();
+  it("shows progress for active purchase", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
     expect(screen.getByText("5/12")).toBeInTheDocument();
   });
 
-  it("shows description when present", () => {
-    render(<InstallmentList />);
-    showCards();
+  it("shows description when present", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
     expect(screen.getByText("MacBook Pro")).toBeInTheDocument();
   });
 
-  it("switches to month view", () => {
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+  it("switches to month view", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Month" }));
     expect(screen.getByText("June 2026")).toBeInTheDocument();
   });
 
-  it("labels the month's full amount as its total, apart from what is still pending", () => {
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+  it("labels the month's full amount as its total, apart from what is still pending", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Month" }));
     // June holds Laptop's unpaid 500 and Phone's paid 500.
     expect(screen.getByText("Total for June 2026").parentElement).toHaveTextContent("R$1000.00");
     expect(screen.getAllByText("Pending")[0]!.parentElement).toHaveTextContent("R$500.00");
   });
 
-  it("opens on the table view, keeping the tab filter", () => {
-    render(<InstallmentList />);
+  it("opens on the table view, keeping the tab filter", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
     // Sortable column headers replace the card layout.
     expect(screen.getByRole("button", { name: /Sort by Purchase/ })).toBeInTheDocument();
     // The active tab is still applied: Laptop is active, Phone is fully paid.
     expect(screen.getByText("Laptop")).toBeInTheDocument();
     expect(screen.queryByText("Phone")).not.toBeInTheDocument();
     // Switching tabs re-filters the table.
-    fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
+    await user.click(screen.getByRole("tab", { name: /Completed/ }));
     expect(screen.getByText("Phone")).toBeInTheDocument();
     expect(screen.queryByText("Laptop")).not.toBeInTheDocument();
   });
 
-  it("opens delete confirmation from a table row", () => {
-    render(<InstallmentList />);
-    fireEvent.click(menuItem("Actions for Laptop", "Delete"));
+  it("opens delete confirmation from a table row", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(await menuItem(user, "Actions for Laptop", "Delete"));
     expect(screen.getByText("Delete installment purchase")).toBeInTheDocument();
   });
 
-  it("switches to grid view showing active purchases and monthly totals", () => {
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  it("switches to grid view showing active purchases and monthly totals", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
     expect(screen.getByText("Monthly total")).toBeInTheDocument();
     // Laptop is active and appears as a row; Phone is fully paid so it's excluded.
     expect(screen.getByText("Laptop")).toBeInTheDocument();
@@ -369,65 +372,66 @@ describe("InstallmentList", () => {
     expect(screen.getAllByText("R$500.00").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("toggles an installment's paid state from a grid cell", () => {
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  it("toggles an installment's paid state from a grid cell", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
     // Laptop's June installment (t6) is pending, so its cell offers "Mark as paid".
-    fireEvent.click(screen.getByLabelText("Laptop 6/12: Mark as paid"));
+    await user.click(screen.getByLabelText("Laptop 6/12: Mark as paid"));
     expect(update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t6", data: { status: "PAID" } }),
       expect.anything(),
     );
   });
 
-  it("shows the grid empty state when no purchases are active", () => {
+  it("shows the grid empty state when no purchases are active", async () => {
     mockUseInstallments.mockReturnValue(useQueryStub([mockPurchases[1]!]) as any);
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
     expect(screen.getByText("No active installment purchases")).toBeInTheDocument();
   });
 
-  it("opens delete confirmation", () => {
-    render(<InstallmentList />);
-    showCards();
-    fireEvent.click(menuItem("Actions for Laptop", "Delete"));
+  it("opens delete confirmation", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
+    await user.click(await menuItem(user, "Actions for Laptop", "Delete"));
     expect(screen.getByText("Delete installment purchase")).toBeInTheDocument();
   });
 
-  it("shows empty state in completed tab when none completed", () => {
+  it("shows empty state in completed tab when none completed", async () => {
     mockUseInstallments.mockReturnValue(useQueryStub([mockPurchases[0]!]) as any);
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("tab", { name: /Completed/ }));
     expect(screen.getByText("No completed installment purchases yet")).toBeInTheDocument();
   });
 
-  it("exposes the coachmark anchors (new button, view toggle, first row/card)", () => {
-    const { container } = render(<InstallmentList />);
+  it("exposes the coachmark anchors (new button, view toggle, first row/card)", async () => {
+    const { user, container } = renderWithUser(<InstallmentList />);
+    // No accessible handle: the coachmark anchors are data-tour attributes, by design.
     expect(container.querySelector('[data-tour="installments-new"]')).toBeInTheDocument();
     expect(container.querySelector('[data-tour="installments-view"]')).toBeInTheDocument();
     // Only the first table row carries the anchor in the default view.
     expect(container.querySelectorAll('[data-tour="installments-card"]')).toHaveLength(1);
     // ...and only the first card once the card view takes over.
-    showCards();
+    await showCards(user);
     expect(container.querySelectorAll('[data-tour="installments-card"]')).toHaveLength(1);
   });
 
-  it("marks a pending installment as paid by updating its transaction", () => {
-    render(<InstallmentList />);
-    showCards();
+  it("marks a pending installment as paid by updating its transaction", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
     // Expand the Laptop card's timeline; only its pending installment (t6) has a
     // "Mark as paid" toggle — the paid ones show "Mark as unpaid".
-    fireEvent.click(screen.getAllByText("Payment timeline")[0]!);
-    fireEvent.click(screen.getByLabelText("Mark as paid"));
+    await user.click(screen.getAllByText("Payment timeline")[0]!);
+    await user.click(screen.getByLabelText("Mark as paid"));
     expect(update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t6", data: { status: "PAID" } }),
       expect.anything(),
     );
   });
 
-  it("remembers the last view the user picked", () => {
-    const first = render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  it("remembers the last view the user picked", async () => {
+    const { user, ...first } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
     expect(screen.getByText("Monthly total")).toBeInTheDocument();
     first.unmount();
 
@@ -444,103 +448,103 @@ describe("InstallmentList", () => {
   });
 
   describe("search", () => {
-    const type = (term: string) =>
-      fireEvent.change(screen.getByLabelText("Search by purchase or card..."), {
-        target: { value: term },
-      });
+    const type = async (user: UserEvent, term: string) => {
+      await user.clear(screen.getByLabelText("Search by purchase or card..."));
+      await user.type(screen.getByLabelText("Search by purchase or card..."), term);
+    };
 
-    it("narrows the list to matching purchase titles", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByText("All (2)"));
+    it("narrows the list to matching purchase titles", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByText("All (2)"));
       expect(screen.getByText("Laptop")).toBeInTheDocument();
       expect(screen.getByText("Phone")).toBeInTheDocument();
 
-      type("lap");
+      await type(user, "lap");
 
       expect(screen.getByText("Laptop")).toBeInTheDocument();
       expect(screen.queryByText("Phone")).not.toBeInTheDocument();
     });
 
-    it("matches the card a purchase is on", () => {
+    it("matches the card a purchase is on", async () => {
       vi.mocked(useCreditCards).mockReturnValue({
         data: [{ id: "cc-1", name: "Nubank", color: null }],
       } as any);
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByText("All (2)"));
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByText("All (2)"));
 
-      type("nubank");
+      await type(user, "nubank");
 
       // Laptop is the only purchase on cc-1.
       expect(screen.getByText("Laptop")).toBeInTheDocument();
       expect(screen.queryByText("Phone")).not.toBeInTheDocument();
     });
 
-    it("keeps the tab counts honest about what the search leaves", () => {
-      render(<InstallmentList />);
+    it("keeps the tab counts honest about what the search leaves", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
       expect(screen.getByText("All (2)")).toBeInTheDocument();
 
-      type("laptop");
+      await type(user, "laptop");
 
       expect(screen.getByText("All (1)")).toBeInTheDocument();
       // Laptop is the only unfinished purchase, so "completed" empties out.
       expect(screen.getByText("Completed (0)")).toBeInTheDocument();
     });
 
-    it("leaves the portfolio summary alone", () => {
-      render(<InstallmentList />);
-      type("laptop");
+    it("leaves the portfolio summary alone", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await type(user, "laptop");
       // The "Still to pay" tile still answers what the whole account owes, not
       // what the search happens to show.
       const remaining = screen.getByText("Still to pay").parentElement;
       expect(remaining).toHaveTextContent("R$3500.00");
     });
 
-    it("offers to clear a search that matched nothing, not to create a purchase", () => {
-      render(<InstallmentList />);
-      type("nothing here");
+    it("offers to clear a search that matched nothing, not to create a purchase", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await type(user, "nothing here");
 
       expect(screen.getByText('No purchases match "nothing here".')).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "New purchase" })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      await user.click(screen.getByRole("button", { name: "Clear search" }));
       expect(screen.getByText("Laptop")).toBeInTheDocument();
     });
 
-    it("says so in the timeline view too, rather than claiming nothing is active", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
-      type("nothing here");
+    it("says so in the timeline view too, rather than claiming nothing is active", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Timeline" }));
+      await type(user, "nothing here");
       expect(screen.getByText('No purchases match "nothing here".')).toBeInTheDocument();
       expect(screen.queryByText("No active installments")).not.toBeInTheDocument();
     });
 
-    it("says so in the month view too", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Month" }));
-      type("nothing here");
+    it("says so in the month view too", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Month" }));
+      await type(user, "nothing here");
       expect(screen.getByText('No purchases match "nothing here".')).toBeInTheDocument();
     });
 
-    it("filters the month view to the matching purchase", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    it("filters the month view to the matching purchase", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Month" }));
       // June 2026 has a Laptop parcela and a Phone parcela.
       expect(screen.getByText("Laptop")).toBeInTheDocument();
       expect(screen.getByText("Phone")).toBeInTheDocument();
 
-      type("phone");
+      await type(user, "phone");
 
       expect(screen.getByText("Phone")).toBeInTheDocument();
       expect(screen.queryByText("Laptop")).not.toBeInTheDocument();
     });
   });
 
-  it("can revert a paid installment back to unpaid", () => {
-    render(<InstallmentList />);
-    showCards();
-    fireEvent.click(screen.getAllByText("Payment timeline")[0]!);
+  it("can revert a paid installment back to unpaid", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
+    await showCards(user);
+    await user.click(screen.getAllByText("Payment timeline")[0]!);
     // t1 is PAID → its toggle reverts to PLANNED.
-    fireEvent.click(screen.getAllByLabelText("Mark as unpaid")[0]!);
+    await user.click(screen.getAllByLabelText("Mark as unpaid")[0]!);
     expect(update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: "PLANNED" } }),
       expect.anything(),
@@ -557,9 +561,9 @@ describe("InstallmentList", () => {
       expect(screen.queryByText("Sofa")).not.toBeInTheDocument();
     });
 
-    it("gives them their own tab", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
+    it("gives them their own tab", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
       expect(screen.getByText("Sofa")).toBeInTheDocument();
       expect(screen.queryByText("Laptop")).not.toBeInTheDocument();
     });
@@ -570,9 +574,9 @@ describe("InstallmentList", () => {
       expect(screen.getByRole("tab", { name: /Active \(1\)/ })).toBeInTheDocument();
     });
 
-    it("keeps them in the timeline grid but out of its active count", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    it("keeps them in the timeline grid but out of its active count", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Timeline" }));
       // The Sofa's parcelas are real planned transactions, so the row and the
       // monthly totals keep them — but the header counts only bought purchases,
       // matching the Active tile.
@@ -581,34 +585,34 @@ describe("InstallmentList", () => {
       expect(screen.getByText(/1 planned, not bought yet/)).toBeInTheDocument();
     });
 
-    it("never offers to mark a planned purchase's parcela as paid from the table", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
+    it("never offers to mark a planned purchase's parcela as paid from the table", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
       expect(screen.getByText("Sofa")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Mark as paid/ })).not.toBeInTheDocument();
     });
 
-    it("never offers to mark a planned purchase's parcela as paid from its card", () => {
-      render(<InstallmentList />);
-      showCards();
-      fireEvent.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Payment timeline/i }));
+    it("never offers to mark a planned purchase's parcela as paid from its card", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await showCards(user);
+      await user.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
+      await user.click(screen.getByRole("button", { name: /Payment timeline/i }));
       expect(screen.getByText("1/4")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Mark as paid/ })).not.toBeInTheDocument();
     });
 
-    it("never offers to mark a planned purchase's parcela as paid from the grid", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    it("never offers to mark a planned purchase's parcela as paid from the grid", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Timeline" }));
       expect(screen.queryByLabelText(/^Sofa \d+\/4:/)).not.toBeInTheDocument();
       // The amount still shows in its month.
       expect(screen.getAllByText("R$300.00").length).toBeGreaterThan(0);
     });
 
-    it("offers to confirm one, and says what confirming does", () => {
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Confirm purchase: Sofa/ }));
+    it("offers to confirm one, and says what confirming does", async () => {
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("tab", { name: /Planned \(1\)/ }));
+      await user.click(screen.getByRole("button", { name: /Confirm purchase: Sofa/ }));
       expect(screen.getByText(/Mark .Sofa. as actually bought/)).toBeInTheDocument();
     });
   });
@@ -626,13 +630,13 @@ describe("InstallmentList", () => {
       expect(toggle()).toHaveTextContent("Only 2x+ (2)");
     });
 
-    it("drops the one-off purchases", () => {
+    it("drops the one-off purchases", async () => {
       mockUseInstallments.mockReturnValue(useQueryStub([...mockPurchases, singlePurchase]) as any);
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("tab", { name: /All \(3\)/ }));
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("tab", { name: /All \(3\)/ }));
       expect(screen.getByText("Headphones")).toBeInTheDocument();
 
-      fireEvent.click(toggle());
+      await user.click(toggle());
 
       expect(screen.queryByText("Headphones")).not.toBeInTheDocument();
       expect(screen.getByText("Laptop")).toBeInTheDocument();
@@ -640,21 +644,21 @@ describe("InstallmentList", () => {
       expect(screen.getByRole("tab", { name: /All \(2\)/ })).toBeInTheDocument();
     });
 
-    it("narrows the timeline view too, not just the lists", () => {
+    it("narrows the timeline view too, not just the lists", async () => {
       mockUseInstallments.mockReturnValue(useQueryStub([...mockPurchases, singlePurchase]) as any);
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Timeline" }));
       expect(screen.getByText("Headphones")).toBeInTheDocument();
 
-      fireEvent.click(toggle());
+      await user.click(toggle());
 
       expect(screen.queryByText("Headphones")).not.toBeInTheDocument();
     });
 
-    it("offers a way back when it hides everything", () => {
+    it("offers a way back when it hides everything", async () => {
       mockUseInstallments.mockReturnValue(useQueryStub([singlePurchase]) as any);
-      render(<InstallmentList />);
-      fireEvent.click(toggle());
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(toggle());
 
       expect(
         screen.getByText("No purchase here is split into more than one installment."),
@@ -662,19 +666,17 @@ describe("InstallmentList", () => {
       // "No active purchases" would be a lie — the purchase is active, it's filtered.
       expect(screen.queryByText("No active installments")).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "Show every purchase" }));
+      await user.click(screen.getByRole("button", { name: "Show every purchase" }));
       expect(screen.getByText("Headphones")).toBeInTheDocument();
     });
 
-    it("clears the search alongside itself when both came up empty", () => {
+    it("clears the search alongside itself when both came up empty", async () => {
       mockUseInstallments.mockReturnValue(useQueryStub([...mockPurchases, singlePurchase]) as any);
-      render(<InstallmentList />);
-      fireEvent.click(toggle());
-      fireEvent.change(screen.getByLabelText("Search by purchase or card..."), {
-        target: { value: "headphones" },
-      });
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(toggle());
+      await user.type(screen.getByLabelText("Search by purchase or card..."), "headphones");
 
-      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
 
       expect(screen.getByText("Laptop")).toBeInTheDocument();
       expect(toggle()).toHaveAttribute("aria-pressed", "false");
@@ -738,13 +740,13 @@ describe("InstallmentList", () => {
       expect(rows[0]!.closest("tr")).toHaveTextContent("Overdue");
     });
 
-    it("narrows every view to the late purchases on Show, and back", () => {
+    it("narrows every view to the late purchases on Show, and back", async () => {
       withLate();
-      render(<InstallmentList />);
-      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+      const { user } = renderWithUser(<InstallmentList />);
+      await user.click(screen.getByRole("button", { name: "Show" }));
       expect(screen.getByText("Fridge")).toBeInTheDocument();
       expect(screen.queryByText("Laptop")).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+      await user.click(screen.getByRole("button", { name: "Show all" }));
       expect(screen.getByText("Laptop")).toBeInTheDocument();
     });
   });
@@ -759,10 +761,10 @@ describe("InstallmentList", () => {
     expect(screen.queryByLabelText("Search by purchase or card...")).not.toBeInTheDocument();
   });
 
-  it("marks the chosen view as pressed", () => {
-    render(<InstallmentList />);
+  it("marks the chosen view as pressed", async () => {
+    const { user } = renderWithUser(<InstallmentList />);
     expect(screen.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
     expect(screen.getByRole("button", { name: "Timeline" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -770,12 +772,12 @@ describe("InstallmentList", () => {
     expect(screen.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("groups the month view by card, with subtotals, and names each parcela by its number", () => {
+  it("groups the month view by card, with subtotals, and names each parcela by its number", async () => {
     vi.mocked(useCreditCards).mockReturnValue({
       data: [{ id: "cc-1", name: "Nubank", color: "#820ad1" }],
     } as any);
-    render(<InstallmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    const { user } = renderWithUser(<InstallmentList />);
+    await user.click(screen.getByRole("button", { name: "Month" }));
     // June: Laptop's 6/12 on Nubank, Phone's 4/6 on no card.
     const nubank = screen.getByRole("region", { name: "Nubank" });
     expect(nubank).toHaveTextContent("Laptop");

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { toast } from "sonner";
 import { CategoryType } from "@arcula/shared-types";
-import { makeCategory } from "@/test-utils";
+import { makeCategory, renderWithUser } from "@/test-utils";
 import { ApiError } from "@/lib/api-error";
 import { CategoryDeleteDialog } from "./category-delete-dialog";
 
@@ -29,27 +29,31 @@ beforeEach(() => {
 });
 
 describe("CategoryDeleteDialog", () => {
-  it("deletes an unused category after a plain confirm", () => {
+  it("deletes an unused category after a plain confirm", async () => {
     const onClose = vi.fn();
-    render(<CategoryDeleteDialog target={rent} categories={all} onClose={onClose} />);
+    const { user } = renderWithUser(
+      <CategoryDeleteDialog target={rent} categories={all} onClose={onClose} />,
+    );
     expect(screen.getByText("Delete “Moradia”? No transaction uses this category.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(del.mutate).toHaveBeenCalledWith({ id: "rent", moveTo: undefined }, expect.any(Object));
     expect(toast.success).toHaveBeenCalledWith("Category deleted");
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("says how many transactions use it and asks where they move, same type only", () => {
+  it("says how many transactions use it and asks where they move, same type only", async () => {
     usage.data = new Map([["rent", 23]]);
-    render(<CategoryDeleteDialog target={rent} categories={all} onClose={vi.fn()} />);
+    const { user } = renderWithUser(
+      <CategoryDeleteDialog target={rent} categories={all} onClose={vi.fn()} />,
+    );
     expect(screen.getByText(/“Moradia” has 23 transactions/)).toBeInTheDocument();
     const confirm = screen.getByRole("button", { name: "Move and delete" });
     expect(confirm).toBeDisabled();
 
     const select = screen.getByLabelText("Move the transactions to");
     expect(screen.queryByRole("option", { name: "Salário" })).not.toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "home" } });
-    fireEvent.click(confirm);
+    await user.selectOptions(select, "home");
+    await user.click(confirm);
 
     expect(del.mutate).toHaveBeenCalledWith({ id: "rent", moveTo: "home" }, expect.any(Object));
     expect(toast.success).toHaveBeenCalledWith(
@@ -66,13 +70,15 @@ describe("CategoryDeleteDialog", () => {
     expect(screen.getByRole("button", { name: "Move and delete" })).toBeDisabled();
   });
 
-  it("stays open with the next step when transactions arrived since it opened", () => {
+  it("stays open with the next step when transactions arrived since it opened", async () => {
     del.mutate.mockImplementation((_vars, opts?: { onError?: (e: Error) => void }) =>
       opts?.onError?.(new ApiError("Category is in use", 409, "req-1")),
     );
     const onClose = vi.fn();
-    render(<CategoryDeleteDialog target={rent} categories={all} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const { user } = renderWithUser(
+      <CategoryDeleteDialog target={rent} categories={all} onClose={onClose} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This category now has transactions. Choose where to move them.",
     );

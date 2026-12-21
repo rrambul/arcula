@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+// eslint-disable-next-line no-restricted-imports -- submits past the native max check to test the schema guard
+import { fireEvent } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { WishlistFormDialog } from "./wishlist-form-dialog";
-import { makeWishlistItem } from "@/test-utils";
+import { makeWishlistItem, renderWithUser } from "@/test-utils";
 import { localDay } from "@/lib/date-input";
 
 const FUND_ID = "11111111-1111-1111-1111-111111111111";
@@ -60,18 +62,18 @@ describe("WishlistFormDialog", () => {
   });
 
   it("blocks submit and flags the title when empty", async () => {
-    render(<WishlistFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Item")).toHaveAttribute("aria-invalid", "true"),
     );
     expect(create.mutate).not.toHaveBeenCalled();
   });
 
-  it("closes via Cancel", () => {
+  it("closes via Cancel", async () => {
     const onOpenChange = vi.fn();
-    render(<WishlistFormDialog open onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={onOpenChange} />);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -90,10 +92,10 @@ describe("WishlistFormDialog", () => {
   });
 
   it("submits the chosen goal as fundId", async () => {
-    render(<WishlistFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Camera" } });
-    fireEvent.change(screen.getByLabelText("Goal (optional)"), { target: { value: FUND_ID } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Item"), "Camera");
+    await user.selectOptions(screen.getByLabelText("Goal (optional)"), FUND_ID);
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ fundId: FUND_ID });
   });
@@ -108,10 +110,10 @@ describe("WishlistFormDialog", () => {
   });
 
   it("submits the chosen category as tier", async () => {
-    render(<WishlistFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Watch" } });
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "LUXURY" } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Item"), "Watch");
+    await user.selectOptions(screen.getByLabelText("Category"), "LUXURY");
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ tier: "LUXURY" });
   });
@@ -139,7 +141,7 @@ describe("WishlistFormDialog", () => {
   });
 
   it("locks the price of a purchase list's entry and leaves it out of the update", async () => {
-    render(
+    const { user } = renderWithUser(
       <WishlistFormDialog
         open
         onOpenChange={vi.fn()}
@@ -157,8 +159,9 @@ describe("WishlistFormDialog", () => {
     expect(price).toHaveAttribute("readonly");
     expect(screen.getByText(/its price follows the list's total/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Party 2" } });
-    fireEvent.submit(document.querySelector("form")!);
+    await user.clear(screen.getByLabelText("Item"));
+    await user.type(screen.getByLabelText("Item"), "Party 2");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(update.mutate).toHaveBeenCalled());
     const { id, data } = update.mutate.mock.calls[0]![0];
     expect(id).toBe("entry-1");
@@ -167,7 +170,7 @@ describe("WishlistFormDialog", () => {
   });
 
   it("keeps the price editable and sent for an ordinary entry", async () => {
-    render(
+    const { user } = renderWithUser(
       <WishlistFormDialog
         open
         onOpenChange={vi.fn()}
@@ -175,7 +178,7 @@ describe("WishlistFormDialog", () => {
       />,
     );
     expect(screen.getByLabelText("Price (R$)")).not.toHaveAttribute("readonly");
-    fireEvent.submit(document.querySelector("form")!);
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(update.mutate).toHaveBeenCalled());
     expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ price: 5000 });
   });
@@ -191,22 +194,24 @@ describe("WishlistFormDialog", () => {
   });
 
   it("submits an untouched payment row as undecided in one installment", async () => {
-    render(<WishlistFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Camera" } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Item"), "Camera");
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({ paymentMethod: null, installments: 1 });
   });
 
   it("submits the chosen payment method and installments, and shows what each one costs", async () => {
-    render(<WishlistFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "TV" } });
-    fireEvent.change(screen.getByLabelText("Price (R$)"), { target: { value: "1200" } });
-    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "CREDIT_CARD" } });
-    fireEvent.change(screen.getByLabelText("Installments"), { target: { value: "10" } });
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Item"), "TV");
+    await user.clear(screen.getByLabelText("Price (R$)"));
+    await user.type(screen.getByLabelText("Price (R$)"), "1200");
+    await user.selectOptions(screen.getByLabelText("Payment method"), "CREDIT_CARD");
+    await user.clear(screen.getByLabelText("Installments"));
+    await user.type(screen.getByLabelText("Installments"), "10");
     expect(await screen.findByText(/^10x of R\$\s120,00$/)).toBeInTheDocument();
 
-    fireEvent.submit(document.querySelector("form")!);
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     await waitFor(() => expect(create.mutate).toHaveBeenCalled());
     expect(create.mutate.mock.calls[0]![0]).toMatchObject({
       paymentMethod: "CREDIT_CARD",
@@ -215,10 +220,13 @@ describe("WishlistFormDialog", () => {
   });
 
   it("flags an installments count past the limit", async () => {
-    render(<WishlistFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "TV" } });
-    fireEvent.change(screen.getByLabelText("Installments"), { target: { value: "49" } });
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<WishlistFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Item"), "TV");
+    await user.clear(screen.getByLabelText("Installments"));
+    await user.type(screen.getByLabelText("Installments"), "49");
+    // Submit the form itself: the field's max="48" stops a click on the button natively,
+    // and this test proves the schema's guard behind it.
+    fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "Add item" }).form!);
     await waitFor(() =>
       expect(screen.getByLabelText("Installments")).toHaveAttribute("aria-invalid", "true"),
     );
@@ -246,15 +254,15 @@ describe("WishlistFormDialog", () => {
   });
 
   it("saves a cleared installments field as one installment when editing", async () => {
-    render(
+    const { user } = renderWithUser(
       <WishlistFormDialog
         open
         onOpenChange={vi.fn()}
         item={makeWishlistItem({ title: "TV", price: 1200, installments: 3 }) as never}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Installments"), { target: { value: "" } });
-    fireEvent.submit(document.querySelector("form")!);
+    await user.clear(screen.getByLabelText("Installments"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(update.mutate).toHaveBeenCalled());
     expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ installments: 1 });
   });

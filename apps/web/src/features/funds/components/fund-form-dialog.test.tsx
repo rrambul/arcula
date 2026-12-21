@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { FundFormDialog } from "./fund-form-dialog";
-import { makeFund } from "@/test-utils";
+import { makeFund, renderWithUser } from "@/test-utils";
 
 // This dialog awaits `mutateAsync` and toasts afterwards — it never calls
 // `mutate`, so the stubs only expose the method the component actually uses.
@@ -47,8 +48,8 @@ describe("FundFormDialog", () => {
   });
 
   it("blocks submit and flags the name when empty", async () => {
-    render(<FundFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<FundFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Name *")).toHaveAttribute("aria-invalid", "true"),
     );
@@ -82,41 +83,40 @@ describe("FundFormDialog", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Target amount").value).toBe("18000.00");
   });
 
-  it("warns, without blocking, about a deadline in the past", () => {
-    render(<FundFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2020-01-01" } });
+  it("warns, without blocking, about a deadline in the past", async () => {
+    const { user } = renderWithUser(<FundFormDialog open onOpenChange={vi.fn()} />);
+    await user.type(screen.getByLabelText("Deadline"), "2020-01-01");
     expect(screen.getByText("This deadline has already passed.")).toBeInTheDocument();
   });
 
   it("translates the required-name message", async () => {
-    render(<FundFormDialog open onOpenChange={vi.fn()} />);
-    fireEvent.submit(document.querySelector("form")!);
+    const { user } = renderWithUser(<FundFormDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Enter a name")).toBeInTheDocument();
   });
 
-  it("closes via Cancel", () => {
+  it("closes via Cancel", async () => {
     const onOpenChange = vi.fn();
-    render(<FundFormDialog open onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const { user } = renderWithUser(<FundFormDialog open onOpenChange={onOpenChange} />);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   describe("submit payload and success path", () => {
-    function fillNewGoal() {
-      fireEvent.change(screen.getByLabelText("Name *"), { target: { value: "Trip to Japan" } });
-      fireEvent.change(screen.getByLabelText("Description"), {
-        target: { value: "Flights and hotels" },
-      });
-      fireEvent.change(screen.getByLabelText("Opening amount *"), { target: { value: "2500.5" } });
-      fireEvent.change(screen.getByLabelText("Target amount"), { target: { value: "12000" } });
-      fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2026-12-31" } });
-      fireEvent.change(screen.getByLabelText("Date *"), { target: { value: "2026-03-15" } });
+    async function fillNewGoal(user: UserEvent) {
+      await user.type(screen.getByLabelText("Name *"), "Trip to Japan");
+      await user.type(screen.getByLabelText("Description"), "Flights and hotels");
+      await user.type(screen.getByLabelText("Opening amount *"), "2500.5");
+      await user.type(screen.getByLabelText("Target amount"), "12000");
+      await user.type(screen.getByLabelText("Deadline"), "2026-12-31");
+      await user.clear(screen.getByLabelText("Date *"));
+      await user.type(screen.getByLabelText("Date *"), "2026-03-15");
     }
 
     it("coerces the money fields to numbers and the day fields to dates on create", async () => {
-      render(<FundFormDialog open onOpenChange={vi.fn()} />);
-      fillNewGoal();
-      fireEvent.submit(document.querySelector("form")!);
+      const { user } = renderWithUser(<FundFormDialog open onOpenChange={vi.fn()} />);
+      await fillNewGoal(user);
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(create.mutateAsync).toHaveBeenCalled());
       expect(create.mutateAsync.mock.calls[0]![0]).toEqual({
@@ -132,9 +132,9 @@ describe("FundFormDialog", () => {
 
     it("toasts and closes the dialog once the create resolves", async () => {
       const onOpenChange = vi.fn();
-      render(<FundFormDialog open onOpenChange={onOpenChange} />);
-      fillNewGoal();
-      fireEvent.submit(document.querySelector("form")!);
+      const { user } = renderWithUser(<FundFormDialog open onOpenChange={onOpenChange} />);
+      await fillNewGoal(user);
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Goal created"));
       expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -144,10 +144,13 @@ describe("FundFormDialog", () => {
     it("edits through the update mutation as { id, data }, never the create one", async () => {
       const onOpenChange = vi.fn();
       const fund = makeFund({ id: "fund-7", name: "Emergency", amount: 5000, date: "2026-01-01" });
-      render(<FundFormDialog open onOpenChange={onOpenChange} fund={fund as never} />);
+      const { user } = renderWithUser(
+        <FundFormDialog open onOpenChange={onOpenChange} fund={fund as never} />,
+      );
 
-      fireEvent.change(screen.getByLabelText("Name *"), { target: { value: "Emergency buffer" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.clear(screen.getByLabelText("Name *"));
+      await user.type(screen.getByLabelText("Name *"), "Emergency buffer");
+      await user.click(screen.getByRole("button", { name: "Update" }));
 
       await waitFor(() => expect(update.mutateAsync).toHaveBeenCalled());
       expect(update.mutateAsync.mock.calls[0]![0]).toEqual({
@@ -169,12 +172,13 @@ describe("FundFormDialog", () => {
 
     it("accepts a zero opening amount: a goal can start empty", async () => {
       const onOpenChange = vi.fn();
-      render(<FundFormDialog open onOpenChange={onOpenChange} />);
+      const { user } = renderWithUser(<FundFormDialog open onOpenChange={onOpenChange} />);
 
-      fireEvent.change(screen.getByLabelText("Name *"), { target: { value: "Trip to Japan" } });
-      fireEvent.change(screen.getByLabelText("Date *"), { target: { value: "2026-03-15" } });
-      fireEvent.change(screen.getByLabelText("Opening amount *"), { target: { value: "0" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.type(screen.getByLabelText("Name *"), "Trip to Japan");
+      await user.clear(screen.getByLabelText("Date *"));
+      await user.type(screen.getByLabelText("Date *"), "2026-03-15");
+      await user.type(screen.getByLabelText("Opening amount *"), "0");
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(create.mutateAsync).toHaveBeenCalled());
       expect(create.mutateAsync.mock.calls[0]![0]).toMatchObject({ amount: 0 });
@@ -183,10 +187,10 @@ describe("FundFormDialog", () => {
     });
 
     it("asks for an amount, saying 0 is fine, when the field is left blank", async () => {
-      render(<FundFormDialog open onOpenChange={vi.fn()} />);
+      const { user } = renderWithUser(<FundFormDialog open onOpenChange={vi.fn()} />);
 
-      fireEvent.change(screen.getByLabelText("Name *"), { target: { value: "Trip to Japan" } });
-      fireEvent.submit(document.querySelector("form")!);
+      await user.type(screen.getByLabelText("Name *"), "Trip to Japan");
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       expect(await screen.findByText("Enter an amount (0 is fine)")).toBeInTheDocument();
       expect(create.mutateAsync).not.toHaveBeenCalled();
@@ -195,9 +199,9 @@ describe("FundFormDialog", () => {
     it("keeps the dialog open, without an unhandled rejection, when the create fails", async () => {
       create.mutateAsync.mockRejectedValue(new Error("boom"));
       const onOpenChange = vi.fn();
-      render(<FundFormDialog open onOpenChange={onOpenChange} />);
-      fillNewGoal();
-      fireEvent.submit(document.querySelector("form")!);
+      const { user } = renderWithUser(<FundFormDialog open onOpenChange={onOpenChange} />);
+      await fillNewGoal(user);
+      await user.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => expect(create.mutateAsync).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -209,8 +213,10 @@ describe("FundFormDialog", () => {
       update.mutateAsync.mockRejectedValue(new Error("boom"));
       const onOpenChange = vi.fn();
       const fund = makeFund({ id: "fund-7", name: "Emergency", amount: 5000, date: "2026-01-01" });
-      render(<FundFormDialog open onOpenChange={onOpenChange} fund={fund as never} />);
-      fireEvent.submit(document.querySelector("form")!);
+      const { user } = renderWithUser(
+        <FundFormDialog open onOpenChange={onOpenChange} fund={fund as never} />,
+      );
+      await user.click(screen.getByRole("button", { name: "Update" }));
 
       await waitFor(() => expect(update.mutateAsync).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 0));

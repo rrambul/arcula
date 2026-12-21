@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ThemeToggle } from "./theme-toggle";
 
 const mockSetTheme = vi.fn();
@@ -38,13 +39,15 @@ describe("ThemeToggle", () => {
     expect(screen.getByText("Light")).toBeInTheDocument();
   });
 
-  it("toggles from light to dark on click", () => {
+  it("toggles from light to dark on click", async () => {
+    const user = userEvent.setup();
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button"));
     expect(mockSetTheme).toHaveBeenCalledWith("dark");
   });
 
-  it("toggles from dark to light on click", () => {
+  it("toggles from dark to light on click", async () => {
+    const user = userEvent.setup();
     mockUseTheme.mockReturnValue({
       resolvedTheme: "dark",
       setTheme: mockSetTheme,
@@ -54,7 +57,7 @@ describe("ThemeToggle", () => {
       forcedTheme: undefined,
     });
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button"));
     expect(mockSetTheme).toHaveBeenCalledWith("light");
   });
 

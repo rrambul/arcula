@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { CopyMonthDialog } from "./transaction-copy-month-dialog";
 import { apiClient } from "@/lib/api-client";
@@ -21,10 +22,11 @@ function renderDialog(onClose = vi.fn()) {
 
 describe("CopyMonthDialog", () => {
   it("copies into the next month, closes and reports the counts", async () => {
+    const user = userEvent.setup();
     vi.mocked(apiClient.post).mockResolvedValue({ copied: 3, skipped: 1 });
     const onClose = renderDialog();
 
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await user.click(screen.getByRole("button", { name: "Copy" }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(apiClient.post).toHaveBeenCalledWith("/transactions/copy-month", {
@@ -35,13 +37,14 @@ describe("CopyMonthDialog", () => {
   });
 
   it("stays open on failure without an unhandled rejection or its own error toast", async () => {
+    const user = userEvent.setup();
     vi.mocked(apiClient.post).mockRejectedValue(new Error("boom"));
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     try {
       const onClose = renderDialog();
 
-      fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+      await user.click(screen.getByRole("button", { name: "Copy" }));
 
       await waitFor(() => expect(apiClient.post).toHaveBeenCalled());
       // Let the rejected promise settle so a missing catch would surface.

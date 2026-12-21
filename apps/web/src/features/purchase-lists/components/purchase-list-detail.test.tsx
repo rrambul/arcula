@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+// eslint-disable-next-line no-restricted-imports -- submits past the native url check to test the schema guard
+import { fireEvent } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { PurchaseListDetail } from "./purchase-list-detail";
 import { ApiError } from "@/lib/api-error";
 import {
   makePurchaseList,
   makePurchaseListItem,
+  renderWithUser,
   useQueryErrorStub,
   useQueryLoadingStub,
   useQueryStub,
@@ -150,11 +153,11 @@ describe("PurchaseListDetail", () => {
     );
   });
 
-  it("offers a retry for any other failure", () => {
+  it("offers a retry for any other failure", async () => {
     detail.current = useQueryErrorStub("offline");
-    render(<PurchaseListDetail id="party" />);
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
     expect(screen.getByText(/offline/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(detail.current.refetch).toHaveBeenCalled();
   });
 
@@ -180,15 +183,15 @@ describe("PurchaseListDetail", () => {
     expect(screen.getByText("Cake")).toHaveClass("line-through");
   });
 
-  it("ticks an item bought and unticks a bought one", () => {
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mark Cups as bought" }));
+  it("ticks an item bought and unticks a bought one", async () => {
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("checkbox", { name: "Mark Cups as bought" }));
     expect(m.updateItem.mutate).toHaveBeenCalledWith({
       listId: "party",
       itemId: "cups",
       data: { bought: true },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mark Cake as not bought" }));
+    await user.click(screen.getByRole("checkbox", { name: "Mark Cake as not bought" }));
     expect(m.updateItem.mutate).toHaveBeenLastCalledWith({
       listId: "party",
       itemId: "cake",
@@ -196,11 +199,11 @@ describe("PurchaseListDetail", () => {
     });
   });
 
-  it("moves an item and disables the moves past the ends", () => {
-    render(<PurchaseListDetail id="party" />);
+  it("moves an item and disables the moves past the ends", async () => {
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
     expect(screen.getByRole("button", { name: "Move Cake up" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Move Cups down" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Move Cake down" }));
+    await user.click(screen.getByRole("button", { name: "Move Cake down" }));
     expect(m.reorder.mutate).toHaveBeenCalledWith({
       listId: "party",
       orderedIds: ["cups", "cake"],
@@ -215,11 +218,11 @@ describe("PurchaseListDetail", () => {
 
   it("removes an item after confirming", async () => {
     m.deleteItem.mutateAsync.mockResolvedValue(undefined);
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Cups" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Delete Cups" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText('Remove "Cups" from this list?')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(m.deleteItem.mutateAsync).toHaveBeenCalledWith({ listId: "party", itemId: "cups" }),
     );
@@ -228,9 +231,9 @@ describe("PurchaseListDetail", () => {
 
   it("keeps the item confirmation open when the delete fails", async () => {
     m.deleteItem.mutateAsync.mockRejectedValue(new Error("nope"));
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Cups" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Delete Cups" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(m.deleteItem.mutateAsync).toHaveBeenCalled());
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
@@ -238,32 +241,33 @@ describe("PurchaseListDetail", () => {
 
   it("deletes the list and goes back to the overview", async () => {
     m.deleteList.mutateAsync.mockResolvedValue(undefined);
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete list" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Delete list" }));
     const dialog = screen.getByRole("dialog");
     expect(
       within(dialog).getByText('Delete "Birthday party" and its 2 items?'),
     ).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/purchase-lists"));
     expect(m.deleteList.mutateAsync).toHaveBeenCalledWith("party");
   });
 
-  it("warns that deleting a planned list removes its wishlist entry", () => {
+  it("warns that deleting a planned list removes its wishlist entry", async () => {
     detail.current = useQueryStub({ ...list, wishlistItemId: "entry-1" });
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete list" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Delete list" }));
     expect(screen.getByText(/Its wishlist entry is removed too/)).toBeInTheDocument();
   });
 
   it("renames the list", async () => {
     m.updateList.mutateAsync.mockResolvedValue(list);
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Rename" }));
     const name = screen.getByLabelText("Name");
     expect(name).toHaveValue("Birthday party");
-    fireEvent.change(name, { target: { value: "Big party" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.clear(name);
+    await user.type(name, "Big party");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateList.mutateAsync).toHaveBeenCalledWith({
         id: "party",
@@ -273,9 +277,9 @@ describe("PurchaseListDetail", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("List updated"));
   });
 
-  it("opens the plan dialog on this list, or shows the planned month", () => {
-    const { unmount } = render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Add to month" }));
+  it("opens the plan dialog on this list, or shows the planned month", async () => {
+    const { user, unmount } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Add to month" }));
     expect(
       screen.getByRole("heading", { name: "Add a purchase list to a month" }),
     ).toBeInTheDocument();
@@ -293,17 +297,15 @@ describe("PurchaseListDetail", () => {
 
   it("edits every field of an item", async () => {
     m.updateItem.mutateAsync.mockResolvedValue(list);
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit Cups" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Edit Cups" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByLabelText("Item")).toHaveValue("Cups");
-    fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "30" } });
-    fireEvent.change(within(dialog).getByLabelText("Store (optional)"), {
-      target: { value: "Party shop" },
-    });
+    await user.clear(within(dialog).getByLabelText("Quantity"));
+    await user.type(within(dialog).getByLabelText("Quantity"), "30");
+    await user.type(within(dialog).getByLabelText("Store (optional)"), "Party shop");
     expect(within(dialog).getByText("R$75.00")).toBeInTheDocument();
-    // Submit the form directly: happy-dom's native step check misreads 2.5 against step 0.01.
-    fireEvent.submit(dialog.querySelector("form")!);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateItem.mutateAsync).toHaveBeenCalledWith({
         listId: "party",
@@ -323,13 +325,13 @@ describe("PurchaseListDetail", () => {
   });
 
   it("refuses a link that isn't a URL", async () => {
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit Cups" }));
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Edit Cups" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Link (optional)"), {
-      target: { value: "not a link" },
-    });
-    fireEvent.submit(dialog.querySelector("form")!);
+    await user.type(within(dialog).getByLabelText("Link (optional)"), "not a link");
+    // Submit the form itself: the field is type="url", so a click on Save is stopped by the
+    // browser's own check, and this test proves the schema's guard behind it.
+    fireEvent.submit(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save" }).form!);
     await waitFor(() =>
       expect(within(dialog).getByLabelText("Link (optional)")).toHaveAttribute(
         "aria-invalid",
@@ -391,9 +393,9 @@ describe("PurchaseListDetail", () => {
     expect(within(row).queryByText("R$0.00")).not.toBeInTheDocument();
   });
 
-  it("ticks an item from its name too", () => {
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByText("Cups"));
+  it("ticks an item from its name too", async () => {
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByText("Cups"));
     expect(m.updateItem.mutate).toHaveBeenCalledWith({
       listId: "party",
       itemId: "cups",
@@ -401,26 +403,23 @@ describe("PurchaseListDetail", () => {
     });
   });
 
-  it("can show bought items last without moving them", () => {
-    render(<PurchaseListDetail id="party" />);
-    const names = () =>
-      screen
-        .getAllByRole("listitem")
-        .map((row) => row.querySelector("label.truncate")?.textContent);
+  it("can show bought items last without moving them", async () => {
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    const names = () => screen.getAllByText(/^(Cake|Cups)$/).map((name) => name.textContent);
     expect(names()).toEqual(["Cake", "Cups"]);
-    fireEvent.click(screen.getByRole("switch", { name: "Bought at the end" }));
+    await user.click(screen.getByRole("switch", { name: "Bought at the end" }));
     expect(names()).toEqual(["Cups", "Cake"]);
     expect(m.reorder.mutate).not.toHaveBeenCalled();
   });
 
-  it("marks every item left as bought after confirming", () => {
-    render(<PurchaseListDetail id="party" />);
-    fireEvent.click(screen.getByRole("button", { name: "Mark all as bought" }));
+  it("marks every item left as bought after confirming", async () => {
+    const { user } = renderWithUser(<PurchaseListDetail id="party" />);
+    await user.click(screen.getByRole("button", { name: "Mark all as bought" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
       "The 1 item left on “Birthday party” will be marked as bought.",
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark all as bought" }));
+    await user.click(within(dialog).getByRole("button", { name: "Mark all as bought" }));
     expect(m.markAll.mutate).toHaveBeenCalledWith("party", expect.anything());
   });
 
