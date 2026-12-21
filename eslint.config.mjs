@@ -6,6 +6,11 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import nextPlugin from "@next/eslint-plugin-next";
 import globals from "globals";
 
+// A dark-mode text/border color, or a dark chip background, from a palette the
+// semantic tokens cover. Used by the web block below.
+const RAW_MEANING_COLOR =
+  "/dark:!?(text|border)-(green|emerald|red|rose|amber|yellow)-\\d|dark:bg-(green|emerald|red|rose|amber|yellow)-950/";
+
 const TEST_FILES = [
   "**/*.{spec,test}.{ts,tsx}",
   "**/*.int-spec.ts",
@@ -89,6 +94,29 @@ export default tseslint.config(
   {
     files: ["apps/web/**/*.tsx"],
     ...jsxA11y.flatConfigs.recommended,
+  },
+  {
+    // Meaning colors (income, loss, caution) come from the semantic tokens in
+    // globals.css: text-positive, bg-negative-muted, border-warning/30, … A raw
+    // light/dark pair such as `text-red-700 dark:text-red-400` drifts from the
+    // others. Decorative palettes (investment types, the brand panel) are exempt.
+    files: ["apps/web/src/**/*.{ts,tsx}"],
+    ignores: [
+      ...TEST_FILES,
+      "apps/web/src/features/investments/components/investment-type.tsx",
+      "apps/web/src/components/auth/auth-brand-panel.tsx",
+      "apps/web/src/components/ui/logo.tsx",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...["Literal[value=%RE%]", "TemplateElement[value.raw=%RE%]"].map((selector) => ({
+          selector: selector.replace("%RE%", RAW_MEANING_COLOR),
+          message:
+            "Use a semantic color token (positive, negative, warning, info, or their -muted) instead of a raw light/dark color pair.",
+        })),
+      ],
+    },
   },
   {
     // Tests: CLAUDE.md allows `as any` in test mocks, and a jest/vitest mock is

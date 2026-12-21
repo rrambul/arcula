@@ -22,9 +22,9 @@ Phase 0 items done in the fork: A3 (file-size ratchet), A5 (knip for unused file
 dependencies; unused exports not checked yet), A4 (module layout), A7 (commitlint), B1
 (`OwnedRefsService` on the unit of work), C1 + C2 (Playwright smoke with axe in CI), C3 (coverage
 gates at 85 for the API and shared-utils), C4 (Stryker on the money math, score 93, in CI; it
-also found that XIRR returned 4950% when every cash flow fell on one day), D2 (Dependabot), D3 (pnpm catalog), E1 (ADRs in `docs/adr`). Still open:
+also found that XIRR returned 4950% when every cash flow fell on one day), D2 (Dependabot), D3 (pnpm catalog), E1 (ADRs in `docs/adr`), B8 (semantic color tokens, with an ESLint rule against raw light/dark pairs). Still open:
 B2 (split the 10 files on the size ratchet), B3, B4 (query fan-out), B5 (move rules into
-entities, ADR 0007), B6 (audit against ADR 0008), B7 (`?? 0` audit), B8 (semantic color tokens)
+entities, ADR 0007), B6 (audit against ADR 0008), B7 (`?? 0` audit)
 and C5 (`user-event` migration).
 
 ## Decisions
