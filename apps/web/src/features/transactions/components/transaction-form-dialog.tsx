@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { useForm, Controller } from "react-hook-form";
+import { useTranslations } from "next-intl";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import type { TransactionType } from "@arcula/shared-types";
@@ -11,13 +11,11 @@ import { createTransactionSchema, type CreateTransactionInput } from "@arcula/sh
 import { useCreateTransaction, useUpdateTransaction } from "../api/use-transactions";
 import { getDoneStatus, statusesForType } from "../lib/transactions";
 import {
-  STATUS_LABEL_KEYS,
   buildTransactionPayload,
   defaultFormDate,
   emptyFormValues,
   transactionToFormValues,
 } from "../lib/transaction-form";
-import { toDateInputValue } from "@/lib/date-input";
 import {
   TransactionFormCategoryField,
   useCategorySuggestion,
@@ -30,6 +28,9 @@ import { TransactionFormFundField } from "./transaction-form-fund-field";
 import { TransactionLinkedNotice } from "./transaction-linked-notice";
 import { TransactionFormTypeField } from "./transaction-form-type-field";
 import { TransactionFormTagsField } from "./transaction-form-tags-field";
+import { TransactionFormAmountField } from "./transaction-form-amount-field";
+import { TransactionFormDateField } from "./transaction-form-date-field";
+import { TransactionFormStatusField } from "./transaction-form-status-field";
 import { useCategories } from "@/features/categories";
 import { useCreditCards } from "@/features/credit-cards";
 import { useFunds } from "@/features/funds";
@@ -43,10 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { FieldError } from "@/components/ui/field-error";
-import { MoneyAmountInput } from "@/components/ui/money-amount-input";
-import { formatMoneyInput } from "@/lib/money-input";
 import type { NewTransactionPrefill } from "@/lib/stores/ui-store";
 
 interface Props {
@@ -69,7 +67,6 @@ export function TransactionFormDialog({
 }: Props) {
   const t = useTranslations("transactions");
   const tc = useTranslations("common");
-  const locale = useLocale();
   const isEditing = !!transaction;
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction();
@@ -194,28 +191,7 @@ export function TransactionFormDialog({
               <FieldError id="title-error" error={errors.title} />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="amount">{t("formAmount")}</Label>
-              <Controller
-                name="amount"
-                control={control}
-                render={({ field }) => (
-                  <MoneyAmountInput
-                    id="amount"
-                    ref={field.ref}
-                    name={field.name}
-                    locale={locale}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    onBlur={field.onBlur}
-                    placeholder={formatMoneyInput(0, locale)}
-                    aria-invalid={!!errors.amount}
-                    aria-describedby={errors.amount ? "amount-error" : undefined}
-                  />
-                )}
-              />
-              <FieldError id="amount-error" error={errors.amount} />
-            </div>
+            <TransactionFormAmountField control={control} errors={errors} />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -227,35 +203,11 @@ export function TransactionFormDialog({
               onApplySuggestion={applySuggestion}
             />
 
-            <div className="space-y-2">
-              <Label htmlFor="date">{t("formDate")}</Label>
-              <Controller
-                name="date"
-                control={control}
-                render={({ field }) => (
-                  <Input
-                    id="date"
-                    type="date"
-                    value={toDateInputValue(field.value)}
-                    onChange={(e) => field.onChange(new Date(e.target.value))}
-                  />
-                )}
-              />
-              <FieldError id="date-error" error={errors.date} />
-            </div>
+            <TransactionFormDateField control={control} errors={errors} />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="status">{t("formStatus")}</Label>
-              <Select id="status" {...register("status")}>
-                {statusesForType(selectedType).map((status) => (
-                  <option key={status} value={status}>
-                    {t(STATUS_LABEL_KEYS[status])}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <TransactionFormStatusField registration={register("status")} type={selectedType} />
 
             <TransactionFormCardField
               registration={register("creditCardId", {
