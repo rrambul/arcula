@@ -10,7 +10,7 @@ import {
   type CardTotalRow,
   type ICreditCardStatementDao,
 } from "../daos/credit-card-statement.dao.interface";
-import { endOfUtcDay, statementCycle, toIsoDate } from "../statement-cycle";
+import { endOfUtcDay, toIsoDate } from "../statement-cycle";
 
 /** A per-card lookup of summed rows; a card with no row has 0. */
 function totalsByCard(rows: readonly CardTotalRow[]): (creditCardId: string) => number {
@@ -40,7 +40,7 @@ export class GetCreditCardStatementsUseCase {
 
     const cycles = cards.map((card) => ({
       creditCardId: card.id,
-      cycle: statementCycle(month, card.closingDay, card.dueDay),
+      cycle: card.statementCycle(month),
     }));
 
     const [statementRows, unpaidRows, plannedRows] = await Promise.all([
