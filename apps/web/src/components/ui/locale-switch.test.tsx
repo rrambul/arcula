@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { LocaleSwitch } from "./locale-switch";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -18,17 +19,19 @@ describe("LocaleSwitch", () => {
     expect(screen.getByRole("button", { name: /^PT/ })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("saves the other language and re-renders the page in it", () => {
+  it("saves the other language and re-renders the page in it", async () => {
+    const user = userEvent.setup();
     render(<LocaleSwitch />);
-    fireEvent.click(screen.getByRole("button", { name: "PT, Português (Brasil)" }));
+    await user.click(screen.getByRole("button", { name: "PT, Português (Brasil)" }));
 
     expect(document.cookie).toContain("locale=pt-BR");
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing for the language already in use", () => {
+  it("does nothing for the language already in use", async () => {
+    const user = userEvent.setup();
     render(<LocaleSwitch />);
-    fireEvent.click(screen.getByRole("button", { name: /^EN/ }));
+    await user.click(screen.getByRole("button", { name: /^EN/ }));
     expect(refresh).not.toHaveBeenCalled();
   });
 });

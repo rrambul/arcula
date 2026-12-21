@@ -14,7 +14,7 @@ describe("AnimatedNumber", () => {
   });
 
   it("forwards className to the span", () => {
-    const { container } = render(<AnimatedNumber value={1} className="text-xl" />);
-    expect(container.querySelector("span")).toHaveClass("text-xl");
+    render(<AnimatedNumber value={1} className="text-xl" />);
+    expect(screen.getByText("1")).toHaveClass("text-xl");
   });
 });

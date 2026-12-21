@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 
 function Example() {
@@ -33,24 +34,26 @@ describe("Tabs", () => {
     expect(panel).toHaveAccessibleName("One");
   });
 
-  it("moves and selects with the arrow keys, wrapping, and Home/End", () => {
+  it("moves and selects with the arrow keys, wrapping, and Home/End", async () => {
+    const user = userEvent.setup();
     render(<Example />);
     const one = screen.getByRole("tab", { name: "One" });
 
-    fireEvent.keyDown(one, { key: "ArrowRight" });
+    one.focus();
+    await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "Two" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Two" })).toHaveFocus();
 
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Two" }), { key: "End" });
+    await user.keyboard("{End}");
     expect(screen.getByText("Panel three")).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Three" }), { key: "ArrowRight" });
+    await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "One" })).toHaveAttribute("aria-selected", "true");
 
-    fireEvent.keyDown(screen.getByRole("tab", { name: "One" }), { key: "ArrowLeft" });
+    await user.keyboard("{ArrowLeft}");
     expect(screen.getByRole("tab", { name: "Three" })).toHaveAttribute("aria-selected", "true");
 
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Three" }), { key: "Home" });
+    await user.keyboard("{Home}");
     expect(screen.getByRole("tab", { name: "One" })).toHaveAttribute("aria-selected", "true");
   });
 });

@@ -17,6 +17,7 @@ describe("FieldError", () => {
 
   it("still renders the slot for an error without a message", () => {
     const { container } = render(<FieldError id="amount-error" error={{}} />);
+    // No accessible handle: the empty slot has no text; the field finds it by this id.
     expect(container.querySelector("#amount-error")).toBeInTheDocument();
   });
 });

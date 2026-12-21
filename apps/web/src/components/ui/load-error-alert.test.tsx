@@ -1,14 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { LoadErrorAlert } from "./load-error-alert";
 import { ApiError } from "@/lib/api-error";
 
 describe("LoadErrorAlert", () => {
-  it("says what failed and retries", () => {
+  it("says what failed and retries", async () => {
+    const user = userEvent.setup();
     const onRetry = vi.fn();
     render(<LoadErrorAlert message="Couldn't load your budgets." onRetry={onRetry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your budgets.");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalled();
   });
 

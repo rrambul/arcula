@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { EmptyState } from "./empty-state";
 import { IconShoppingBag as ShoppingBag } from "@tabler/icons-react";
 
@@ -21,13 +22,14 @@ describe("EmptyState", () => {
     expect(screen.queryByText("Create one")).not.toBeInTheDocument();
   });
 
-  it("renders action button when both label and handler provided", () => {
+  it("renders action button when both label and handler provided", async () => {
+    const user = userEvent.setup();
     const onAction = vi.fn();
     render(
       <EmptyState icon={ShoppingBag} title="Empty" actionLabel="Add Item" onAction={onAction} />,
     );
     const button = screen.getByText("Add Item");
-    fireEvent.click(button);
+    await user.click(button);
     expect(onAction).toHaveBeenCalledOnce();
   });
 
@@ -65,8 +67,8 @@ describe("EmptyState", () => {
   });
 
   it("does not render a tips list when tips are omitted or empty", () => {
-    const { container } = render(<EmptyState icon={ShoppingBag} title="Empty" tips={[]} />);
-    expect(container.querySelector("ul")).not.toBeInTheDocument();
+    render(<EmptyState icon={ShoppingBag} title="Empty" tips={[]} />);
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("applies custom className", () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 
 function setup(over: Partial<React.ComponentProps<typeof ConfirmDeleteDialog>> = {}) {
@@ -17,17 +18,19 @@ function setup(over: Partial<React.ComponentProps<typeof ConfirmDeleteDialog>> =
 }
 
 describe("ConfirmDeleteDialog", () => {
-  it("shows the title and description and confirms", () => {
+  it("shows the title and description and confirms", async () => {
+    const user = userEvent.setup();
     const { onConfirm } = setup();
     expect(screen.getByText("Delete goal")).toBeInTheDocument();
     expect(screen.getByText("Delete Trip?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(onConfirm).toHaveBeenCalled();
   });
 
-  it("cancels", () => {
+  it("cancels", async () => {
+    const user = userEvent.setup();
     const { onClose, onConfirm } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
   });
