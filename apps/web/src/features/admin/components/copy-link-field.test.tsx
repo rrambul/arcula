@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { CopyLinkField } from "./copy-link-field";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -26,18 +27,20 @@ describe("CopyLinkField", () => {
   });
 
   it("copies the link and says so", async () => {
+    const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     setClipboard({ writeText });
     render(<CopyLinkField id="x" url={URL_TEXT} />);
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await user.click(screen.getByRole("button", { name: "Copy" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link copied"));
     expect(writeText).toHaveBeenCalledWith(URL_TEXT);
   });
 
   it("selects the link for the user to copy when the browser refuses", async () => {
+    const user = userEvent.setup();
     setClipboard({ writeText: vi.fn().mockRejectedValue(new Error("denied")) });
     render(<CopyLinkField id="x" url={URL_TEXT} />);
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await user.click(screen.getByRole("button", { name: "Copy" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Couldn't copy. The link is selected: copy it yourself.",
@@ -47,9 +50,10 @@ describe("CopyLinkField", () => {
   });
 
   it("falls back the same way on plain HTTP, where there is no clipboard", async () => {
+    const user = userEvent.setup();
     setClipboard(undefined);
     render(<CopyLinkField id="x" url={URL_TEXT} />);
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await user.click(screen.getByRole("button", { name: "Copy" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
   });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { UserRole } from "@arcula/shared-types";
 import { makeInvite, useQueryErrorStub, useQueryLoadingStub, useQueryStub } from "@/test-utils";
 import { InvitesCard } from "./invites-card";
@@ -34,7 +35,8 @@ beforeEach(() => {
 });
 
 describe("InvitesCard", () => {
-  it("shows a skeleton while loading, a retry on error and a line when there are none", () => {
+  it("shows a skeleton while loading, a retry on error and a line when there are none", async () => {
+    const user = userEvent.setup();
     vi.mocked(useInvites).mockReturnValue(useQueryLoadingStub() as any);
     const { rerender } = render(<InvitesCard />);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
@@ -42,7 +44,7 @@ describe("InvitesCard", () => {
     const error = useQueryErrorStub();
     vi.mocked(useInvites).mockReturnValue(error as any);
     rerender(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(error.refetch).toHaveBeenCalled();
 
     vi.mocked(useInvites).mockReturnValue(useQueryStub([]) as any);
@@ -60,16 +62,17 @@ describe("InvitesCard", () => {
     expect(within(second!).getByText("Admin")).toBeInTheDocument();
   });
 
-  it("confirms, then deletes an invite", () => {
+  it("confirms, then deletes an invite", async () => {
+    const user = userEvent.setup();
     stubs.remove.mutate.mockImplementation((_v, opts: { onSuccess: () => void }) =>
       opts.onSuccess(),
     );
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete invite: bia@home.test" }));
+    await user.click(screen.getByRole("button", { name: "Delete invite: bia@home.test" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Delete this invite?")).toBeInTheDocument();
     expect(within(dialog).getByText(/Its link stops working/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(stubs.remove.mutate).toHaveBeenCalledWith("inv-bia", expect.anything());
     expect(toast.success).toHaveBeenCalledWith("Invite deleted");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -77,23 +80,23 @@ describe("InvitesCard", () => {
   });
 
   it("makes an open member invite from the empty form", async () => {
+    const user = userEvent.setup();
     stubs.create.mutateAsync.mockResolvedValue({});
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
+    await user.click(screen.getByRole("button", { name: "Invite someone" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Make invite link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Make invite link" }));
     await waitFor(() => expect(stubs.create.mutateAsync).toHaveBeenCalledWith({ role: "MEMBER" }));
   });
 
   it("locks the invite to an email and gives the chosen role", async () => {
+    const user = userEvent.setup();
     stubs.create.mutateAsync.mockResolvedValue({});
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
-    fireEvent.change(screen.getByLabelText("Email (optional)"), {
-      target: { value: " Bia@Home.test " },
-    });
-    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "ADMIN" } });
-    fireEvent.click(screen.getByRole("button", { name: "Make invite link" }));
+    await user.click(screen.getByRole("button", { name: "Invite someone" }));
+    await user.type(screen.getByLabelText("Email (optional)"), " Bia@Home.test ");
+    await user.selectOptions(screen.getByLabelText("Role"), "ADMIN");
+    await user.click(screen.getByRole("button", { name: "Make invite link" }));
     await waitFor(() =>
       expect(stubs.create.mutateAsync).toHaveBeenCalledWith({
         email: "bia@home.test",
@@ -103,28 +106,31 @@ describe("InvitesCard", () => {
   });
 
   it("refuses a broken email without calling the API", async () => {
+    const user = userEvent.setup();
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
-    fireEvent.change(screen.getByLabelText("Email (optional)"), { target: { value: "bia@" } });
-    fireEvent.click(screen.getByRole("button", { name: "Make invite link" }));
+    await user.click(screen.getByRole("button", { name: "Invite someone" }));
+    await user.type(screen.getByLabelText("Email (optional)"), "bia@");
+    await user.click(screen.getByRole("button", { name: "Make invite link" }));
     expect(await screen.findByText("Enter a valid email address")).toBeInTheDocument();
     expect(screen.getByLabelText("Email (optional)")).toHaveAttribute("aria-invalid", "true");
     expect(stubs.create.mutateAsync).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog open when the request fails", async () => {
+    const user = userEvent.setup();
     stubs.create.mutateAsync.mockRejectedValue(new Error("nope"));
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
-    fireEvent.click(screen.getByRole("button", { name: "Make invite link" }));
+    await user.click(screen.getByRole("button", { name: "Invite someone" }));
+    await user.click(screen.getByRole("button", { name: "Make invite link" }));
     await waitFor(() => expect(stubs.create.mutateAsync).toHaveBeenCalled());
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("shows the new link once with a copy button, and forgets it on close", () => {
+  it("shows the new link once with a copy button, and forgets it on close", async () => {
+    const user = userEvent.setup();
     stubs.create.data = { url: "https://money.home/signup?invite=xyz" };
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
+    await user.click(screen.getByRole("button", { name: "Invite someone" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByLabelText("Link")).toHaveValue(
       "https://money.home/signup?invite=xyz",
@@ -132,15 +138,16 @@ describe("InvitesCard", () => {
     expect(within(dialog).getByRole("button", { name: "Copy" })).toBeInTheDocument();
     expect(within(dialog).getByText(/shown only once. It works for 7 days/)).toBeInTheDocument();
     stubs.create.reset.mockClear();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(stubs.create.reset).toHaveBeenCalled();
   });
 
-  it("shows the button busy while the invite is made", () => {
+  it("shows the button busy while the invite is made", async () => {
+    const user = userEvent.setup();
     stubs.create.isPending = true;
     render(<InvitesCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
+    await user.click(screen.getByRole("button", { name: "Invite someone" }));
     expect(screen.getByRole("button", { name: "Making…" })).toBeDisabled();
   });
 });

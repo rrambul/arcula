@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { makeManagedUser } from "@/test-utils";
 import { ResetLinkDialog } from "./reset-link-dialog";
 
@@ -25,11 +26,12 @@ beforeEach(() => {
 });
 
 describe("ResetLinkDialog", () => {
-  it("explains the link and makes one only when asked", () => {
+  it("explains the link and makes one only when asked", async () => {
+    const user = userEvent.setup();
     render(<ResetLinkDialog target={bia} onClose={vi.fn()} />);
     expect(screen.getByText(/lets Bia choose a new password/)).toBeInTheDocument();
     expect(stub.mutate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Make link" }));
+    await user.click(screen.getByRole("button", { name: "Make link" }));
     expect(stub.mutate).toHaveBeenCalledWith("user-2");
   });
 
@@ -39,7 +41,8 @@ describe("ResetLinkDialog", () => {
     expect(screen.getByRole("button", { name: "Making…" })).toBeDisabled();
   });
 
-  it("shows the link read-only with its expiry and a note to send it privately", () => {
+  it("shows the link read-only with its expiry and a note to send it privately", async () => {
+    const user = userEvent.setup();
     stub.data = link;
     const onClose = vi.fn();
     render(<ResetLinkDialog target={bia} onClose={onClose} />);
@@ -48,7 +51,7 @@ describe("ResetLinkDialog", () => {
     expect(field).toHaveAttribute("readonly");
     expect(screen.getByText(/^Expires Dec 21, 2026/)).toBeInTheDocument();
     expect(screen.getByText(/Send this link to Bia privately/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -59,10 +62,11 @@ describe("ResetLinkDialog", () => {
     expect(stub.reset).toHaveBeenCalled();
   });
 
-  it("closes from Cancel", () => {
+  it("closes from Cancel", async () => {
+    const user = userEvent.setup();
     const onClose = vi.fn();
     render(<ResetLinkDialog target={bia} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
   });
 });
