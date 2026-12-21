@@ -1,3 +1,6 @@
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
+import type { FundPatch } from "../repositories/fund.repository.interface";
+
 export interface FundProps {
   id: string;
   userId: string;
@@ -71,6 +74,34 @@ export class FundEntity {
   }
   get totalAmount() {
     return this.props.totalAmount;
+  }
+
+  /** Only a goal takes deposits: a contribution row is one. */
+  get acceptsContributions(): boolean {
+    return !this.parentId;
+  }
+
+  /**
+   * The patch an edit writes. Only a contribution's planned state can change;
+   * a goal's request to change it is ignored.
+   */
+  edit(input: FundPatch): FundPatch {
+    const isContribution = Boolean(this.parentId);
+    // The update schema lets an amount be 0 because a goal may open at R$ 0;
+    // a contribution is a deposit, and a deposit of nothing is not one.
+    if (isContribution && input.amount === 0) {
+      throw new DomainRuleViolation("A contribution must be greater than zero");
+    }
+    return {
+      name: input.name,
+      description: input.description,
+      amount: input.amount,
+      targetAmount: input.targetAmount,
+      deadline: input.deadline,
+      categoryId: input.categoryId,
+      ...(isContribution && input.isPlanned !== undefined ? { isPlanned: input.isPlanned } : {}),
+      date: input.date,
+    };
   }
 
   toPlain(): FundProps {

@@ -20,7 +20,9 @@ export class AddContributionUseCase {
   ) {
     const parent = await this.repo.findByIdAndUserId(fundId, userId);
     if (!parent) throw new NotFoundException("Fund not found");
-    if (parent.parentId) throw new NotFoundException("Cannot add contributions to a contribution");
+    if (!parent.acceptsContributions) {
+      throw new NotFoundException("Cannot add contributions to a contribution");
+    }
 
     const updated = await this.repo.createContribution(
       {

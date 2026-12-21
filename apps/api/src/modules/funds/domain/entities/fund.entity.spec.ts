@@ -1,3 +1,4 @@
+import { DomainRuleViolation } from "../../../../shared/domain/domain-rule-violation";
 import { FundEntity, FundProps } from "./fund.entity";
 
 describe("FundEntity", () => {
@@ -77,5 +78,41 @@ describe("FundEntity", () => {
     const plain = entity.toPlain();
 
     expect(plain).not.toBe(baseProps);
+  });
+
+  describe("rules", () => {
+    const goal = () => new FundEntity({ ...baseProps, contributions: undefined });
+    const contribution = () => new FundEntity({ ...baseProps, id: "c-1", parentId: "fund-1" });
+    const date = new Date("2026-06-01");
+
+    it("lets only a goal take contributions", () => {
+      expect(goal().acceptsContributions).toBe(true);
+      expect(contribution().acceptsContributions).toBe(false);
+    });
+
+    it("edits a goal, ignoring a change of its planned state", () => {
+      expect(goal().edit({ name: "Trip", amount: 0, isPlanned: true, date })).toEqual({
+        name: "Trip",
+        description: undefined,
+        amount: 0,
+        targetAmount: undefined,
+        deadline: undefined,
+        categoryId: undefined,
+        date,
+      });
+    });
+
+    it("lets a contribution change its planned state", () => {
+      expect(contribution().edit({ amount: 50, isPlanned: true })).toEqual(
+        expect.objectContaining({ amount: 50, isPlanned: true }),
+      );
+      expect(contribution().edit({ amount: 50 })).not.toHaveProperty("isPlanned");
+    });
+
+    it("refuses a contribution of nothing", () => {
+      expect(() => contribution().edit({ amount: 0 })).toThrow(
+        new DomainRuleViolation("A contribution must be greater than zero"),
+      );
+    });
   });
 });
