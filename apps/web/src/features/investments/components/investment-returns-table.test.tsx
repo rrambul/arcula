@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { InvestmentReturnsTable } from "./investment-returns-table";
-import { makeInvestment } from "@/test-utils";
+import { makeInvestment, renderWithUser } from "@/test-utils";
 
 const actions = {
   onUpdateValue: vi.fn(),
@@ -53,8 +53,8 @@ describe("InvestmentReturnsTable", () => {
     expect(row).not.toHaveTextContent("%");
   });
 
-  it("lists planned and unmarked positions too, with a dash and a way to mark them", () => {
-    render(
+  it("lists planned and unmarked positions too, with a dash and a way to mark them", async () => {
+    const { user } = renderWithUser(
       <InvestmentReturnsTable
         actions={actions}
         investments={[
@@ -70,14 +70,14 @@ describe("InvestmentReturnsTable", () => {
       />,
     );
     expect(rowNames()).toEqual(["Marked", "PlannedOnePlanned", "Unmarked"]);
-    fireEvent.click(screen.getByRole("button", { name: "Update value" }));
+    await user.click(screen.getByRole("button", { name: "Update value" }));
     expect(actions.onUpdateValue).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Unmarked" }),
     );
   });
 
-  it("sorts by a column header, flipping on a second click", () => {
-    render(
+  it("sorts by a column header, flipping on a second click", async () => {
+    const { user } = renderWithUser(
       <InvestmentReturnsTable
         actions={actions}
         investments={[
@@ -88,13 +88,13 @@ describe("InvestmentReturnsTable", () => {
     );
     // Current value, highest first, by default.
     expect(rowNames()).toEqual(["Big", "Small"]);
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Return/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Return/ }));
     expect(rowNames()).toEqual(["Small", "Big"]);
     expect(screen.getByRole("columnheader", { name: /Return/ })).toHaveAttribute(
       "aria-sort",
       "descending",
     );
-    fireEvent.click(screen.getByRole("button", { name: /Sort by Return/ }));
+    await user.click(screen.getByRole("button", { name: /Sort by Return/ }));
     expect(rowNames()).toEqual(["Big", "Small"]);
   });
 
@@ -109,7 +109,7 @@ describe("InvestmentReturnsTable", () => {
   });
 
   it("does not render a portfolio total footer row", () => {
-    const { container } = render(
+    render(
       <InvestmentReturnsTable
         actions={actions}
         investments={[
@@ -124,7 +124,9 @@ describe("InvestmentReturnsTable", () => {
     );
     // The portfolio total lives in the always-on portfolio-return card, not here.
     expect(screen.queryByText("Portfolio")).not.toBeInTheDocument();
-    expect(container.querySelector("tfoot")).toBeNull();
+    // No footer row group: only the header row group and the body row group.
+    expect(screen.getAllByRole("rowgroup")).toHaveLength(2);
+    expect(screen.getAllByRole("row")).toHaveLength(2);
   });
 
   it("shows a target column with the position's progress", () => {

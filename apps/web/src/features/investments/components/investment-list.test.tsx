@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { InvestmentList } from "./investment-list";
 import { InvestmentType, MovementType } from "@arcula/shared-types";
@@ -9,6 +10,7 @@ import {
   useQueryStub,
   useQueryLoadingStub,
   useQueryErrorStub,
+  renderWithUser,
 } from "@/test-utils";
 
 const { upd, del, addMov, updMov, delMov, batchMov } = vi.hoisted(() => ({
@@ -78,8 +80,8 @@ const mockInvestments = [
 ];
 
 /** Opens a menu by its trigger's name and returns the named entry in it. */
-function menuItem(trigger: string, label: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "Enter" });
+async function menuItem(user: UserEvent, trigger: string, label: string) {
+  await user.click(screen.getByRole("button", { name: trigger }));
   return screen.getByRole("menuitem", { name: label });
 }
 
@@ -93,15 +95,16 @@ describe("InvestmentList", () => {
   it("shows loading state", () => {
     mockUseInvestments.mockReturnValue(useQueryLoadingStub() as any);
     render(<InvestmentList />);
+    // No accessible handle: the loading skeleton is decorative divs with no role or label.
     expect(document.querySelectorAll("[class*='animate-pulse']").length).toBeGreaterThan(0);
   });
 
-  it("shows error state with retry", () => {
+  it("shows error state with retry", async () => {
     const stub = useQueryErrorStub("fail");
     mockUseInvestments.mockReturnValue(stub as any);
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     expect(screen.getByText("We couldn't load your investments.")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Try again"));
+    await user.click(screen.getByText("Try again"));
     expect(stub.refetch).toHaveBeenCalled();
   });
 
@@ -135,9 +138,9 @@ describe("InvestmentList", () => {
     expect(screen.getByText(/Planned in /)).toBeInTheDocument();
   });
 
-  it("filters to active tab", () => {
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText(/Active \(/));
+  it("filters to active tab", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText(/Active \(/));
     expect(screen.getByText("Tesouro Selic 2029")).toBeInTheDocument();
     expect(screen.queryByText("CDB 120%")).not.toBeInTheDocument();
   });
@@ -155,28 +158,28 @@ describe("InvestmentList", () => {
     expect(screen.getAllByRole("button", { name: "Confirm investment" })).toHaveLength(1);
   });
 
-  it("opens the update-value dialog from a card", () => {
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Update value" }));
+  it("opens the update-value dialog from a card", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByRole("button", { name: "Update value" }));
     // The mark-to-market dialog mounts with its title + description copy.
     expect(
       screen.getByText("Today's market value of this position.", { exact: false }),
     ).toBeInTheDocument();
   });
 
-  it("offers update value from the menu of a planned card", () => {
-    render(<InvestmentList />);
-    fireEvent.click(menuItem("Actions for CDB 120%", "Update value"));
+  it("offers update value from the menu of a planned card", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(await menuItem(user, "Actions for CDB 120%", "Update value"));
     expect(screen.getByRole("dialog")).toHaveTextContent("CDB 120%");
   });
 
-  it("expands movement history and shows a signed aporte amount", () => {
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Movement history (1)"));
+  it("expands movement history and shows a signed aporte amount", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Movement history (1)"));
     expect(screen.getByText("+R$2000.00")).toBeInTheDocument();
   });
 
-  it("flags a planned movement in the history with a Planned badge", () => {
+  it("flags a planned movement in the history with a Planned badge", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -202,15 +205,15 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     // Expanding the history surfaces exactly one new "Planned" badge — the
     // planned movement — distinguishing it from the realized aporte.
     const before = screen.queryAllByText("Planned").length;
-    fireEvent.click(screen.getByText("Movement history (2)"));
+    await user.click(screen.getByText("Movement history (2)"));
     expect(screen.queryAllByText("Planned")).toHaveLength(before + 1);
   });
 
-  it("confirms a planned movement right on its row", () => {
+  it("confirms a planned movement right on its row", async () => {
     const success = vi.spyOn(toast, "success");
     updMov.mutate.mockImplementation((_vars, opts) => opts?.onSuccess?.());
     mockUseInvestments.mockReturnValue(
@@ -224,9 +227,9 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Movement history (1)"));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm: Contribution on 2026-07-01" }));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Movement history (1)"));
+    await user.click(screen.getByRole("button", { name: "Confirm: Contribution on 2026-07-01" }));
     expect(updMov.mutate).toHaveBeenCalledWith(
       { investmentId: "inv-p", movementId: "m-p", data: { isPlanned: false } },
       expect.anything(),
@@ -234,7 +237,7 @@ describe("InvestmentList", () => {
     expect(success).toHaveBeenCalledWith("Movement confirmed");
   });
 
-  it("shows a withdrawal (resgate) movement with a negative amount", () => {
+  it("shows a withdrawal (resgate) movement with a negative amount", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -252,8 +255,8 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Movement history (1)"));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Movement history (1)"));
     expect(screen.getByText("R$-2000.00")).toBeInTheDocument();
     expect(screen.getByText("Withdrawal")).toBeInTheDocument();
   });
@@ -263,11 +266,11 @@ describe("InvestmentList", () => {
     expect(screen.getByText("Government bonds")).toBeInTheDocument();
   });
 
-  it("puts edit, delete, add movement and mark as planned in an always-visible menu", () => {
-    render(<InvestmentList />);
+  it("puts edit, delete, add movement and mark as planned in an always-visible menu", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
     const trigger = screen.getByRole("button", { name: "Actions for Tesouro Selic 2029" });
     expect(trigger.className).not.toMatch(/opacity-0/);
-    fireEvent.keyDown(trigger, { key: "Enter" });
+    await user.click(trigger);
     for (const name of ["Add movement", "Mark as planned", "Edit", "Delete"]) {
       expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
     }
@@ -275,9 +278,9 @@ describe("InvestmentList", () => {
     expect(screen.queryByRole("menuitem", { name: "Update value" })).not.toBeInTheDocument();
   });
 
-  it("opens delete confirmation", () => {
-    render(<InvestmentList />);
-    fireEvent.click(menuItem("Actions for Tesouro Selic 2029", "Delete"));
+  it("opens delete confirmation", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(await menuItem(user, "Actions for Tesouro Selic 2029", "Delete"));
     expect(screen.getByText("Delete investment")).toBeInTheDocument();
   });
 
@@ -360,11 +363,11 @@ describe("InvestmentList", () => {
     expect(screen.getByText(/· Ibovespa$/)).toBeInTheDocument();
   });
 
-  it("confirms a planned investment from its card, with a toast", () => {
+  it("confirms a planned investment from its card, with a toast", async () => {
     const success = vi.spyOn(toast, "success");
     upd.mutate.mockImplementation((_vars, opts) => opts?.onSuccess?.());
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm investment" }));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByRole("button", { name: "Confirm investment" }));
     expect(upd.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ data: { isPlanned: false } }),
       expect.anything(),
@@ -372,39 +375,41 @@ describe("InvestmentList", () => {
     expect(success).toHaveBeenCalledWith("Investment confirmed");
   });
 
-  it("marks an active investment as planned from its menu", () => {
-    render(<InvestmentList />);
-    fireEvent.click(menuItem("Actions for Tesouro Selic 2029", "Mark as planned"));
+  it("marks an active investment as planned from its menu", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(await menuItem(user, "Actions for Tesouro Selic 2029", "Mark as planned"));
     expect(upd.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ data: { isPlanned: true } }),
       expect.anything(),
     );
   });
 
-  it("confirms an investment deletion", () => {
-    render(<InvestmentList />);
-    fireEvent.click(menuItem("Actions for Tesouro Selic 2029", "Delete"));
+  it("confirms an investment deletion", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(await menuItem(user, "Actions for Tesouro Selic 2029", "Delete"));
     const dialog = screen.getByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(del.mutate).toHaveBeenCalled();
   });
 
-  it("opens the add-movement dialog from a card", () => {
-    render(<InvestmentList />);
-    fireEvent.click(menuItem("Actions for Tesouro Selic 2029", "Add movement"));
+  it("opens the add-movement dialog from a card", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(await menuItem(user, "Actions for Tesouro Selic 2029", "Add movement"));
     expect(screen.getByRole("dialog")).toHaveTextContent("Add movement");
   });
 
-  it("asks before deleting a movement, naming it and its transaction", () => {
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Movement history (1)"));
-    fireEvent.click(menuItem("Actions: Contribution on 2026-03-01", "Delete movement"));
+  it("asks before deleting a movement, naming it and its transaction", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Movement history (1)"));
+    await user.click(
+      await menuItem(user, "Actions: Contribution on 2026-03-01", "Delete movement"),
+    );
     // Nothing is deleted until the dialog is confirmed.
     expect(delMov.mutate).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Contribution of R$2000.00 on 2026-03-01.");
     expect(dialog).toHaveTextContent("The transaction it wrote into the month is deleted too.");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(delMov.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ movementId: "c1" }),
       expect.anything(),
@@ -412,33 +417,34 @@ describe("InvestmentList", () => {
   });
 
   it("batch-edits movement amounts and saves only the changed rows", async () => {
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     // Expand history, then enter inline batch-edit mode.
-    fireEvent.click(screen.getByText("Movement history (1)"));
-    fireEvent.click(screen.getByText("Edit amounts"));
+    await user.click(screen.getByText("Movement history (1)"));
+    await user.click(screen.getByText("Edit amounts"));
     // The aporte amount becomes an editable number input seeded with 2000.
     const input = screen.getByLabelText<HTMLInputElement>("Contribution amount on 2026-03-01");
     expect(input).toHaveValue(2000);
     // Change it to a new valid amount.
-    fireEvent.change(input, { target: { value: "2500" } });
+    await user.clear(input);
+    await user.type(input, "2500");
     // One row changed -> Save button enabled with the count.
     const saveButton = screen.getByRole("button", { name: "Save changes (1)" });
     expect(saveButton).not.toBeDisabled();
-    fireEvent.click(saveButton);
+    await user.click(saveButton);
     expect(batchMov.mutateAsync).toHaveBeenCalledWith({
       investmentId: mockInvestments[0]!.id,
       items: [{ movementId: "c1", amount: 2500 }],
     });
   });
 
-  it("disables the Save changes button when no amount actually changed", () => {
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Movement history (1)"));
-    fireEvent.click(screen.getByText("Edit amounts"));
+  it("disables the Save changes button when no amount actually changed", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Movement history (1)"));
+    await user.click(screen.getByText("Edit amounts"));
     expect(screen.getByRole("button", { name: "Save changes (0)" })).toBeDisabled();
   });
 
-  it("names each batch-edit amount input after its movement's type and date", () => {
+  it("names each batch-edit amount input after its movement's type and date", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -451,8 +457,8 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Edit amounts"));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Edit amounts"));
     expect(screen.getByLabelText("Contribution amount on 2026-03-01")).toBeInTheDocument();
     expect(screen.getByLabelText("Withdrawal amount on 2026-04-10")).toBeInTheDocument();
     expect(screen.queryByLabelText("Edit amounts")).not.toBeInTheDocument();
@@ -461,13 +467,12 @@ describe("InvestmentList", () => {
   it("stays in batch-edit mode, without a success toast, when the save fails", async () => {
     const success = vi.spyOn(toast, "success");
     batchMov.mutateAsync.mockImplementationOnce(() => Promise.reject(new Error("boom")));
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText("Movement history (1)"));
-    fireEvent.click(screen.getByText("Edit amounts"));
-    fireEvent.change(screen.getByLabelText("Contribution amount on 2026-03-01"), {
-      target: { value: "2500" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes (1)" }));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText("Movement history (1)"));
+    await user.click(screen.getByText("Edit amounts"));
+    await user.clear(screen.getByLabelText("Contribution amount on 2026-03-01"));
+    await user.type(screen.getByLabelText("Contribution amount on 2026-03-01"), "2500");
+    await user.click(screen.getByRole("button", { name: "Save changes (1)" }));
     // Without a catch, the rejection escapes the click handler and Vitest fails
     // the run on the unhandled rejection.
     await waitFor(() => expect(batchMov.mutateAsync).toHaveBeenCalled());
@@ -510,26 +515,26 @@ describe("InvestmentList", () => {
     expect(label.parentElement?.nextElementSibling).toHaveTextContent("R$17000.00");
   });
 
-  it("shows the planned-tab empty state when nothing is planned this month", () => {
+  it("shows the planned-tab empty state when nothing is planned this month", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([makeInvestment({ name: "Only active", isPlanned: false })]) as any,
     );
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText(/Planned in /));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText(/Planned in /));
     expect(screen.getByText(/^Nothing planned for /)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Plan an investment" }));
+    await user.click(screen.getByRole("button", { name: "Plan an investment" }));
     // The create dialog opens with "planned" already ticked.
     expect(screen.getByRole("checkbox", { name: "Not invested yet (planned)" })).toBeChecked();
   });
 
-  it("shows the active-tab empty state when nothing is active", () => {
+  it("shows the active-tab empty state when nothing is active", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({ name: "Only planned", isPlanned: true, date: "2026-06-01" }),
       ]) as any,
     );
-    render(<InvestmentList />);
-    fireEvent.click(screen.getByText(/Active \(/));
+    const { user } = renderWithUser(<InvestmentList />);
+    await user.click(screen.getByText(/Active \(/));
     expect(screen.getByText("No active investments")).toBeInTheDocument();
   });
 
@@ -605,7 +610,7 @@ describe("InvestmentList", () => {
     expect(screen.queryByText(/above inflation/)).not.toBeInTheDocument();
   });
 
-  it("never shows a failed month summary as zeros", () => {
+  it("never shows a failed month summary as zeros", async () => {
     const refetch = vi.fn();
     mockUseSummary.mockReturnValue({
       data: undefined,
@@ -614,10 +619,10 @@ describe("InvestmentList", () => {
       isPlaceholderData: false,
       refetch,
     } as any);
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     expect(screen.getByText(/We couldn't load the figures for/)).toBeInTheDocument();
     expect(screen.queryByText("Invested by month end")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalled();
   });
 
@@ -665,7 +670,7 @@ describe("InvestmentList", () => {
     expect(screen.queryByText(/above inflation/)).not.toBeInTheDocument();
   });
 
-  it("defaults to the cards view and switches to the returns table", () => {
+  it("defaults to the cards view and switches to the returns table", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -680,18 +685,18 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     // Cards view: the per-position card chip renders, the returns table does not.
     expect(screen.queryByText("Returns by asset")).not.toBeInTheDocument();
     // Switch to table view via the toggle.
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    await user.click(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByText("Returns by asset")).toBeInTheDocument();
     // Back to cards hides the table again.
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    await user.click(screen.getByRole("button", { name: "Cards" }));
     expect(screen.queryByText("Returns by asset")).not.toBeInTheDocument();
   });
 
-  it("renders the sort control and reorders positions by name", () => {
+  it("renders the sort control and reorders positions by name", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -712,19 +717,19 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     const sortSelect = screen.getByLabelText("Sort by");
     expect(sortSelect).toBeInTheDocument();
     // Default sort is by current value desc: Zeta (9000) before Alpha (100).
     let titles = screen.getAllByText(/fund/).map((el) => el.textContent);
     expect(titles).toEqual(["Zeta fund", "Alpha fund"]);
     // Sort by name asc: Alpha before Zeta.
-    fireEvent.change(sortSelect, { target: { value: "name" } });
+    await user.selectOptions(sortSelect, "name");
     titles = screen.getAllByText(/fund/).map((el) => el.textContent);
     expect(titles).toEqual(["Alpha fund", "Zeta fund"]);
   });
 
-  it("filters positions by investment type", () => {
+  it("filters positions by investment type", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -741,10 +746,10 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     const typeSelect = screen.getByLabelText("Type");
     expect(typeSelect).toBeInTheDocument();
-    fireEvent.change(typeSelect, { target: { value: InvestmentType.STOCKS } });
+    await user.selectOptions(typeSelect, InvestmentType.STOCKS);
     expect(screen.getByText("Stock one")).toBeInTheDocument();
     expect(screen.queryByText("Treasury one")).not.toBeInTheDocument();
   });
@@ -846,7 +851,7 @@ describe("InvestmentList", () => {
     expect(screen.queryByText("Target progress")).not.toBeInTheDocument();
   });
 
-  it("shows proventos, yield on cost and a provento entry in history", () => {
+  it("shows proventos, yield on cost and a provento entry in history", async () => {
     mockUseInvestments.mockReturnValue(
       useQueryStub([
         makeInvestment({
@@ -860,12 +865,12 @@ describe("InvestmentList", () => {
         }),
       ]) as any,
     );
-    render(<InvestmentList />);
+    const { user } = renderWithUser(<InvestmentList />);
     // Card summary: income received + yield on cost (250 / 10000 = 2.5%)
     expect(screen.getByText("Income received")).toBeInTheDocument();
     expect(screen.getByText(/2\.5% yield on cost/)).toBeInTheDocument();
     // Provento appears in the movement history
-    fireEvent.click(screen.getByText("Movement history (1)"));
+    await user.click(screen.getByText("Movement history (1)"));
     expect(screen.getByText("Income (dividend/JCP)")).toBeInTheDocument();
   });
 });
