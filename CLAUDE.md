@@ -382,6 +382,8 @@ ARCULA_VERSION=                  # Image tag to pin (default latest)
 
 **Assertion style** — jest-dom matchers (`toBeInTheDocument()`, `not.toBeInTheDocument()`).
 
+**Interactions and queries** — drive the UI with user-event (`renderWithUser(ui)` from `@/test-utils`, or `userEvent.setup()` before render; await every `user.*` call), never `fireEvent` (ESLint bans it in web tests; a native color/range input or drag and drop disables the rule with a reason), and find elements with accessible queries (`getByRole`, `getByLabelText`, `within`), keeping `querySelector` only for what has no accessible handle (an SVG path, a `data-tour` attribute), with a comment why.
+
 **What stays inline**: `vi.mock()` calls (Vitest hoists them), including `vi.mock("@/lib/api-client", ...)` in hook tests and `vi.mock("@arcula/shared-utils", ...)` where formatCurrency varies by test. Mock shared-utils by spreading the real module (`async (importOriginal) => ({ ...(await importOriginal()), formatCurrency: ... })`) — a partial object mock turns every helper the code under test starts using later (e.g. `toUtcMonth`) into `undefined` and breaks unrelated tests. Factories/stubs/wrappers import from `@/test-utils`.
 
 ## CI Pipeline
