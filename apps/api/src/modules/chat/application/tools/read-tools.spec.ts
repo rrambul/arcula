@@ -71,8 +71,8 @@ describe("ChatReadTools", () => {
   it("query_transactions lists the real categories when the category filter matches none", async () => {
     reads.queryTransactions.mockResolvedValue({ count: 0, totalAmount: 0, rows: [] });
     reads.listCategories.mockResolvedValue([
-      { id: "c1", name: "Food", type: "EXPENSE" as any },
-      { id: "c2", name: "Housing", type: "EXPENSE" as any },
+      { id: "c1", name: "Food", type: "EXPENSE" },
+      { id: "c2", name: "Housing", type: "EXPENSE" },
     ]);
     const out = JSON.parse(
       await tools.run(userId, "query_transactions", {
@@ -87,7 +87,7 @@ describe("ChatReadTools", () => {
 
   it("query_transactions adds no note when the category exists but has no rows", async () => {
     reads.queryTransactions.mockResolvedValue({ count: 0, totalAmount: 0, rows: [] });
-    reads.listCategories.mockResolvedValue([{ id: "c1", name: "Food", type: "EXPENSE" as any }]);
+    reads.listCategories.mockResolvedValue([{ id: "c1", name: "Food", type: "EXPENSE" }]);
     const out = JSON.parse(
       await tools.run(userId, "query_transactions", { startMonth: "2026-11", categoryName: "foo" }),
     );
