@@ -21,8 +21,8 @@ export interface IBudgetGroupRepository {
     id: string,
     userId: string,
     data: Partial<BudgetGroupWriteData>,
-  ): Promise<BudgetGroupEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<BudgetGroupEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   assignCategories(id: string, userId: string, categoryIds: string[]): Promise<void>;
   assignInvestments(id: string, userId: string, investmentIds: string[]): Promise<void>;
   assignFunds(id: string, userId: string, fundIds: string[]): Promise<void>;

@@ -24,6 +24,7 @@ export class UpdateFundUseCase {
     await this.ownedRefs.assertCategory(userId, input.categoryId);
 
     const fund = await this.repo.update(id, userId, patch);
+    if (!fund) throw new NotFoundException("Fund not found");
     return fund.toPlain();
   }
 }

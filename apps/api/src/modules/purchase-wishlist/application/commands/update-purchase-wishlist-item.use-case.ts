@@ -27,6 +27,7 @@ export class UpdatePurchaseWishlistItemUseCase {
     ]);
 
     const updated = await this.repo.update(id, userId, data);
+    if (!updated) throw new NotFoundException("Item not found");
     return updated.toPlain();
   }
 }

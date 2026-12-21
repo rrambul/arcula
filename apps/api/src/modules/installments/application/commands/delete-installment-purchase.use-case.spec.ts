@@ -76,7 +76,7 @@ describe("DeleteInstallmentPurchaseUseCase", () => {
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existingPurchase);
     mockTransactions.deleteMany.mockResolvedValue(3);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockPurchaseId, mockUserId);
 
@@ -114,7 +114,7 @@ describe("DeleteInstallmentPurchaseUseCase", () => {
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existingPurchase);
     mockTransactions.deleteMany.mockResolvedValue(2);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockPurchaseId, mockUserId);
 
@@ -142,7 +142,7 @@ describe("DeleteInstallmentPurchaseUseCase", () => {
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existingPurchase);
     mockTransactions.deleteMany.mockResolvedValue(0);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockPurchaseId, mockUserId);
 
@@ -168,7 +168,7 @@ describe("DeleteInstallmentPurchaseUseCase", () => {
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existingPurchase);
     mockTransactions.deleteMany.mockResolvedValue(1);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await expect(useCase.execute(mockPurchaseId, mockUserId)).resolves.toBeUndefined();
   });
@@ -179,7 +179,7 @@ describe("DeleteInstallmentPurchaseUseCase", () => {
       expect(mockUow.run).toHaveBeenCalledTimes(1);
       return 2;
     });
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockPurchaseId, mockUserId);
 

@@ -113,7 +113,14 @@ export class RescheduleInstallmentPurchaseUseCase {
         );
       }
 
-      return this.repo.update(id, userId, { totalAmount, numInstallments, firstInstallmentDate });
+      const saved = await this.repo.update(id, userId, {
+        totalAmount,
+        numInstallments,
+        firstInstallmentDate,
+      });
+      // Inside the unit of work, so the parcelas written above roll back with it.
+      if (!saved) throw new NotFoundException("Installment purchase not found");
+      return saved;
     });
 
     return updated.toPlain();

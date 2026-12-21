@@ -22,8 +22,8 @@ export interface ICategoryRepository {
       color: string | null;
       budgetGroupId: null;
     }>,
-  ): Promise<CategoryEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<CategoryEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   createMany(
     data: Array<{
       userId: string;

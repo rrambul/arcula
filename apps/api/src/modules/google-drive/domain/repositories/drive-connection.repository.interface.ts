@@ -19,7 +19,7 @@ export interface IDriveConnectionRepository {
     locale: AppLocale;
     folderId: string | null;
   }): Promise<DriveConnectionEntity>;
-  update(userId: string, data: { autoSync: boolean }): Promise<DriveConnectionEntity>;
+  update(userId: string, data: { autoSync: boolean }): Promise<DriveConnectionEntity | null>;
   /**
    * Sync bookkeeping for one connection. A no-op once that connection is
    * gone (the user disconnected, or connected another account, mid-run), so

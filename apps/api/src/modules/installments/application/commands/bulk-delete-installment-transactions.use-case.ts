@@ -65,11 +65,12 @@ export class BulkDeleteInstallmentTransactionsUseCase {
         userId,
         renumberPatches(survivors, purchase.title, numInstallments),
       );
-      await this.repo.update(purchaseId, userId, {
+      const updated = await this.repo.update(purchaseId, userId, {
         numInstallments,
         totalAmount,
         firstInstallmentDate: slotAt(survivors, 0).date,
       });
+      if (!updated) throw new NotFoundException("Installment purchase not found");
 
       return { deleted: doomed, numInstallments, totalAmount };
     });

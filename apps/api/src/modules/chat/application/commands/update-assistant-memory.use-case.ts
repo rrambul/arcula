@@ -23,6 +23,7 @@ export class UpdateAssistantMemoryUseCase {
     if (!existing.some((m) => m.id === id)) throw new NotFoundException("Memory not found");
 
     const updated = await this.memories.update(id, userId, input);
+    if (!updated) throw new NotFoundException("Memory not found");
     return toAssistantMemoryDto(updated);
   }
 }

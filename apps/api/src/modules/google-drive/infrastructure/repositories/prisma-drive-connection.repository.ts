@@ -5,6 +5,7 @@ import type { IDriveConnectionRepository } from "../../domain/repositories/drive
 import type { DriveConnectionEntity } from "../../domain/entities/drive-connection.entity";
 import { DriveMapper } from "../mappers/drive.mapper";
 import { DriveCipher } from "../services/drive-cipher";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaDriveConnectionRepository implements IDriveConnectionRepository {
@@ -54,9 +55,11 @@ export class PrismaDriveConnectionRepository implements IDriveConnectionReposito
     return DriveMapper.connectionToDomain(raw);
   }
 
-  async update(userId: string, data: { autoSync: boolean }): Promise<DriveConnectionEntity> {
-    const raw = await this.uow.client.googleDriveConnection.update({ where: { userId }, data });
-    return DriveMapper.connectionToDomain(raw);
+  async update(userId: string, data: { autoSync: boolean }): Promise<DriveConnectionEntity | null> {
+    const raw = await nullIfMissing(
+      this.uow.client.googleDriveConnection.update({ where: { userId }, data }),
+    );
+    return raw && DriveMapper.connectionToDomain(raw);
   }
 
   async record(

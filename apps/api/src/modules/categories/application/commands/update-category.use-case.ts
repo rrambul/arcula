@@ -21,6 +21,7 @@ export class UpdateCategoryUseCase {
     // A system category keeps its name and type; one that becomes income
     // leaves its budget.
     const updated = await this.categoryRepo.update(id, userId, existing.edit(input));
+    if (!updated) throw new NotFoundException("Category not found");
 
     return updated.toPlain();
   }

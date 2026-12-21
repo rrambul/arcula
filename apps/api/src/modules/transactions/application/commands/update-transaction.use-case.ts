@@ -69,6 +69,7 @@ export class UpdateTransactionUseCase {
     return this.uow.run(async () => {
       // Update the current transaction first
       const updated = await this.transactionRepo.update(id, userId, updateData);
+      if (!updated) throw new NotFoundException("Transaction not found");
 
       // When one payment of an installment purchase is re-priced, keep the
       // purchase's stored total in sync with the sum of its payments.
@@ -77,9 +78,12 @@ export class UpdateTransactionUseCase {
           existing.installmentPurchaseId,
           userId,
         );
-        await this.installmentPurchases.update(existing.installmentPurchaseId, userId, {
-          totalAmount,
-        });
+        const purchase = await this.installmentPurchases.update(
+          existing.installmentPurchaseId,
+          userId,
+          { totalAmount },
+        );
+        if (!purchase) throw new NotFoundException("Installment purchase not found");
       }
 
       if (leavesSeries) {

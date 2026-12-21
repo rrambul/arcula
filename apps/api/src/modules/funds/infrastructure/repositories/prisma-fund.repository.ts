@@ -7,6 +7,7 @@ import type {
 } from "../../domain/repositories/fund.repository.interface";
 import type { FundEntity } from "../../domain/entities/fund.entity";
 import { FundMapper } from "../mappers/fund.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaFundRepository implements IFundRepository {
@@ -76,12 +77,13 @@ export class PrismaFundRepository implements IFundRepository {
       isPlanned: boolean;
     },
     options: WriteOptions = {},
-  ): Promise<FundEntity> {
+  ): Promise<FundEntity | null> {
     const updated = await this.uow.transaction(async (db) => {
       // Get the parent to copy name/description/categoryId
-      const parent = await db.fund.findUniqueOrThrow({
-        where: { id: data.parentId },
+      const parent = await db.fund.findFirst({
+        where: { id: data.parentId, userId: data.userId },
       });
+      if (!parent) return null;
 
       // Create the contribution as a child record
       const child = await db.fund.create({
@@ -114,7 +116,7 @@ export class PrismaFundRepository implements IFundRepository {
         include: { contributions: { orderBy: { date: "asc" } } },
       });
     });
-    return FundMapper.toDomain(updated);
+    return updated && FundMapper.toDomain(updated);
   }
 
   async update(
@@ -130,13 +132,16 @@ export class PrismaFundRepository implements IFundRepository {
       date: Date;
       isPlanned?: boolean;
     }>,
-  ): Promise<FundEntity> {
+  ): Promise<FundEntity | null> {
     const record = await this.uow.transaction(async (db) => {
-      const updated = await db.fund.update({
-        where: { id, userId },
-        data,
-        include: { contributions: { orderBy: { date: "asc" } } },
-      });
+      const updated = await nullIfMissing(
+        db.fund.update({
+          where: { id, userId },
+          data,
+          include: { contributions: { orderBy: { date: "asc" } } },
+        }),
+      );
+      if (!updated) return null;
       // The row's own deposit follows its amount, date and state; a renamed
       // goal also re-titles every contribution's transaction, which carry the
       // goal's name rather than their own.
@@ -160,13 +165,17 @@ export class PrismaFundRepository implements IFundRepository {
       }
       return updated;
     });
-    return FundMapper.toDomain(record);
+    return record && FundMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.fund.delete({
-      where: { id, userId },
-    });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(
+        this.uow.client.fund.delete({
+          where: { id, userId },
+        }),
+      )) !== null
+    );
   }
 
   async sumSpentByFund(userId: string, fundIds: string[]): Promise<Map<string, number>> {

@@ -35,7 +35,7 @@ describe("DeleteBudgetGroupUseCase", () => {
       findByIdAndUserId: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn(),
+      delete: jest.fn().mockResolvedValue(true),
       assignCategories: jest.fn(),
       assignInvestments: jest.fn(),
       assignFunds: jest.fn(),

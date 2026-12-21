@@ -46,7 +46,7 @@ describe("BulkDeleteInstallmentTransactionsUseCase", () => {
       updateIfPlanned: jest.fn(),
       findByIdAndUserId: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
       delete: jest.fn(),
     };
     mockTransactions = {
@@ -163,7 +163,10 @@ describe("BulkDeleteInstallmentTransactionsUseCase", () => {
     };
     mockTransactions.deleteMany.mockImplementation(track("deleteMany") as any);
     mockTransactions.updateEach.mockImplementation(track("updateEach"));
-    mockRepository.update.mockImplementation(track("purchase") as any);
+    mockRepository.update.mockImplementation(async () => {
+      await track("purchase")();
+      return {} as any;
+    });
 
     await useCase.execute(mockPurchaseId, mockUserId, { select: { ids: ["t2"] } });
 

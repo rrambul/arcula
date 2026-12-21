@@ -79,6 +79,7 @@ export class ScheduleWishlistItemUseCase {
       }
 
       const updated = await this.wishlistRepo.update(id, userId, { transactionId });
+      if (!updated) throw new NotFoundException("Item not found");
       return updated.toPlain();
     });
   }

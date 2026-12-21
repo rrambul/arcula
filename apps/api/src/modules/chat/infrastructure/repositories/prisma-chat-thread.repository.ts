@@ -6,6 +6,7 @@ import type {
 } from "../../domain/repositories/chat-thread.repository.interface";
 import type { ChatThreadEntity } from "../../domain/entities/chat-thread.entity";
 import { ChatThreadMapper } from "../mappers/chat.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaChatThreadRepository implements IChatThreadRepository {
@@ -43,17 +44,21 @@ export class PrismaChatThreadRepository implements IChatThreadRepository {
     return ChatThreadMapper.toDomain(record);
   }
 
-  async rename(id: string, userId: string, title: string): Promise<ChatThreadEntity> {
-    const record = await this.uow.client.chatThread.update({
-      where: { id, userId },
-      data: { title },
-      include: { _count: { select: { messages: true } } },
-    });
-    return ChatThreadMapper.toDomain(record);
+  async rename(id: string, userId: string, title: string): Promise<ChatThreadEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.chatThread.update({
+        where: { id, userId },
+        data: { title },
+        include: { _count: { select: { messages: true } } },
+      }),
+    );
+    return record && ChatThreadMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.chatThread.delete({ where: { id, userId } });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(this.uow.client.chatThread.delete({ where: { id, userId } }))) !== null
+    );
   }
 
   async appendMessages({ userId, threadId, messages }: AppendMessagesData): Promise<void> {

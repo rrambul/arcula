@@ -29,7 +29,8 @@ export class PurchaseListSync {
   /**
    * Writes the list total onto its entry, and the name too when `retitle` is
    * set: only a rename re-titles, so an entry title edited on the wishlist
-   * survives item changes. A list that isn't planned has nothing to sync.
+   * survives item changes. A list that isn't planned has nothing to sync, and
+   * neither has one whose entry was deleted meanwhile (that unplans it).
    */
   async syncEntry(list: PurchaseListEntity, { retitle = false } = {}): Promise<void> {
     if (!list.wishlistItemId) return;

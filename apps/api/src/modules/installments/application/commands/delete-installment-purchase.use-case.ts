@@ -30,7 +30,8 @@ export class DeleteInstallmentPurchaseUseCase {
     await this.uow.run(async () => {
       // Cascade-delete linked transactions first, then the purchase
       await this.installmentTransactions.deleteMany(id, userId);
-      await this.repo.delete(id, userId);
+      if (!(await this.repo.delete(id, userId)))
+        throw new NotFoundException("Installment purchase not found");
     });
   }
 }

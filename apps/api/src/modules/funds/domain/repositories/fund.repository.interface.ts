@@ -41,9 +41,9 @@ export interface IFundRepository {
       isPlanned: boolean;
     },
     options?: WriteOptions,
-  ): Promise<FundEntity>;
-  update(id: string, userId: string, data: FundPatch): Promise<FundEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<FundEntity | null>;
+  update(id: string, userId: string, data: FundPatch): Promise<FundEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   /**
    * Money spent from each of the given goals (transactions with that fundId),
    * all time. A goal nothing was spent from has no entry.

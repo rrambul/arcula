@@ -58,7 +58,7 @@ describe("DeleteFundUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockFundId, mockUserId);
 
@@ -82,7 +82,7 @@ describe("DeleteFundUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await expect(useCase.execute(mockFundId, mockUserId)).resolves.toBeUndefined();
   });

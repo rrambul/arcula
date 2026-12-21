@@ -38,7 +38,7 @@ describe("DeleteMovementUseCase", () => {
 
   it("deletes an existing movement", async () => {
     repo.findMovementById.mockResolvedValue({ id: movementId, investmentId });
-    repo.deleteMovement.mockResolvedValue(undefined);
+    repo.deleteMovement.mockResolvedValue(true);
 
     await useCase.execute(investmentId, movementId, userId);
 

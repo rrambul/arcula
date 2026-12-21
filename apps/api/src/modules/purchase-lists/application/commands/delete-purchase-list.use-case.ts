@@ -16,6 +16,7 @@ export class DeletePurchaseListUseCase {
     const existing = await this.repo.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundException("Purchase list not found");
 
-    await this.repo.delete(id, userId);
+    if (!(await this.repo.delete(id, userId)))
+      throw new NotFoundException("Purchase list not found");
   }
 }

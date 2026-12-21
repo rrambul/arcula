@@ -53,7 +53,7 @@ describe("UpdateTransactionUseCase", () => {
       updateIfPlanned: jest.fn(),
       findByIdAndUserId: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
-      update: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
       delete: jest.fn(),
     };
     mockInstallmentTransactions = {

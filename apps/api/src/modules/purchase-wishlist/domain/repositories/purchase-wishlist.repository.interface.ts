@@ -46,8 +46,8 @@ export interface IPurchaseWishlistRepository {
       fundId: string | null;
       transactionId: string | null;
     }>,
-  ): Promise<PurchaseWishlistItemEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<PurchaseWishlistItemEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   reorder(userId: string, orderedIds: string[]): Promise<void>;
   getMaxPosition(userId: string): Promise<number>;
 }

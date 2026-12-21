@@ -26,8 +26,8 @@ export interface IAssistantMemoryRepository {
     id: string,
     userId: string,
     data: Partial<{ kind: AssistantMemoryKindValue; content: string }>,
-  ): Promise<AssistantMemoryEntity>;
-  delete(id: string, userId: string): Promise<void>;
+  ): Promise<AssistantMemoryEntity | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   /** Drops the oldest memories so the user keeps at most `limit` of them. */
   pruneToLimit(userId: string, limit: number): Promise<void>;
 }

@@ -21,6 +21,7 @@ export class DeleteChatThreadUseCase {
     // The thread link is SetNull, so any action left PENDING here would survive
     // with no card anywhere to show it while staying confirmable.
     await this.proposals.rejectPendingForThread(userId, id);
-    await this.threads.delete(id, userId);
+    if (!(await this.threads.delete(id, userId)))
+      throw new NotFoundException("Conversation not found");
   }
 }

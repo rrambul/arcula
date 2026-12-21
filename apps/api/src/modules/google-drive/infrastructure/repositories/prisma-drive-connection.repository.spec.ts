@@ -95,7 +95,7 @@ describe("PrismaDriveConnectionRepository", () => {
       where: { userId: "user-1" },
       data: { autoSync: false },
     });
-    expect(result.autoSync).toBe(false);
+    expect(result!.autoSync).toBe(false);
   });
 
   it("deletes by user id without failing when there is none", async () => {

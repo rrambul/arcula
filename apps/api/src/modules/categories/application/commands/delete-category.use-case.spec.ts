@@ -34,7 +34,7 @@ describe("DeleteCategoryUseCase", () => {
       create: jest.fn(),
       createMany: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(true),
     };
     usageDao = { countByCategory: jest.fn(), countForCategory: jest.fn().mockResolvedValue(0) };
     transactionRepo = { reassignCategory: jest.fn().mockResolvedValue(3) };

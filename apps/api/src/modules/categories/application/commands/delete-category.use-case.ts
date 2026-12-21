@@ -43,7 +43,9 @@ export class DeleteCategoryUseCase {
       if (transactionCount > 0) {
         throw new ConflictException({ message: "Category is in use", transactionCount });
       }
-      await this.categoryRepo.delete(id, userId);
+      if (!(await this.categoryRepo.delete(id, userId))) {
+        throw new NotFoundException("Category not found");
+      }
       return;
     }
 
@@ -56,7 +58,9 @@ export class DeleteCategoryUseCase {
 
     await this.uow.run(async () => {
       await this.transactionRepo.reassignCategory(id, moveTo, userId);
-      await this.categoryRepo.delete(id, userId);
+      if (!(await this.categoryRepo.delete(id, userId))) {
+        throw new NotFoundException("Category not found");
+      }
     });
   }
 }

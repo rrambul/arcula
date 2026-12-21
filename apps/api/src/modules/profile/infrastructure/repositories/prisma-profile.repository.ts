@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Profile as PrismaProfile } from "@arcula/database";
 import type { UpdateProfileInput } from "@arcula/shared-validators";
 import { PrismaUnitOfWork } from "../../../../infrastructure/unit-of-work/prisma-unit-of-work";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 import type {
   IProfileRepository,
   ProfileRecord,
@@ -25,8 +26,8 @@ export class PrismaProfileRepository implements IProfileRepository {
     return row ? toRecord(row) : null;
   }
 
-  async update(id: string, data: UpdateProfileInput): Promise<ProfileRecord> {
-    const row = await this.uow.client.profile.update({ where: { id }, data });
-    return toRecord(row);
+  async update(id: string, data: UpdateProfileInput): Promise<ProfileRecord | null> {
+    const row = await nullIfMissing(this.uow.client.profile.update({ where: { id }, data }));
+    return row && toRecord(row);
   }
 }

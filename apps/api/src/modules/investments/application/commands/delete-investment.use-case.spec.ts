@@ -56,7 +56,7 @@ describe("DeleteInvestmentUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await useCase.execute(mockInvestmentId, mockUserId);
 
@@ -90,7 +90,7 @@ describe("DeleteInvestmentUseCase", () => {
     });
 
     mockRepository.findByIdAndUserId.mockResolvedValue(existing);
-    mockRepository.delete.mockResolvedValue();
+    mockRepository.delete.mockResolvedValue(true);
 
     await expect(useCase.execute(mockInvestmentId, mockUserId)).resolves.toBeUndefined();
   });

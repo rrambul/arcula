@@ -79,7 +79,7 @@ describe("PrismaCategoryRepository", () => {
       where: { id: "cat-1", userId: "user-1" },
       data: { name: "Updated" },
     });
-    expect(result.id).toBe("cat-1");
+    expect(result!.id).toBe("cat-1");
   });
 
   it("delete calls prisma.category.delete", async () => {

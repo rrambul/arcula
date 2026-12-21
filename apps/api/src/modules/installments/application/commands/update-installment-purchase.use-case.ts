@@ -92,6 +92,7 @@ export class UpdateInstallmentPurchaseUseCase {
       }
 
       const updated = await this.repo.update(id, userId, updateData);
+      if (!updated) throw new NotFoundException("Installment purchase not found");
 
       // Fields the parcelas carry a copy of. Editing the purchase has to rewrite
       // them, or the plan and the rows in the month view quietly disagree — which

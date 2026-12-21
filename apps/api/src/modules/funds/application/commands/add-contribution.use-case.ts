@@ -34,6 +34,7 @@ export class AddContributionUseCase {
       },
       { locale },
     );
+    if (!updated) throw new NotFoundException("Fund not found");
     return updated.toPlain();
   }
 }

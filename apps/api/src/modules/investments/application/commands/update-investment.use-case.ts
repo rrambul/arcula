@@ -38,6 +38,7 @@ export class UpdateInvestmentUseCase {
       benchmarkType: input.benchmarkType,
       benchmarkValue: input.benchmarkValue,
     });
+    if (!investment) throw new NotFoundException("Investment not found");
     return investment.toPlain();
   }
 }

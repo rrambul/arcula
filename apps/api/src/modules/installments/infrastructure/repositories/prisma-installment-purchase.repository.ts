@@ -9,6 +9,7 @@ import type {
 } from "../../domain/repositories/installment-purchase.repository.interface";
 import type { InstallmentPurchaseEntity } from "../../domain/entities/installment-purchase.entity";
 import { InstallmentPurchaseMapper } from "../mappers/installment-purchase.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaInstallmentPurchaseRepository implements IInstallmentPurchaseRepository {
@@ -65,22 +66,28 @@ export class PrismaInstallmentPurchaseRepository implements IInstallmentPurchase
     return InstallmentPurchaseMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.installmentPurchase.delete({
-      where: { id, userId },
-    });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(
+        this.uow.client.installmentPurchase.delete({
+          where: { id, userId },
+        }),
+      )) !== null
+    );
   }
 
   async update(
     id: string,
     userId: string,
     data: InstallmentPurchasePatch,
-  ): Promise<InstallmentPurchaseEntity> {
-    const record = await this.uow.client.installmentPurchase.update({
-      where: { id, userId },
-      data,
-    });
-    return InstallmentPurchaseMapper.toDomain(record);
+  ): Promise<InstallmentPurchaseEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.installmentPurchase.update({
+        where: { id, userId },
+        data,
+      }),
+    );
+    return record && InstallmentPurchaseMapper.toDomain(record);
   }
 
   async createMany(rows: Array<NewInstallmentPurchase & { id: string }>): Promise<void> {

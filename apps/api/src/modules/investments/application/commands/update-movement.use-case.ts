@@ -38,6 +38,7 @@ export class UpdateMovementUseCase {
       },
       { locale },
     );
+    if (!updated) throw new NotFoundException("Movement not found");
     return updated.toPlain();
   }
 }

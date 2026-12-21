@@ -9,6 +9,7 @@ import type { PurchaseListEntity } from "../../domain/entities/purchase-list.ent
 import type { PurchaseListItemEntity } from "../../domain/entities/purchase-list-item.entity";
 import { PURCHASE_LIST_INCLUDE, PurchaseListMapper } from "../mappers/purchase-list.mapper";
 import { PurchaseListItemMapper } from "../mappers/purchase-list-item.mapper";
+import { nullIfMissing } from "../../../../infrastructure/prisma/missing-row";
 
 @Injectable()
 export class PrismaPurchaseListRepository implements IPurchaseListRepository {
@@ -47,17 +48,21 @@ export class PrismaPurchaseListRepository implements IPurchaseListRepository {
     id: string,
     userId: string,
     data: Partial<{ name: string; notes: string | null }>,
-  ): Promise<PurchaseListEntity> {
-    const record = await this.uow.client.purchaseList.update({
-      where: { id, userId },
-      data,
-      include: PURCHASE_LIST_INCLUDE,
-    });
-    return PurchaseListMapper.toDomain(record);
+  ): Promise<PurchaseListEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.purchaseList.update({
+        where: { id, userId },
+        data,
+        include: PURCHASE_LIST_INCLUDE,
+      }),
+    );
+    return record && PurchaseListMapper.toDomain(record);
   }
 
-  async delete(id: string, userId: string): Promise<void> {
-    await this.uow.client.purchaseList.delete({ where: { id, userId } });
+  async delete(id: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(this.uow.client.purchaseList.delete({ where: { id, userId } }))) !== null
+    );
   }
 
   async createItem(data: NewPurchaseListItem): Promise<PurchaseListItemEntity> {
@@ -70,16 +75,22 @@ export class PrismaPurchaseListRepository implements IPurchaseListRepository {
     listId: string,
     userId: string,
     data: PurchaseListItemPatch,
-  ): Promise<PurchaseListItemEntity> {
-    const record = await this.uow.client.purchaseListItem.update({
-      where: { id: itemId, listId, userId },
-      data,
-    });
-    return PurchaseListItemMapper.toDomain(record);
+  ): Promise<PurchaseListItemEntity | null> {
+    const record = await nullIfMissing(
+      this.uow.client.purchaseListItem.update({
+        where: { id: itemId, listId, userId },
+        data,
+      }),
+    );
+    return record && PurchaseListItemMapper.toDomain(record);
   }
 
-  async deleteItem(itemId: string, listId: string, userId: string): Promise<void> {
-    await this.uow.client.purchaseListItem.delete({ where: { id: itemId, listId, userId } });
+  async deleteItem(itemId: string, listId: string, userId: string): Promise<boolean> {
+    return (
+      (await nullIfMissing(
+        this.uow.client.purchaseListItem.delete({ where: { id: itemId, listId, userId } }),
+      )) !== null
+    );
   }
 
   async reorderItems(listId: string, userId: string, orderedIds: string[]): Promise<void> {

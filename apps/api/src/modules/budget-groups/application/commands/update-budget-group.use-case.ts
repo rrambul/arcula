@@ -21,6 +21,7 @@ export class UpdateBudgetGroupUseCase {
     const patch = existing.edit(data);
 
     const updated = await this.repo.update(id, userId, patch);
+    if (!updated) throw new NotFoundException("Budget group not found");
     return updated.toPlain();
   }
 }
