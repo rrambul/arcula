@@ -23,7 +23,7 @@ export class ReorderPurchaseListItemsUseCase {
   async execute(listId: string, userId: string, orderedIds: string[]): Promise<PurchaseList> {
     const list = await this.repo.findByIdAndUserId(listId, userId);
     if (!list) throw new NotFoundException("Purchase list not found");
-    if (!orderedIds.every((id) => list.hasItem(id))) {
+    if (!list.hasItems(orderedIds)) {
       throw new NotFoundException("Item not found");
     }
 
