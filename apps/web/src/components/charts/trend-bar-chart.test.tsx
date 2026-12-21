@@ -11,7 +11,7 @@ vi.mock("./chart-utils", () => ({
     tooltipBg: "#ffffff",
     tooltipBorder: "#e5e5e5",
     cursorFill: "rgba(0,0,0,0.1)",
-    inkSeries: "#7b8a83",
+    inkSeries: "#80858f",
   }),
 }));
 
@@ -111,7 +111,7 @@ describe("TrendBarChart", () => {
     mockUseIsMobile.mockReturnValue(false);
     render(<TrendBarChart data={sampleData} />);
 
-    expect(screen.getByTestId("bar-totalExpenses").dataset.fill).toBe("#7b8a83");
+    expect(screen.getByTestId("bar-totalExpenses").dataset.fill).toBe("#80858f");
   });
 
   it("shows YAxis on desktop", () => {

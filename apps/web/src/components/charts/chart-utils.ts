@@ -14,14 +14,14 @@ export function useChartTheme() {
   const isDark = mounted && resolvedTheme === "dark";
 
   return {
-    textColor: isDark ? "#9da8a2" : "#54635c",
-    gridColor: isDark ? "#232b27" : "#e7eae3",
-    tooltipBg: isDark ? "#111614" : "#ffffff",
-    tooltipBorder: isDark ? "#232b27" : "#e4e7e0",
-    cursorFill: isDark ? "rgba(16,185,129,0.10)" : "rgba(4,120,87,0.06)",
+    textColor: isDark ? "#a3a7b0" : "#5b5f69",
+    gridColor: isDark ? "#2c3039" : "#e5e3dd",
+    tooltipBg: isDark ? "#1e2128" : "#ffffff",
+    tooltipBorder: isDark ? "#2c3039" : "#e5e3dd",
+    cursorFill: isDark ? "rgba(154,163,255,0.10)" : "rgba(45,58,174,0.06)",
     // A neutral series for ordinary spending: red would make every month's
     // bills read as an alarm. Over 3:1 on the light and the dark card.
-    inkSeries: "#7b8a83",
+    inkSeries: "#80858f",
   };
 }
 
