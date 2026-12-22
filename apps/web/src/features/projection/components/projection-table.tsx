@@ -4,12 +4,13 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMonthLabel } from "@/lib/month-label";
+import { signedMoney } from "@/lib/money-sign";
 import { cn } from "@/lib/utils";
 import type { ProjectionMonth } from "../lib/projection";
 
 const NEGATIVE = "text-negative";
-// nowrap: "-R$ 6.200,00" may break after its hyphen-minus, and the table
-// squeezes to its narrowest on a phone, leaving the sign alone on a line.
+// nowrap: the table squeezes to its narrowest on a phone, and "−R$ 6.200,00"
+// must not leave its sign alone on a line.
 const CELL = "whitespace-nowrap px-4 py-2 text-right";
 /** The month stays in view while the other columns scroll sideways on a phone. */
 const STICKY = "sticky left-0 z-10 bg-card";
@@ -86,7 +87,13 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
                   >
                     {formatMonthLabel(m.month, locale, "short")}
                   </th>
-                  <td className={cn(CELL, "text-positive")}>{formatCurrency(m.income)}</td>
+                  {/* Green and "+" only for income that is there; a month without
+                      any is a muted dash, not a green zero. */}
+                  <td
+                    className={cn(CELL, m.income > 0 ? "text-positive" : "text-muted-foreground")}
+                  >
+                    {m.income > 0 ? signedMoney(m.income) : "—"}
+                  </td>
                   <td className={CELL}>{outflow(m.expenses, m.income)}</td>
                   <td className={cn(CELL, "text-muted-foreground")}>
                     {outflow(m.wishlist, m.income)}

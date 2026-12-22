@@ -87,12 +87,7 @@ export function FundCard({
         <div className="space-y-2">
           <div>
             <p className="text-xs text-muted-foreground">{t("available")}</p>
-            <p
-              className={cn(
-                "text-2xl font-bold tabular-nums",
-                available >= 0 ? "text-positive" : "text-negative",
-              )}
-            >
+            <p className={cn("text-2xl font-bold tabular-nums", available < 0 && "text-negative")}>
               {formatCurrency(available)}
             </p>
             {available < 0 && (

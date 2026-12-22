@@ -141,6 +141,13 @@ describe("ProjectionView", () => {
     expect(screen.getByRole("rowheader", { name: "Sep 2026" })).toBeInTheDocument();
   });
 
+  it("shows income in green with a plus sign", () => {
+    render(<ProjectionView />);
+    const income = screen.getAllByText("+R$25400");
+    expect(income).toHaveLength(2);
+    expect(income[0]).toHaveClass("text-positive");
+  });
+
   it("shows the net as a percentage of income per month", async () => {
     const { user } = renderWithUser(<ProjectionView />);
     await setMarginZero(user);
@@ -158,10 +165,13 @@ describe("ProjectionView", () => {
   it("shows an em dash for every % sub-line in a zero-income month", () => {
     mockTrend.mockReturnValue(useQueryStub([trendItem("2026-08", 0, 9300)]) as never);
     render(<ProjectionView />);
-    // Income 0 → expenses %, wishlist %, and net % all fall back to "—"; the
-    // buffer (4% of 0 = 0) renders "—" as its value with no % sub-line.
-    // expenses-pct + wishlist-pct + buffer-value + net-pct = 4 em dashes.
-    expect(screen.getAllByText("—")).toHaveLength(4);
+    // Income 0 → a muted "—", not a green zero; expenses %, wishlist %, and
+    // net % all fall back to "—"; the buffer (4% of 0 = 0) renders "—" as its
+    // value with no % sub-line.
+    // income + expenses-pct + wishlist-pct + buffer-value + net-pct = 5 em dashes.
+    expect(screen.getAllByText("—")).toHaveLength(5);
+    expect(screen.getAllByText("—")[0]).toHaveClass("text-muted-foreground");
+    expect(screen.queryByText("R$0")).not.toBeInTheDocument();
     expect(screen.getByText("R$-2800")).toBeInTheDocument(); // wishlist value still shown
   });
 

@@ -18,9 +18,9 @@ describe("parseHex", () => {
   });
 
   it("falls back to the default indigo for anything else", () => {
-    expect(parseHex(null)).toEqual([99, 102, 241]);
-    expect(parseHex("#fff")).toEqual([99, 102, 241]);
-    expect(parseHex("red")).toEqual([99, 102, 241]);
+    expect(parseHex(null)).toEqual([21, 23, 28]);
+    expect(parseHex("#fff")).toEqual([21, 23, 28]);
+    expect(parseHex("red")).toEqual([21, 23, 28]);
   });
 });
 
@@ -97,7 +97,7 @@ describe("cardPalette", () => {
   });
 
   it("falls back to the default indigo without a colour", () => {
-    expect(cardPalette(null)).toEqual(cardPalette("#6366f1"));
+    expect(cardPalette(null)).toEqual(cardPalette("#15171c"));
   });
 
   it("reaches 4.5:1 for its faintest text on an orange card, with a band under the text", () => {

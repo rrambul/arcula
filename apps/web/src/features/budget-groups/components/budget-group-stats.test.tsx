@@ -24,7 +24,9 @@ describe("BudgetGroupStats", () => {
     expect(screen.getByText("Spent")).toBeInTheDocument();
     expect(screen.getByText("R$400")).toBeInTheDocument();
     expect(screen.getByText("Left to spend")).toBeInTheDocument();
-    expect(screen.getByText("R$600")).toHaveClass("text-positive");
+    // What is left is not income: ink, never green.
+    expect(screen.getByText("R$600")).not.toHaveClass("text-positive");
+    expect(screen.getByText("R$600")).not.toHaveClass("text-warning");
     expect(screen.getByText("Saved & invested")).toBeInTheDocument();
     expect(screen.getByText("R$200")).toBeInTheDocument();
     expect(screen.getByText("Target: R$800")).toBeInTheDocument();

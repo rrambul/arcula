@@ -106,7 +106,7 @@ export function TransactionRow({
               onClick={() => onMarkDone(tx)}
               disabled={isUpdating}
             >
-              <CheckCircle className="h-4 w-4 text-positive" />
+              <CheckCircle className="h-4 w-4" />
             </Button>
           ) : (
             <span aria-hidden className={cn(ACTION_SIZE, "hidden sm:block")} />

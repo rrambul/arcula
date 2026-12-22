@@ -1,14 +1,15 @@
 /** Colour math behind the credit card tiles: the gradient and legible ink over a card's colour. */
 
-export const FALLBACK_COLOR = "#6366f1";
+/** Ink (--foreground #15171c): a new card's colour, and the tile of a card without one. */
+export const FALLBACK_COLOR = "#15171c";
 
 export type RGB = [number, number, number];
 
-/** Parse a #rrggbb hex into an RGB triple, falling back to the default indigo. */
+/** Parse a #rrggbb hex into an RGB triple, falling back to the ink default. */
 export function parseHex(hex: string | null): RGB {
   const match = hex ? /^#?([0-9a-fA-F]{6})$/.exec(hex.trim()) : null;
   const digits = match?.[1];
-  if (!digits) return [99, 102, 241];
+  if (!digits) return [21, 23, 28];
   const int = parseInt(digits, 16);
   return [(int >> 16) & 255, (int >> 8) & 255, int & 255];
 }
