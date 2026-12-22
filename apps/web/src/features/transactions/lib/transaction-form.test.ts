@@ -127,6 +127,14 @@ describe("emptyFormValues", () => {
     });
     expect(values.date).toEqual(new Date("2026-12-15"));
   });
+
+  it("starts a monthly series when the prefill asks for a recurring one", () => {
+    const values = emptyFormValues(TransactionType.RECEIVABLE, "2026-06-01", {
+      recurring: true,
+    });
+    expect(values.recurrenceFrequency).toBe(RecurrenceFrequency.MONTHLY);
+    expect(values.type).toBe(TransactionType.RECEIVABLE);
+  });
 });
 
 describe("transactionToFormValues", () => {

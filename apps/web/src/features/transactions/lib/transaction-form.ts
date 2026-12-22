@@ -65,7 +65,8 @@ export function defaultFormDate(defaultMonth: string | undefined, now: Date = ne
 
 /**
  * Form values for a new transaction. A prefill (a wishlist item just bought)
- * starts it with that title, amount, day and status instead of blank ones.
+ * starts it with that title, amount, day and status instead of blank ones;
+ * `recurring` starts it as a monthly series (the dialog opens its switch too).
  * Without one the amount starts empty (NaN, which the money field shows as
  * blank and the schema answers with "enter an amount"), not as a 0 to delete.
  */
@@ -85,7 +86,7 @@ export function emptyFormValues(
     creditCardId: null,
     fundId: null,
     recurrenceEndDate: null,
-    recurrenceFrequency: null,
+    recurrenceFrequency: prefill?.recurring ? RecurrenceFrequency.MONTHLY : null,
   };
 }
 

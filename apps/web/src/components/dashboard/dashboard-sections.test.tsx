@@ -11,6 +11,9 @@ import { DashboardInvestmentsSection } from "./dashboard-investments-section";
 import { useDashboardBreakdown } from "./use-dashboard-breakdown";
 
 vi.mock("@/features/allowance", () => ({
+  ALLOWANCE_BREAKDOWN_ID: "allowance-breakdown",
+  useSafetyMargin: () => [10, vi.fn()],
+  useAllowance: () => ({ data: { stillAvailable: -1170.77 } }),
   AllowanceCard: ({ plannedWishlist }: { plannedWishlist: number }) => (
     <div>allowance {plannedWishlist}</div>
   ),
@@ -19,7 +22,17 @@ vi.mock("@/features/commitments", () => ({
   IncomeCommitmentCard: ({ from }: { from: string }) => <div>commitments {from}</div>,
 }));
 vi.mock("@/features/budget-groups", () => ({
-  BudgetGroupDashboardCard: ({ income }: { income: number }) => <div>budgets {income}</div>,
+  BudgetGroupDashboardCard: ({
+    income,
+    stillAvailable,
+  }: {
+    income: number;
+    stillAvailable: number | null;
+  }) => (
+    <div>
+      budgets {income} plan {stillAvailable}
+    </div>
+  ),
 }));
 vi.mock("@/components/charts/lazy-charts", () => ({
   TrendBarChart: ({ data }: { data: unknown[] }) => <div>trend {data.length}</div>,
@@ -119,7 +132,7 @@ describe("DashboardPlanSection", () => {
     expect(screen.getByText("Plan")).toBeInTheDocument();
     expect(screen.getByText("planned vs realized")).toBeInTheDocument();
     expect(screen.getByText("commitments 2026-10")).toBeInTheDocument();
-    expect(screen.getByText("budgets 5000")).toBeInTheDocument();
+    expect(screen.getByText("budgets 5000 plan -1170.77")).toBeInTheDocument();
   });
 
   it("shows only the heading without a summary or data", () => {

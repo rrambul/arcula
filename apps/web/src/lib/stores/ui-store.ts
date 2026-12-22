@@ -10,6 +10,8 @@ export interface NewTransactionPrefill {
   /** `YYYY-MM-DD`. */
   date?: string;
   status?: TransactionStatus;
+  /** Opens the form as a monthly recurring transaction (a salary, a bill). */
+  recurring?: boolean;
 }
 
 /** Which AI cards a review request regenerates. */

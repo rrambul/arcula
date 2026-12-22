@@ -124,10 +124,36 @@ describe("BudgetGroupDashboardCard", () => {
     expect(screen.queryByText(/total more than this month's income/i)).not.toBeInTheDocument();
   });
 
+  it("says when the unused targets are more than the month's plan leaves, linking to the breakdown", () => {
+    render(<BudgetGroupDashboardCard data={data} stillAvailable={-1170.77} />);
+    // Fixed Costs has 2000 unused; Lifestyle, over, gives none back.
+    expect(
+      screen.getByText(
+        /have R\$\s?2\.000,00 of target unused, but the month's plan is already R\$\s?1\.170,77 short/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the breakdown" })).toHaveAttribute(
+      "href",
+      "/#allowance-breakdown",
+    );
+  });
+
+  it("says how little the plan leaves when it is still above zero", () => {
+    render(<BudgetGroupDashboardCard data={data} stillAvailable={500} />);
+    expect(screen.getByText(/leaves only R\$\s?500,00 to spend/)).toBeInTheDocument();
+  });
+
+  it("stays quiet when the plan covers the unused targets, or while it loads", () => {
+    const { rerender } = render(<BudgetGroupDashboardCard data={data} stillAvailable={2000} />);
+    expect(screen.queryByRole("link", { name: "See the breakdown" })).not.toBeInTheDocument();
+    rerender(<BudgetGroupDashboardCard data={data} stillAvailable={null} />);
+    expect(screen.queryByRole("link", { name: "See the breakdown" })).not.toBeInTheDocument();
+  });
+
   it("shows how much is left in a spending budget that is under target", () => {
     render(<BudgetGroupDashboardCard data={data} />);
     // Fixed Costs: 10000 - 8000 = 2000 left.
-    expect(screen.getByText(/2.000.*left/i)).toBeInTheDocument();
+    expect(screen.getByText(/2.000.*of target unused/i)).toBeInTheDocument();
   });
 
   it("shows the overspend on a spending budget that is over target", () => {

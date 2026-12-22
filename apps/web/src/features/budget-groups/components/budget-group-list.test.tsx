@@ -74,6 +74,15 @@ vi.mock("@/features/transactions", () => ({
     };
   },
 }));
+const allowanceRef = vi.hoisted(() => ({ stillAvailable: null as number | null }));
+vi.mock("@/features/allowance", () => ({
+  ALLOWANCE_BREAKDOWN_HREF: "/#allowance-breakdown",
+  useSafetyMargin: () => [10, vi.fn()],
+  useAllowance: () => ({
+    data: allowanceRef.stillAvailable === null ? undefined : allowanceRef,
+  }),
+}));
+
 vi.mock("@/features/categories", () => ({
   useCategories: () => ({
     data: [makeCategory({ id: "c1", name: "Food", type: "EXPENSE" as never })],
@@ -210,7 +219,7 @@ describe("BudgetGroupList", () => {
     render(<BudgetGroupList />);
     expect(screen.getByText("Spending budget")).toBeInTheDocument();
     expect(screen.getByText("Spent")).toBeInTheDocument();
-    expect(screen.getByText("Left to spend")).toBeInTheDocument();
+    expect(screen.getByText("Target unused")).toBeInTheDocument();
     expect(screen.getByText("Saved & invested")).toBeInTheDocument();
   });
 
@@ -226,16 +235,34 @@ describe("BudgetGroupList", () => {
     const tile = (label: string) => screen.getByText(label).parentElement!;
     expect(tile("Spending budget")).toHaveTextContent("R$ 1.000,00");
     expect(tile("Spent")).toHaveTextContent("R$ 400,00");
-    expect(tile("Left to spend")).toHaveTextContent("R$ 600,00");
+    expect(tile("Target unused")).toHaveTextContent("R$ 600,00");
     expect(tile("Saved & invested")).toHaveTextContent("R$ 600,00");
     expect(tile("Saved & invested")).toHaveTextContent("Target: R$ 800,00");
+  });
+
+  it("says when the month's plan leaves less than the unused targets, and stops calling them all clear", () => {
+    allowanceRef.stillAvailable = 100;
+    try {
+      summaryRef.current = { budgetGroupSummary: [{ budgetGroupId: "bg-1", actual: 400 }] };
+      render(<BudgetGroupList />);
+      expect(screen.getByText(/leaves only R\$\s?100,00 to spend/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "See the breakdown" })).toHaveAttribute(
+        "href",
+        "/#allowance-breakdown",
+      );
+      expect(
+        screen.getByText("Target unused").parentElement!.querySelector(".text-warning"),
+      ).not.toBeNull();
+    } finally {
+      allowanceRef.stillAvailable = null;
+    }
   });
 
   it("shows only the savings tile when every budget is a savings budget", () => {
     mockGroups.mockReturnValue(useQueryStub([groups[1]!, groups[2]!]) as never);
     render(<BudgetGroupList />);
     expect(screen.getByText("Saved & invested")).toBeInTheDocument();
-    expect(screen.queryByText("Left to spend")).not.toBeInTheDocument();
+    expect(screen.queryByText("Target unused")).not.toBeInTheDocument();
   });
 
   it("shows spending progress from the monthly summary", () => {
@@ -243,13 +270,13 @@ describe("BudgetGroupList", () => {
     render(<BudgetGroupList />);
     const bars = screen.getAllByRole("progressbar");
     expect(bars[0]).toHaveAttribute("aria-valuenow", "40");
-    expect(screen.getByText(/left$/)).toBeInTheDocument(); // 600 left on Fixed Costs
+    expect(screen.getByText(/of target unused$/)).toBeInTheDocument(); // 600 left on Fixed Costs
   });
 
   it("flags an over-budget group in the remaining label", () => {
     summaryRef.current = { budgetGroupSummary: [{ budgetGroupId: "bg-1", actual: 1200 }] };
     render(<BudgetGroupList />);
-    expect(screen.getByText(/over$/)).toBeInTheDocument();
+    expect(screen.getByText(/over target$/)).toBeInTheDocument();
     expect(screen.getAllByRole("progressbar")[0]).toHaveAttribute("aria-valuenow", "100");
   });
 
@@ -339,7 +366,7 @@ describe("BudgetGroupList", () => {
       summaryRef.state = "pending";
       render(<BudgetGroupList />);
       expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
-      expect(screen.queryByText("Left to spend")).not.toBeInTheDocument();
+      expect(screen.queryByText("Target unused")).not.toBeInTheDocument();
       expect(screen.getAllByText("Loading...").length).toBeGreaterThan(0);
     });
 
@@ -349,7 +376,7 @@ describe("BudgetGroupList", () => {
       render(<BudgetGroupList />);
       expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the spending for");
       expect(screen.queryByText("Internal server error")).not.toBeInTheDocument();
-      expect(screen.queryByText("Left to spend")).not.toBeInTheDocument();
+      expect(screen.queryByText("Target unused")).not.toBeInTheDocument();
       expect(screen.getAllByText("Spending unavailable").length).toBe(3);
       await user.click(screen.getByRole("button", { name: "Try again" }));
       expect(summaryRef.refetch).toHaveBeenCalled();

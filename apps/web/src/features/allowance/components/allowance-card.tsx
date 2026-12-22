@@ -20,6 +20,7 @@ import { useAllowance } from "../api/use-allowance";
 import { useSafetyMargin } from "../lib/use-safety-margin";
 import { useBreakdownOpen } from "../lib/use-breakdown-open";
 import { usePaceEndDay } from "../lib/use-pace-end-day";
+import { useBreakdownAnchor } from "../lib/use-breakdown-anchor";
 import { allowanceCardModel, type AllowanceTone } from "../lib/allowance-card";
 import { useSelectedMonth } from "@/lib/stores/month-store";
 import { AllowancePaceLine } from "./allowance-pace-line";
@@ -60,6 +61,7 @@ export function AllowanceCard({ plannedWishlist = 0 }: { plannedWishlist?: numbe
   const [breakdownOpen, setBreakdownOpen] = useBreakdownOpen();
   const [endDayChoice, setEndDay] = usePaceEndDay();
   const { data, isLoading, isError, refetch } = useAllowance(month, margin);
+  useBreakdownAnchor(!!data, setBreakdownOpen);
 
   if (isError && !data) {
     return (

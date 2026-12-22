@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import type { Investment, InvestmentMovement } from "@arcula/shared-types";
-import { InvestmentType, MovementType } from "@arcula/shared-types";
+import { BenchmarkType, InvestmentType, MovementType } from "@arcula/shared-types";
 import { makeInvestment, makeInvestmentMovement } from "@/test-utils";
 import {
+  needsBenchmark,
   isPlannedInMonth,
   investmentsForTab,
   presentInvestmentTypes,
@@ -230,5 +231,21 @@ describe("sortReturnsRows", () => {
   it("sorts by name and by invested amount", () => {
     expect(names(sortReturnsRows(rows, "name", "asc"))).toEqual(["A", "B", "C"]);
     expect(names(sortReturnsRows(rows, "invested", "desc"))).toEqual(["A", "C", "B"]);
+  });
+});
+
+describe("needsBenchmark", () => {
+  it("asks a rate-following position without a benchmark for one", () => {
+    expect(needsBenchmark({ type: InvestmentType.TREASURY, benchmarkType: null })).toBe(true);
+    expect(needsBenchmark({ type: InvestmentType.FIXED_INCOME, benchmarkType: null })).toBe(true);
+    expect(needsBenchmark({ type: InvestmentType.POUPANCA, benchmarkType: null })).toBe(true);
+  });
+
+  it("leaves a position with a benchmark, or one that follows no rate, alone", () => {
+    expect(
+      needsBenchmark({ type: InvestmentType.TREASURY, benchmarkType: BenchmarkType.CDI }),
+    ).toBe(false);
+    expect(needsBenchmark({ type: InvestmentType.STOCKS, benchmarkType: null })).toBe(false);
+    expect(needsBenchmark({ type: InvestmentType.CRYPTO, benchmarkType: null })).toBe(false);
   });
 });

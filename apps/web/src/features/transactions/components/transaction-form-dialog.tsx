@@ -123,7 +123,7 @@ export function TransactionFormDialog({
         setIsRecurring(!!(transaction.recurrenceFrequency || transaction.recurringGroupId));
         reset(transactionToFormValues(transaction));
       } else {
-        setIsRecurring(false);
+        setIsRecurring(!!prefill?.recurring);
         reset(emptyFormValues(defaultType, defaultDate, prefill));
       }
     }

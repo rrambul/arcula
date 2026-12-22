@@ -28,6 +28,15 @@ export const UNLINKED_TRANSACTION_WHERE = {
   fundContributionId: null,
 } as const satisfies Prisma.TransactionWhereInput;
 
+/** Prisma filter: only the transactions an investment, a movement or a goal deposit wrote. */
+export const LINKED_TRANSACTION_WHERE = {
+  OR: [
+    { investmentId: { not: null } },
+    { investmentMovementId: { not: null } },
+    { fundContributionId: { not: null } },
+  ],
+} as const satisfies Prisma.TransactionWhereInput;
+
 /** True when an investment, a movement or a goal deposit wrote this transaction. */
 export function isLinkedTransaction(t: LinkFields): boolean {
   return !!(t.investmentId || t.investmentMovementId || t.fundContributionId);

@@ -34,7 +34,32 @@ describe("tallyTrendMonth", () => {
       realizedExpenses: 300,
       plannedIncome: 200,
       realizedIncome: 1000,
+      movedToSavings: 0,
     });
+  });
+
+  it("nets what the linked transactions moved out of the account: deposits out, resgates back", () => {
+    const result = tallyTrendMonth("2026-12", {
+      transactions: [
+        { date, type: "RECEIVABLE", amount: 10000, status: "PLANNED" },
+        { date, type: "EXPENSE", amount: 5050.77, status: "PLANNED" },
+      ],
+      investments: [],
+      aportes: [],
+      linked: [
+        // An investment's opening amount and a goal deposit leave the account...
+        { date, type: "EXPENSE", amount: 5000 },
+        { date, type: "EXPENSE", amount: 1620 },
+        // ...a resgate brings money back.
+        { date, type: "RECEIVABLE", amount: 500 },
+      ],
+    });
+
+    expect(result.movedToSavings).toBe(6120);
+    // The balance leaves the linked rows out; less what they moved, it is the
+    // monthly summary's balance (income − every expense, linked ones included).
+    expect(result.balance).toBe(4949.23);
+    expect(Math.round((result.balance - result.movedToSavings) * 100) / 100).toBe(-1170.77);
   });
 
   it("rounds every figure to cents", () => {

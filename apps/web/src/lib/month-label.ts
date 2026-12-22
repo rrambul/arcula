@@ -66,3 +66,38 @@ export function formatDayMonth(date: Date | string, locale: string): string {
     .map((part) => part.value.replace(".", ""))
     .join(" ");
 }
+
+/** The `YYYY-MM` month after `month`, stepped in UTC. */
+function nextMonth(month: string): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + 1);
+  return date.toISOString().slice(0, 7);
+}
+
+/**
+ * A set of `YYYY-MM` months as short ranges inside a sentence: runs of
+ * consecutive months join into one range ("Jan – May 2027", "jan. – mai. de
+ * 2027"), and the runs into a list ("Jan – Feb 2027 and Apr 2027"). Order and
+ * duplicates in the input don't matter. Empty input gives an empty string.
+ */
+export function formatMonthRanges(months: readonly string[], locale: string): string {
+  const sorted = [...new Set(months)]
+    .filter((m) => !Number.isNaN(new Date(`${m}-01T00:00:00Z`).getTime()))
+    .sort();
+  const runs: { from: string; to: string }[] = [];
+  for (const month of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && nextMonth(last.to) === month) last.to = month;
+    else runs.push({ from: month, to: month });
+  }
+  const format = new Intl.DateTimeFormat(locale, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const toDate = (month: string) => new Date(`${month}-01T00:00:00Z`);
+  const parts = runs.map(({ from, to }) =>
+    from === to ? format.format(toDate(from)) : format.formatRange(toDate(from), toDate(to)),
+  );
+  return new Intl.ListFormat(locale, { type: "conjunction" }).format(parts);
+}

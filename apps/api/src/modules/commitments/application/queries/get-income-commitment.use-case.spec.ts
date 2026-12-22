@@ -90,7 +90,9 @@ describe("GetIncomeCommitmentUseCase", () => {
     expect(result.totalInstallmentCommitted).toBe(2000);
     expect(result.totalRecurringCommitted).toBe(1500);
     expect(result.totalCommitted).toBe(3500);
+    expect(result.committedWithIncome).toBe(3500);
     expect(result.averageCommittedPct).toBe(35);
+    expect(result.monthsWithoutIncome).toEqual([]);
     expect(result.installments).toEqual([
       {
         installmentPurchaseId: "ip1",
@@ -109,7 +111,30 @@ describe("GetIncomeCommitmentUseCase", () => {
     expect(result.months[0]!.committedPct).toBeNull();
     expect(result.months[0]!.free).toBe(-1000);
     expect(result.averageCommittedPct).toBeNull();
+    expect(result.committedWithIncome).toBe(0);
+    expect(result.monthsWithoutIncome).toEqual(["2026-06"]);
     expect(result.installments).toEqual([]);
+  });
+
+  it("leaves the months with no income out of the average instead of counting them as fully committed", async () => {
+    // One month of salary, then rent and a parcela every month: the old average
+    // put six months of bills against one salary.
+    dao.listTransactions.mockResolvedValueOnce([
+      rcv(5000, "2026-06"),
+      recurring(1500, "rg-rent", "2026-06"),
+      installment(500, "ip1", "2026-06"),
+      recurring(1500, "rg-rent", "2026-07"),
+      installment(500, "ip1", "2026-07"),
+      recurring(1500, "rg-rent", "2026-08"),
+    ]);
+
+    const result = await useCase.execute(userId, "2026-06", 3);
+
+    expect(result.totalCommitted).toBe(5500);
+    expect(result.committedWithIncome).toBe(2000);
+    expect(result.averageCommittedPct).toBe(40);
+    expect(result.monthsWithoutIncome).toEqual(["2026-07", "2026-08"]);
+    expect(result.months.map((m) => m.committedPct)).toEqual([40, null, null]);
   });
 
   it("ranks the driving purchases biggest first, whatever order the group-by returned", async () => {

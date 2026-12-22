@@ -48,7 +48,9 @@ describe("InvestmentStats", () => {
       />,
     );
     expect(
-      screen.getByText("No position follows CDI, so there is no 12-month CDI projection."),
+      screen.getByText(
+        "No position follows CDI, so there is no 12-month CDI projection. Set a benchmark on a position to project its yield.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/CDI-linked positions in 12 months/)).not.toBeInTheDocument();
   });

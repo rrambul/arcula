@@ -51,6 +51,30 @@ describe("PrismaTrendSummaryDao", () => {
     ]);
   });
 
+  it("lists only the transactions an investment, a movement or a goal deposit wrote, with numeric amounts", async () => {
+    db.transaction.findMany.mockResolvedValue([
+      { date: day, type: "EXPENSE", amount: "5000.00" },
+      { date: day, type: "RECEIVABLE", amount: "250.50" },
+    ]);
+
+    await expect(dao.listLinkedTransactions(userId, july)).resolves.toEqual([
+      { date: day, type: "EXPENSE", amount: 5000 },
+      { date: day, type: "RECEIVABLE", amount: 250.5 },
+    ]);
+    expect(db.transaction.findMany).toHaveBeenCalledWith({
+      where: {
+        userId,
+        date: inJuly,
+        OR: [
+          { investmentId: { not: null } },
+          { investmentMovementId: { not: null } },
+          { fundContributionId: { not: null } },
+        ],
+      },
+      select: { date: true, type: true, amount: true },
+    });
+  });
+
   it("lists every position started in the range, planned ones flagged", async () => {
     db.investment.findMany.mockResolvedValue([
       { date: day, amount: "1000.00", isPlanned: false },

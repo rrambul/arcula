@@ -23,7 +23,7 @@ describe("BudgetGroupStats", () => {
     expect(screen.getByText("R$1000")).toBeInTheDocument();
     expect(screen.getByText("Spent")).toBeInTheDocument();
     expect(screen.getByText("R$400")).toBeInTheDocument();
-    expect(screen.getByText("Left to spend")).toBeInTheDocument();
+    expect(screen.getByText("Target unused")).toBeInTheDocument();
     expect(screen.getByText("R$600")).toHaveClass("text-positive");
     expect(screen.getByText("Saved & invested")).toBeInTheDocument();
     expect(screen.getByText("R$200")).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe("BudgetGroupStats", () => {
     expect(screen.getByText("Saved & invested")).toBeInTheDocument();
   });
 
-  it("turns 'Left to spend' amber while any spending budget is over, even with money left", () => {
+  it("turns 'Target unused' amber while any spending budget is over, even with money left", () => {
     render(
       <BudgetGroupStats
         totals={{ spending: { budgeted: 6000, spent: 5350, left: 650 }, savings: null }}

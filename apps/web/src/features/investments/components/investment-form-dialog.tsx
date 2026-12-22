@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import type { Investment } from "@arcula/shared-types";
+import type { Investment, InvestmentType } from "@arcula/shared-types";
 import { createInvestmentSchema, type CreateInvestmentInput } from "@arcula/shared-validators";
 import { useLocale, useTranslations } from "next-intl";
 import { useCreateInvestment, useUpdateInvestment } from "../api/use-investments";
 import {
+  benchmarkOnTypeChange,
   emptyInvestmentForm,
   hasPositionDetails,
   investmentFormValues,
+  suggestedBenchmark,
+  type BenchmarkDefault,
   type InvestmentFormInput,
 } from "../lib/investment-form";
+import { needsBenchmark } from "../lib/investments";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +38,9 @@ import { toDateInputValue } from "@/lib/date-input";
 import { INVESTMENT_TYPES, getTypeIcon, getTypeLabel } from "./investment-type";
 import { InvestmentFormValueFields } from "./investment-form-value-fields";
 import { InvestmentFormPositionFields } from "./investment-form-position-fields";
+
+/** The select's value back as a type, without a cast. */
+const TYPE_BY_VALUE = new Map<string, InvestmentType>(INVESTMENT_TYPES.map((t) => [t, t]));
 
 interface Props {
   open: boolean;
@@ -66,6 +73,8 @@ export function InvestmentFormDialog({ open, onOpenChange, investment, defaults 
     handleSubmit,
     reset,
     control,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm<InvestmentFormInput, unknown, InvestmentFormValues>({
     resolver: zodResolver(createInvestmentSchema),
@@ -74,6 +83,8 @@ export function InvestmentFormDialog({ open, onOpenChange, investment, defaults 
 
   const selectedType = useWatch({ control, name: "type" });
   const SelectedIcon = getTypeIcon(selectedType);
+  // The benchmark the form filled in itself, so a type change can take it back.
+  const appliedBenchmark = useRef<BenchmarkDefault | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -81,9 +92,28 @@ export function InvestmentFormDialog({ open, onOpenChange, investment, defaults 
         ? investmentFormValues(investment)
         : { ...emptyInvestmentForm(), ...defaults };
       reset(values);
-      setShowDetails(hasPositionDetails(values));
+      appliedBenchmark.current = null;
+      // A position that could project its yield but has no benchmark opens
+      // with the details showing: the card's "set a benchmark" lands here.
+      setShowDetails(hasPositionDetails(values) || (!!investment && needsBenchmark(investment)));
     }
   }, [open, investment, defaults, reset]);
+
+  /** A new position of a type with a usual benchmark starts with it, in plain view. */
+  function onTypeChange(value: string) {
+    const type = TYPE_BY_VALUE.get(value);
+    if (isEditing || !type) return;
+    const next = benchmarkOnTypeChange(
+      type,
+      { benchmarkType: getValues("benchmarkType"), benchmarkValue: getValues("benchmarkValue") },
+      appliedBenchmark.current,
+    );
+    if (!next) return;
+    setValue("benchmarkType", next.benchmarkType);
+    setValue("benchmarkValue", next.benchmarkValue);
+    appliedBenchmark.current = next.benchmarkType == null ? null : next;
+    if (next.benchmarkType != null) setShowDetails(true);
+  }
 
   function onSubmit(data: InvestmentFormValues) {
     if (isEditing) {
@@ -131,13 +161,26 @@ export function InvestmentFormDialog({ open, onOpenChange, investment, defaults 
 
             <div className="space-y-2">
               <Label htmlFor="type">{t("formType")}</Label>
-              <Select id="type" {...register("type")}>
+              <Select
+                id="type"
+                aria-describedby={
+                  !isEditing && suggestedBenchmark(selectedType) ? "type-hint" : undefined
+                }
+                {...register("type", {
+                  onChange: (e: ChangeEvent<HTMLSelectElement>) => onTypeChange(e.target.value),
+                })}
+              >
                 {INVESTMENT_TYPES.map((value) => (
                   <option key={value} value={value}>
                     {getTypeLabel(value, t)}
                   </option>
                 ))}
               </Select>
+              {!isEditing && suggestedBenchmark(selectedType) && (
+                <p id="type-hint" className="text-xs text-muted-foreground">
+                  {t("formTreasuryHint")}
+                </p>
+              )}
             </div>
           </div>
 

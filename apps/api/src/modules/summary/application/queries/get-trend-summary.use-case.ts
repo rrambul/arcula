@@ -40,13 +40,16 @@ export class GetTrendSummaryUseCase {
     // The slots are contiguous months, so read each table once over the whole
     // window and bucket the rows by month here (was three queries per month).
     const horizon = { start: first.range.start, end: last.range.end };
-    const [transactions, investments, aportes] = await Promise.all([
+    const [transactions, investments, aportes, linked] = await Promise.all([
       // Income and expenses leave out the transactions an investment, an
       // aporte, a resgate or a goal deposit wrote: the investments are
       // their own series below, and the chart sets them side by side.
       this.dao.listUnlinkedTransactions(userId, horizon),
       this.dao.listInvestmentsStarted(userId, horizon),
       this.dao.listAportes(userId, horizon),
+      // The transactions those wrote: what they moved out of the account, so
+      // the trend's month can say what the monthly summary's balance says.
+      this.dao.listLinkedTransactions(userId, horizon),
     ]);
 
     // Dates are date-only (UTC midnight), so bucket them in UTC, the same way
@@ -54,12 +57,14 @@ export class GetTrendSummaryUseCase {
     const transactionsByMonth = groupByUtcMonth(transactions);
     const investmentsByMonth = groupByUtcMonth(investments);
     const aportesByMonth = groupByUtcMonth(aportes);
+    const linkedByMonth = groupByUtcMonth(linked);
 
     return slots.map(({ month }) =>
       tallyTrendMonth(month, {
         transactions: transactionsByMonth.get(month) ?? [],
         investments: investmentsByMonth.get(month) ?? [],
         aportes: aportesByMonth.get(month) ?? [],
+        linked: linkedByMonth.get(month) ?? [],
       }),
     );
   }

@@ -265,6 +265,7 @@ export function makeMonthTrendItem(overrides: Record<string, unknown> = {}) {
     realizedExpenses: 1000,
     plannedIncome: 3000,
     realizedIncome: 2000,
+    movedToSavings: 0,
     ...overrides,
   };
 }

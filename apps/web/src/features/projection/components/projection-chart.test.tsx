@@ -69,7 +69,9 @@ const march: ProjectionMonth = {
   expenses: 5000,
   wishlist: 500,
   contingency: 900,
+  movedToSavings: 0,
   net: 2600,
+  incomeMissing: false,
   cumulative: 12600,
   cumulativeWithYield: 12650,
 };
@@ -80,6 +82,8 @@ const april: ProjectionMonth = {
   expenses: 5100,
   wishlist: 0,
   contingency: 910,
+  movedToSavings: 0,
+  incomeMissing: false,
   net: 3090,
   cumulative: 15690,
   cumulativeWithYield: 15788,

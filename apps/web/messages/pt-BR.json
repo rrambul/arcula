@@ -901,7 +901,7 @@
     "formMovementIsPlanned": "Ainda não aconteceu (planejada)",
     "investedByMonthEnd": "Investido até o fim do mês",
     "cdiFootnote": "Posições no CDI em 12 meses: {total} ({yield})",
-    "cdiFootnoteNone": "Nenhuma posição está atrelada ao CDI, então não há projeção de 12 meses pelo CDI.",
+    "cdiFootnoteNone": "Nenhuma posição está atrelada ao CDI, então não há projeção de 12 meses pelo CDI. Defina um indexador numa posição para projetar o rendimento.",
     "cdiFootnoteLabel": "Projeção pelo CDI",
     "cdiFootnoteHint": "Quanto as posições ativas atreladas ao CDI teriam em 12 meses, cada uma no seu % do CDI atual ({rate} ao ano). Ações, FIIs, cripto e outras posições sem indexador CDI ficam de fora. É uma referência, não uma previsão.",
     "summaryError": "Não foi possível carregar os números de {month}.",
@@ -939,7 +939,9 @@
     "noPlannedIn": "Nada planejado para {month}",
     "addPlanned": "Planejar um investimento",
     "formMoreDetails": "Mais detalhes (opcional)",
-    "plannedStatusHint": "Confirme quando o dinheiro for investido."
+    "plannedStatusHint": "Confirme quando o dinheiro for investido.",
+    "setBenchmark": "Defina um indexador para projetar o rendimento",
+    "formTreasuryHint": "O Tesouro Selic acompanha o CDI, então o indexador começa em 100% do CDI. Para Tesouro IPCA+ ou Prefixado, troque em Mais detalhes."
   },
   "projection": {
     "title": "Projeção",
@@ -966,7 +968,7 @@
     "legendNoYield": "Sem rendimento",
     "legendWithYield": "Com rendimento CDI",
     "legendGoals": "Metas",
-    "assumptions": "Começa pelo valor inicial que você informar (zero por padrão; ele também rende) e soma, a cada mês, a renda esperada menos gastos, a lista de desejos de curto prazo (itens de longo prazo não entram) e uma margem para imprevistos (uma % da renda que você escolhe). Usa seus lançamentos planejados e recorrentes e não inclui eventos ainda não registrados. A linha das metas é o que ainda falta para elas: cada meta menos o que você já guardou nela, então deixe esse dinheiro fora do valor inicial. A taxa do CDI é uma estimativa fixa, não a taxa de hoje.",
+    "assumptions": "Começa pelo valor inicial que você informar (zero por padrão; ele também rende) e soma, a cada mês, a renda esperada menos gastos, a lista de desejos de curto prazo (itens de longo prazo não entram) e uma margem para imprevistos (uma % da renda que você escolhe). O dinheiro posto em investimentos e metas continua no total: sai da sua conta, mas segue guardado. Usa seus lançamentos planejados e recorrentes e não inclui eventos ainda não registrados. Um mês sem renda lançada conta só o que sai, então a projeção avisa que está incompleta. A linha das metas é o que ainda falta para elas: cada meta menos o que você já guardou nela, então deixe esse dinheiro fora do valor inicial. A taxa do CDI é uma estimativa fixa, não a taxa de hoje, e um total abaixo de zero não rende.",
     "withYield": "Com rendimento do CDI",
     "yieldGain": "{amount} com o CDI estimado em {rate} a.a.",
     "shortOfGoals": "Faltam para as metas",
@@ -982,7 +984,14 @@
     "emptyDescription": "A projeção soma a renda e os gastos planejados dos próximos meses. Lance sua renda e suas contas fixas, e crie metas para comparar.",
     "emptyIncome": "Lançar renda",
     "emptyBills": "Lançar contas fixas",
-    "emptyGoals": "Criar uma meta"
+    "emptyGoals": "Criar uma meta",
+    "tableIncomeMissing": "Não prevista",
+    "tableNote": "A sobra é o saldo do mês, como no <link>painel</link>. O dinheiro posto em investimentos e metas sai desse saldo, mas continua no seu acumulado.",
+    "netMovedIn": "{amount} para investimentos e metas",
+    "netMovedOut": "{amount} de volta de investimentos e metas",
+    "heroIncomplete": "Incompleta: alguns meses não têm renda prevista, então ainda não dá para saber se você chega às metas.",
+    "missingDetail": "Até lá, esses meses contam só o que sai, e a projeção fica incompleta.",
+    "yieldPaused": "Sem rendimento enquanto abaixo de zero."
   },
   "wishlist": {
     "title": "Lista de desejos",
@@ -1353,8 +1362,8 @@
     "target": "Meta",
     "actual": "Real",
     "ofIncome": "% da receita",
-    "remainingLeft": "Resta {amount}",
-    "remainingOver": "{amount} acima",
+    "remainingLeft": "{amount} da meta sem uso",
+    "remainingOver": "{amount} acima da meta",
     "remainingToGo": "Faltam {amount}",
     "targetReached": "Meta atingida",
     "overIncomeWarning": "Seus orçamentos somam mais que a renda do mês de {income} — {amount} acima.",
@@ -1371,7 +1380,7 @@
     "formDefaultMonthlyTarget": "Meta mensal padrão",
     "statBudgeted": "Orçamento de gastos",
     "statSpent": "Gasto",
-    "statRemaining": "Livre para gastar",
+    "statRemaining": "Meta sem uso",
     "statSaved": "Guardado e investido",
     "statSavedOf": "Meta: {amount}",
     "formTargetMode": "Como a meta é definida",
@@ -1404,7 +1413,10 @@
     "loadError": "Não foi possível carregar seus orçamentos.",
     "summaryError": "Não foi possível carregar os gastos de {month}.",
     "actualUnknown": "Gasto indisponível",
-    "outsideBudgetsLabel": "Fora dos orçamentos"
+    "outsideBudgetsLabel": "Fora dos orçamentos",
+    "planGap": "Seus orçamentos têm {unused} da meta sem uso, mas o plano do mês só deixa {available} para gastar.",
+    "planGapShort": "Seus orçamentos têm {unused} da meta sem uso, mas já faltam {short} no plano do mês.",
+    "planGapLink": "Ver o detalhamento"
   },
   "chat": {
     "title": "Assistente de IA",
@@ -1513,7 +1525,10 @@
     "parcelas": "{count, plural, one {# parcela} other {# parcelas}}",
     "empty": "Nada comprometido ainda — sem parcelas ou contas recorrentes nos próximos {n} meses.",
     "error": "Não foi possível carregar seus compromissos agora.",
-    "thresholds": "Até {healthy}: folgado · a partir de {tight}: apertado"
+    "thresholds": "Até {healthy}: folgado · a partir de {tight}: apertado",
+    "committedShareWithIncome": "Comprometido {count, plural, one {no # mês} other {nos # meses}} com renda prevista",
+    "noIncomeMonth": "sem renda prevista",
+    "missingDetail": "Até lá, esses meses ficam fora da porcentagem."
   },
   "allowance": {
     "title": "Ainda posso gastar",
@@ -1556,7 +1571,8 @@
     "endDayHint": "Até que dia o dinheiro precisa durar, por exemplo a véspera do seu pagamento. Muda o valor por dia; o total continua o mesmo.",
     "marginHint": "Separa uma parte da renda como folga para imprevistos antes de calcular quanto ainda dá para gastar.",
     "wishlistFits": "Depois dos desejos do mês ({planned}), sobram {leftover}.",
-    "wishlistShort": "Os desejos do mês ({planned}) passam {amount} do que você ainda pode gastar."
+    "wishlistShort": "Os desejos do mês ({planned}) passam {amount} do que você ainda pode gastar.",
+    "rowShort": "faltam {amount}"
   },
   "anomalies": {
     "title": "Detecção de anomalias",
@@ -1907,5 +1923,10 @@
     "noticeRemote": "O modelo roda em {endpoint}, fora deste servidor. Seus dados são enviados para lá a cada pedido à IA.",
     "noticeAdmin": "Quem escolheu este provedor foi o administrador. Configurações > IA mostra isso a qualquer momento.",
     "noticeOk": "Entendi"
+  },
+  "missingIncome": {
+    "title": "Nenhuma renda prevista para {months}.",
+    "body": "Adicione seu salário como renda recorrente.",
+    "action": "Adicionar renda recorrente"
   }
 }

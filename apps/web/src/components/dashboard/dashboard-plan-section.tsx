@@ -5,6 +5,7 @@ import { IconTarget as Target } from "@tabler/icons-react";
 import type { BudgetGroup, MonthlySummary } from "@arcula/shared-types";
 import { BudgetGroupDashboardCard } from "@/features/budget-groups";
 import { IncomeCommitmentCard } from "@/features/commitments";
+import { useAllowance, useSafetyMargin } from "@/features/allowance";
 import { SectionHeading } from "./section-heading";
 import { PlannedVsRealizedCard } from "./planned-vs-realized-card";
 
@@ -25,6 +26,10 @@ export function DashboardPlanSection({
   hasBudgetGroups,
 }: Props) {
   const t = useTranslations("dashboard");
+  // The same query as the allowance card above (same key, no extra request):
+  // the budgets card compares its unused targets with what the plan leaves.
+  const [margin] = useSafetyMargin();
+  const { data: allowance } = useAllowance(month, margin);
   return (
     <section className="animate-fade-up space-y-4">
       <SectionHeading icon={Target} title={t("sectionPlan")} description={t("sectionPlanDesc")} />
@@ -49,6 +54,7 @@ export function DashboardPlanSection({
           data={summary.budgetGroupSummary}
           income={summary.totalIncome}
           groups={budgetGroups}
+          stillAvailable={allowance?.stillAvailable ?? null}
         />
       )}
     </section>
