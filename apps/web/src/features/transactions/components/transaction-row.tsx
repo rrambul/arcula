@@ -15,11 +15,10 @@ import { TransactionLinkedOpenLink } from "./transaction-linked-open-link";
 import { formatDayMonth } from "@/lib/month-label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RowActionsMenu } from "@/components/ui/row-actions-menu";
 import {
   IconCircleCheck as CheckCircle,
   IconCreditCard as CreditCardIcon,
-  IconPencil as Pencil,
-  IconTrash as Trash2,
 } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +42,6 @@ export function TransactionRow({
   onMarkDone: (tx: Transaction) => void;
 }) {
   const t = useTranslations("transactions");
-  const tc = useTranslations("common");
   const locale = useLocale();
   const markable = canMarkDone(tx);
   // A row an investment or a goal deposit wrote is changed where it came from.
@@ -111,28 +109,16 @@ export function TransactionRow({
           ) : (
             <span aria-hidden className={cn(ACTION_SIZE, "hidden sm:block")} />
           )}
-          {linked ? (
-            <TransactionLinkedOpenLink transaction={tx} />
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={ACTION_SIZE}
-              aria-label={`${tc("edit")}: ${tx.title}`}
-              onClick={() => onEdit(tx)}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
+          {/* Edit and delete sit in the row's menu; a linked row is changed
+              where it came from, so its link stays in view and the menu only
+              deletes. */}
+          {linked && <TransactionLinkedOpenLink transaction={tx} />}
+          <RowActionsMenu
+            title={tx.title}
+            onEdit={linked ? undefined : () => onEdit(tx)}
+            onDelete={() => onDelete(tx)}
             className={ACTION_SIZE}
-            aria-label={`${tc("delete")}: ${tx.title}`}
-            onClick={() => onDelete(tx)}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+          />
         </div>
       </div>
     </div>

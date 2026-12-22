@@ -29,13 +29,27 @@ interface UiState {
     type?: TransactionType;
     prefill?: NewTransactionPrefill;
     openedOn?: string;
+    /**
+     * Opened by quick add: the form shows only amount, title, category and
+     * date, dated today, with the rest folded under "More details".
+     */
+    quick?: boolean;
   };
   /**
    * Without a type, opens on `pageTransactionType` (e.g. quick-add on the Income
    * tab). `prefill` starts the form with those values instead of blank ones.
    */
   openNewTransaction: (type?: TransactionType, prefill?: NewTransactionPrefill) => void;
+  /** Quick add (sidebar button, phone "+"): the short form, on the page's type. */
+  openQuickAdd: () => void;
   closeNewTransaction: () => void;
+  /**
+   * The global search dialog (mounted once in the dashboard layout, opened by
+   * the sidebar's search button and by ⌘K / Ctrl+K).
+   */
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+  toggleSearch: () => void;
   /** The type the current page is showing, if it has one (the Transactions tab). */
   pageTransactionType?: TransactionType;
   setPageTransactionType: (type: TransactionType | undefined) => void;
@@ -48,6 +62,11 @@ interface UiState {
    */
   reviewRequest: { count: number; mode: ReviewRequestMode };
   requestMonthlyReview: (mode?: ReviewRequestMode) => void;
+}
+
+/** The path a dialog opened on (none during a server render). */
+function currentPath(): string | undefined {
+  return typeof window === "undefined" ? undefined : window.location.pathname;
 }
 
 /**
@@ -63,10 +82,22 @@ export const useUiStore = create<UiState>()((set) => ({
         open: true,
         type: type ?? s.pageTransactionType,
         prefill,
-        openedOn: typeof window === "undefined" ? undefined : window.location.pathname,
+        openedOn: currentPath(),
+      },
+    })),
+  openQuickAdd: () =>
+    set((s) => ({
+      newTransaction: {
+        open: true,
+        type: s.pageTransactionType,
+        openedOn: currentPath(),
+        quick: true,
       },
     })),
   closeNewTransaction: () => set((s) => ({ newTransaction: { ...s.newTransaction, open: false } })),
+  searchOpen: false,
+  setSearchOpen: (open) => set({ searchOpen: open }),
+  toggleSearch: () => set((s) => ({ searchOpen: !s.searchOpen })),
   pageTransactionType: undefined,
   setPageTransactionType: (type) => set({ pageTransactionType: type }),
   reviewRequest: { count: 0, mode: "missing" },

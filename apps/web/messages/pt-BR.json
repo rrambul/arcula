@@ -79,12 +79,13 @@
     "undo": "Desfazer",
     "generatedAt": "Gerado em {date}",
     "aiGenerating": "Gerando… leva alguns segundos.",
-    "aiUnavailable": "A IA está indisponível no momento. Tente mais tarde."
+    "aiUnavailable": "A IA está indisponível no momento. Tente mais tarde.",
+    "actionsFor": "Mais ações para {title}"
   },
   "metadata": {
     "title": "Finanças Pessoais",
     "description": "Acompanhe gastos, receitas, cartões de crédito e investimentos",
-    "appTitle": "Arcula — Suas finanças, com um copiloto de IA",
+    "appTitle": "Arcula — Finanças pessoais, sem planilha",
     "appDescription": "Controle gastos, receitas, cartões, parcelas, investimentos e metas — com um copiloto de IA. Finanças pessoais bonitas e tranquilas, feitas para o Brasil."
   },
   "nav": {
@@ -435,7 +436,9 @@
     "installmentTag": "Parcelamento",
     "openInstallment": "{title}: abrir em Parcelas",
     "filters": "Filtros",
-    "filtersCount": "Filtros ({count})"
+    "filtersCount": "Filtros ({count})",
+    "moreDetails": "Mais detalhes",
+    "fewerDetails": "Menos detalhes"
   },
   "creditCards": {
     "title": "Cartões de crédito",

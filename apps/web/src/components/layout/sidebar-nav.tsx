@@ -6,7 +6,7 @@ import { type Icon, IconPlus as Plus } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { GlobalSearch } from "./global-search";
+import { GlobalSearchTrigger } from "./global-search-trigger";
 import { SidebarNavLink } from "./sidebar-nav-link";
 
 export interface NavItem {
@@ -47,7 +47,7 @@ export function SidebarNav({ groups, pathname, showLabels, onQuickAdd }: Sidebar
     <>
       {showLabels && (
         <div className="p-2">
-          <GlobalSearch />
+          <GlobalSearchTrigger />
         </div>
       )}
       <div className="px-2 pt-2">

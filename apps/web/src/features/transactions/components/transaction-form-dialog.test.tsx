@@ -166,6 +166,7 @@ describe("TransactionFormDialog submission", () => {
     await user.type(screen.getByLabelText("Date"), "2026-07-15");
   }
 
+  // The date typed is past, so the status the form starts with is paid.
   it("creates with the typed fields, split tags and a null recurrence while repeat is off", async () => {
     const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
@@ -177,7 +178,7 @@ describe("TransactionFormDialog submission", () => {
       title: "Supermarket",
       amount: 43,
       type: "EXPENSE",
-      status: "PLANNED",
+      status: "PAID",
       categoryId: catId,
       date: new Date("2026-07-15"),
       description: null,
@@ -330,18 +331,31 @@ describe("TransactionFormDialog submission", () => {
     expect(update.mutate.mock.calls[0]![0].data).toMatchObject({ recurrenceFrequency: null });
   });
 
-  it("offers only the statuses the type can have, and moves a done status across", async () => {
+  it("offers only the statuses the type can have, never overdue, and moves a done status across", async () => {
     const user = userEvent.setup();
     render(<TransactionFormDialog open onOpenChange={vi.fn()} />);
     const status = screen.getByLabelText<HTMLSelectElement>("Status");
     const options = () => Array.from(status.options).map((o) => o.value);
 
-    expect(options()).toEqual(["PLANNED", "PAID", "OVERDUE"]);
+    expect(options()).toEqual(["PLANNED", "PAID"]);
     await user.selectOptions(status, "PAID");
 
     await user.click(screen.getByRole("radio", { name: "Income" }));
-    expect(options()).toEqual(["PLANNED", "RECEIVED", "OVERDUE"]);
+    expect(options()).toEqual(["PLANNED", "RECEIVED"]);
     expect(status.value).toBe("RECEIVED");
+  });
+
+  it("still shows overdue on a row that already is", () => {
+    render(
+      <TransactionFormDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={makeTransaction({ categoryId: catId, status: "OVERDUE" as never })}
+      />,
+    );
+    const status = screen.getByLabelText<HTMLSelectElement>("Status");
+    expect(Array.from(status.options).map((o) => o.value)).toEqual(["PLANNED", "PAID", "OVERDUE"]);
+    expect(status.value).toBe("OVERDUE");
   });
 
   it("puts a purchase on the card picked", async () => {

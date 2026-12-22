@@ -10,11 +10,8 @@ import { TransactionLinkedOpenLink } from "./transaction-linked-open-link";
 import { formatDayMonth } from "@/lib/month-label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  IconCircleCheck as CheckCircle,
-  IconPencil as Pencil,
-  IconTrash as Trash2,
-} from "@tabler/icons-react";
+import { RowActionsMenu } from "@/components/ui/row-actions-menu";
+import { IconCircleCheck as CheckCircle } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 
 export type TransactionStatusVariant =
@@ -44,7 +41,6 @@ export function TransactionTableRow({
   onMarkDone,
 }: TransactionTableRowProps) {
   const t = useTranslations("transactions");
-  const tc = useTranslations("common");
   const locale = useLocale();
   const markable = canMarkDone(tx);
   const income = tx.type === TransactionType.RECEIVABLE;
@@ -115,28 +111,15 @@ export function TransactionTableRow({
               <CheckCircle className="h-3.5 w-3.5" />
             </Button>
           )}
-          {linked ? (
+          {linked && (
             <TransactionLinkedOpenLink transaction={tx} className="sm:h-7 sm:whitespace-nowrap" />
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 sm:h-7 sm:w-7"
-              aria-label={`${tc("edit")}: ${tx.title}`}
-              onClick={() => onEdit(tx)}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-11 w-11 text-destructive sm:h-7 sm:w-7"
-            aria-label={`${tc("delete")}: ${tx.title}`}
-            onClick={() => onDelete(tx)}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <RowActionsMenu
+            title={tx.title}
+            onEdit={linked ? undefined : () => onEdit(tx)}
+            onDelete={() => onDelete(tx)}
+            className="sm:h-7 sm:w-7"
+          />
         </div>
       </td>
     </tr>

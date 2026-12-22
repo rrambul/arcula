@@ -3,14 +3,13 @@
 import { useTranslations } from "next-intl";
 import type { Category } from "@arcula/shared-types";
 import { isSystemCategory, resolveCategoryIcon } from "@arcula/shared-utils";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { IconPencil as Pencil, IconTrash as Trash2 } from "@tabler/icons-react";
+import { RowActionsMenu } from "@/components/ui/row-actions-menu";
 
 /**
  * One category: its icon, name, the budget it feeds (an expense category with
  * none says so), an "Automatic" badge on the ones the app made for investments
- * and goal deposits, then edit and delete.
+ * and goal deposits, then its menu (edit, delete).
  */
 export function CategoryRow({
   category,
@@ -28,7 +27,6 @@ export function CategoryRow({
   onDelete: () => void;
 }) {
   const t = useTranslations("categories");
-  const tc = useTranslations("common");
   const icon = resolveCategoryIcon(category.icon);
   const system = isSystemCategory(category);
   // An automatic category's money is counted by the investment and goal
@@ -81,26 +79,7 @@ export function CategoryRow({
           )}
         </div>
       </div>
-      <div className="flex shrink-0 gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 sm:h-8 sm:w-8"
-          aria-label={`${tc("edit")}: ${category.name}`}
-          onClick={onEdit}
-        >
-          <Pencil aria-hidden className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 text-muted-foreground hover:text-destructive focus-visible:text-destructive sm:h-8 sm:w-8"
-          aria-label={`${tc("delete")}: ${category.name}`}
-          onClick={onDelete}
-        >
-          <Trash2 aria-hidden className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      <RowActionsMenu title={category.name} onEdit={onEdit} onDelete={onDelete} />
     </li>
   );
 }

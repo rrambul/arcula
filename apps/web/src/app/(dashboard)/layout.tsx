@@ -1,6 +1,7 @@
 "use client";
 
 import { Sidebar } from "@/components/layout/sidebar";
+import { GlobalSearch } from "@/components/layout/global-search";
 import { CurrencyProvider } from "@/components/providers/currency-provider";
 import { OnboardingGate } from "@/features/onboarding";
 import { GuideDeepLink, TourProvider } from "@/features/guides";
@@ -41,6 +42,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </OnboardingGate>
           </CurrencyProvider>
         </main>
+        {/* One search dialog and one ⌘K listener for the whole app. */}
+        <GlobalSearch />
         <Pwa />
         <AiDataNotice />
         <GuideDeepLink />

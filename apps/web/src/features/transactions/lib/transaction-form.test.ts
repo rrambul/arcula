@@ -4,12 +4,20 @@ import { makeTransaction } from "@/test-utils";
 import {
   MAX_RECEIPT_BYTES,
   buildTransactionPayload,
+  categoryToPrefill,
   checkReceiptFile,
   defaultFormDate,
+  defaultStatus,
   emptyFormValues,
+  formStatusOptions,
+  parseLastCategories,
   receiptFoundAnything,
+  rememberCategory,
   transactionToFormValues,
 } from "./transaction-form";
+
+// Mid-afternoon local time, so the local day and the UTC day agree.
+const NOW = new Date(2026, 5, 10, 15, 0);
 
 describe("checkReceiptFile", () => {
   it("accepts a supported image within the limit and keeps its media type", () => {
@@ -91,9 +99,114 @@ describe("defaultFormDate", () => {
   });
 });
 
+describe("defaultStatus", () => {
+  it("marks an expense dated today or earlier as paid", () => {
+    expect(defaultStatus(TransactionType.EXPENSE, new Date("2026-06-10"), NOW)).toBe(
+      TransactionStatus.PAID,
+    );
+    expect(defaultStatus(TransactionType.EXPENSE, new Date("2026-05-31"), NOW)).toBe(
+      TransactionStatus.PAID,
+    );
+  });
+
+  it("marks income dated today or earlier as received", () => {
+    expect(defaultStatus(TransactionType.RECEIVABLE, new Date("2026-06-10"), NOW)).toBe(
+      TransactionStatus.RECEIVED,
+    );
+  });
+
+  it("keeps a later date planned, for either type", () => {
+    expect(defaultStatus(TransactionType.EXPENSE, new Date("2026-06-11"), NOW)).toBe(
+      TransactionStatus.PLANNED,
+    );
+    expect(defaultStatus(TransactionType.RECEIVABLE, new Date("2026-07-01"), NOW)).toBe(
+      TransactionStatus.PLANNED,
+    );
+  });
+
+  it("compares with the local day, not the UTC one", () => {
+    // 23:30 on the 10th in Brazil is already the 11th in UTC; the 11th is still tomorrow.
+    const lateEvening = new Date(2026, 5, 10, 23, 30);
+    expect(defaultStatus(TransactionType.EXPENSE, new Date("2026-06-11"), lateEvening)).toBe(
+      TransactionStatus.PLANNED,
+    );
+  });
+
+  it("keeps an invalid date planned", () => {
+    expect(defaultStatus(TransactionType.EXPENSE, new Date(Number.NaN), NOW)).toBe(
+      TransactionStatus.PLANNED,
+    );
+  });
+});
+
+describe("formStatusOptions", () => {
+  it("offers planned and the type's done status, never overdue", () => {
+    expect(formStatusOptions(TransactionType.EXPENSE)).toEqual([
+      TransactionStatus.PLANNED,
+      TransactionStatus.PAID,
+    ]);
+    expect(formStatusOptions(TransactionType.RECEIVABLE, TransactionStatus.PLANNED)).toEqual([
+      TransactionStatus.PLANNED,
+      TransactionStatus.RECEIVED,
+    ]);
+  });
+
+  it("keeps overdue for a row that already is", () => {
+    expect(formStatusOptions(TransactionType.EXPENSE, TransactionStatus.OVERDUE)).toEqual([
+      TransactionStatus.PLANNED,
+      TransactionStatus.PAID,
+      TransactionStatus.OVERDUE,
+    ]);
+  });
+});
+
+describe("last categories", () => {
+  const food = "11111111-1111-1111-1111-111111111111";
+  const salary = "22222222-2222-2222-2222-222222222222";
+
+  it("parses stored ids per type and drops anything else", () => {
+    expect(parseLastCategories(JSON.stringify({ EXPENSE: food, RECEIVABLE: salary }))).toEqual({
+      EXPENSE: food,
+      RECEIVABLE: salary,
+    });
+    expect(
+      parseLastCategories(JSON.stringify({ EXPENSE: food, OTHER: "x", RECEIVABLE: 3 })),
+    ).toEqual({ EXPENSE: food });
+  });
+
+  it("rejects what is not an object of ids", () => {
+    expect(parseLastCategories("not json")).toBeUndefined();
+    expect(parseLastCategories("null")).toBeUndefined();
+    expect(parseLastCategories("[]")).toBeUndefined();
+    expect(parseLastCategories('"food"')).toBeUndefined();
+  });
+
+  it("remembers a category per type without touching the other", () => {
+    expect(rememberCategory({ RECEIVABLE: salary }, TransactionType.EXPENSE, food)).toEqual({
+      EXPENSE: food,
+      RECEIVABLE: salary,
+    });
+  });
+
+  it("prefills the last category of the type while it still exists", () => {
+    const last = { EXPENSE: food };
+    expect(categoryToPrefill(last, TransactionType.EXPENSE, [{ id: food }], "")).toBe(food);
+    // Deleted since, or never used for this type: nothing to prefill.
+    expect(categoryToPrefill(last, TransactionType.EXPENSE, [{ id: salary }], "")).toBeNull();
+    expect(categoryToPrefill(last, TransactionType.RECEIVABLE, [{ id: food }], "")).toBeNull();
+  });
+
+  it("leaves a category of the type already chosen, but replaces one of the other type", () => {
+    const last = { RECEIVABLE: salary };
+    const income = [{ id: salary }, { id: "other-income" }];
+    expect(categoryToPrefill(last, TransactionType.RECEIVABLE, income, "other-income")).toBeNull();
+    expect(categoryToPrefill(last, TransactionType.RECEIVABLE, income, food)).toBe(salary);
+  });
+});
+
 describe("emptyFormValues", () => {
-  it("defaults to a planned expense on the given date", () => {
-    const values = emptyFormValues(undefined, "2026-06-01");
+  it("defaults to an expense on the given date, planned when the date is later", () => {
+    const values = emptyFormValues(undefined, "2026-06-11", undefined, NOW);
     expect(values).toMatchObject({
       title: "",
       type: TransactionType.EXPENSE,
@@ -101,9 +214,24 @@ describe("emptyFormValues", () => {
       categoryId: "",
       recurrenceFrequency: null,
     });
-    expect(values.date).toEqual(new Date("2026-06-01"));
+    expect(values.date).toEqual(new Date("2026-06-11"));
     // Blank, not a 0 to delete first.
     expect(values.amount).toBeNaN();
+  });
+
+  it("starts done when the date is today or earlier", () => {
+    expect(emptyFormValues(undefined, "2026-06-10", undefined, NOW).status).toBe(
+      TransactionStatus.PAID,
+    );
+    expect(emptyFormValues(TransactionType.RECEIVABLE, "2026-06-01", undefined, NOW).status).toBe(
+      TransactionStatus.RECEIVED,
+    );
+  });
+
+  it("follows the prefill's date when it has no status", () => {
+    expect(emptyFormValues(undefined, "2026-06-01", { date: "2026-08-01" }, NOW).status).toBe(
+      TransactionStatus.PLANNED,
+    );
   });
 
   it("uses the given type", () => {
@@ -112,13 +240,18 @@ describe("emptyFormValues", () => {
     );
   });
 
-  it("starts from a prefill: title, amount, day and status", () => {
-    const values = emptyFormValues(undefined, "2026-06-01", {
-      title: "New phone",
-      amount: 2300,
-      date: "2026-12-15",
-      status: TransactionStatus.PAID,
-    });
+  it("starts from a prefill: title, amount, day and status, whatever the date", () => {
+    const values = emptyFormValues(
+      undefined,
+      "2026-06-01",
+      {
+        title: "New phone",
+        amount: 2300,
+        date: "2026-12-15",
+        status: TransactionStatus.PAID,
+      },
+      NOW,
+    );
     expect(values).toMatchObject({
       title: "New phone",
       amount: 2300,

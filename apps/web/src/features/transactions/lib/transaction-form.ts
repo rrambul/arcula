@@ -4,7 +4,8 @@ import type { CreateTransactionInput } from "@arcula/shared-validators";
 import { parseTags } from "@arcula/shared-utils";
 import type { ReceiptMediaType } from "../api/use-scan-receipt";
 import type { NewTransactionPrefill } from "@/lib/stores/ui-store";
-import { localDay } from "@/lib/date-input";
+import { localDay, toDateInputValue } from "@/lib/date-input";
+import { getDoneStatus } from "./transactions";
 
 /** Pure helpers behind the transaction form dialog (receipt checks, form values, submit payload). */
 
@@ -64,23 +65,102 @@ export function defaultFormDate(defaultMonth: string | undefined, now: Date = ne
 }
 
 /**
+ * The status a new transaction starts with, until the user picks one: money
+ * that moved today or earlier is done (an expense paid, income received), a
+ * later date is still planned. Recording today's coffee as planned would leave
+ * it to turn overdue on its own. An invalid date stays planned.
+ */
+export function defaultStatus(
+  type: TransactionType,
+  date: Date,
+  now: Date = new Date(),
+): TransactionStatus {
+  const day = toDateInputValue(date);
+  if (!day) return TransactionStatus.PLANNED;
+  return day <= localDay(now) ? getDoneStatus(type) : TransactionStatus.PLANNED;
+}
+
+/**
+ * The statuses the form offers for a type: planned, or done (paid for an
+ * expense, received for income). Overdue is never picked by hand: it follows
+ * from an unpaid row whose date has passed. A row that is already overdue
+ * keeps it as an option, so its select still shows what it is.
+ */
+export function formStatusOptions(
+  type: TransactionType,
+  current?: TransactionStatus,
+): TransactionStatus[] {
+  const options = [TransactionStatus.PLANNED, getDoneStatus(type)];
+  return current === TransactionStatus.OVERDUE ? [...options, TransactionStatus.OVERDUE] : options;
+}
+
+/** The category last used for a new transaction of each type, per browser. */
+export type LastCategories = Partial<Record<TransactionType, string>>;
+
+/** Reads the stored last categories; anything but an object of ids is rejected. */
+export function parseLastCategories(raw: string): LastCategories | undefined {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+    const out: LastCategories = {};
+    for (const type of Object.values(TransactionType)) {
+      const id = (value as Record<string, unknown>)[type];
+      if (typeof id === "string" && id) out[type] = id;
+    }
+    return out;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The last categories after a transaction of `type` was saved in `categoryId`. */
+export function rememberCategory(
+  last: LastCategories,
+  type: TransactionType,
+  categoryId: string,
+): LastCategories {
+  return { ...last, [type]: categoryId };
+}
+
+/**
+ * The category a new transaction should start on, or null to leave the field
+ * as it is. A category of the form's type already chosen stays; otherwise the
+ * one last used for the type, while it still exists.
+ */
+export function categoryToPrefill(
+  last: LastCategories,
+  type: TransactionType,
+  /** The categories of the form's type. */
+  categories: ReadonlyArray<{ id: string }>,
+  current: string,
+): string | null {
+  if (current && categories.some((c) => c.id === current)) return null;
+  const id = last[type];
+  return id && categories.some((c) => c.id === id) ? id : null;
+}
+
+/**
  * Form values for a new transaction. A prefill (a wishlist item just bought)
  * starts it with that title, amount, day and status instead of blank ones;
  * `recurring` starts it as a monthly series (the dialog opens its switch too).
  * Without one the amount starts empty (NaN, which the money field shows as
- * blank and the schema answers with "enter an amount"), not as a 0 to delete.
+ * blank and the schema answers with "enter an amount"), not as a 0 to delete,
+ * and the status follows the date (see `defaultStatus`).
  */
 export function emptyFormValues(
   defaultType: TransactionType | undefined,
   defaultDate: string,
   prefill?: NewTransactionPrefill,
+  now: Date = new Date(),
 ): CreateTransactionInput {
+  const type = defaultType ?? TransactionType.EXPENSE;
+  const date = new Date(prefill?.date ?? defaultDate);
   return {
     title: prefill?.title ?? "",
-    type: defaultType ?? TransactionType.EXPENSE,
-    status: prefill?.status ?? TransactionStatus.PLANNED,
+    type,
+    status: prefill?.status ?? defaultStatus(type, date, now),
     amount: prefill?.amount ?? Number.NaN,
-    date: new Date(prefill?.date ?? defaultDate),
+    date,
     categoryId: "",
     description: null,
     creditCardId: null,

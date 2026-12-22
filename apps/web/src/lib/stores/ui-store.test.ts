@@ -48,6 +48,30 @@ describe("ui store", () => {
     expect(useUiStore.getState().newTransaction.prefill).toBeUndefined();
   });
 
+  it("opens quick add on the page's type, flagged quick, and a plain open drops the flag", () => {
+    useUiStore.getState().setPageTransactionType(TransactionType.RECEIVABLE);
+    useUiStore.getState().openQuickAdd();
+    expect(useUiStore.getState().newTransaction).toEqual({
+      open: true,
+      type: TransactionType.RECEIVABLE,
+      openedOn: window.location.pathname,
+      quick: true,
+    });
+
+    useUiStore.getState().openNewTransaction();
+    expect(useUiStore.getState().newTransaction.quick).toBeUndefined();
+  });
+
+  it("opens, closes and toggles the search dialog", () => {
+    expect(useUiStore.getState().searchOpen).toBe(false);
+    useUiStore.getState().toggleSearch();
+    expect(useUiStore.getState().searchOpen).toBe(true);
+    useUiStore.getState().toggleSearch();
+    expect(useUiStore.getState().searchOpen).toBe(false);
+    useUiStore.getState().setSearchOpen(true);
+    expect(useUiStore.getState().searchOpen).toBe(true);
+  });
+
   it("counts monthly review requests and keeps the last one's mode", () => {
     useUiStore.getState().requestMonthlyReview();
     expect(useUiStore.getState().reviewRequest).toEqual({ count: 1, mode: "missing" });

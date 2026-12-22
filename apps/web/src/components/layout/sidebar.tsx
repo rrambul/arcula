@@ -74,7 +74,7 @@ export const navGroups: NavGroup[] = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const openNewTransaction = useUiStore((s) => s.openNewTransaction);
+  const openQuickAdd = useUiStore((s) => s.openQuickAdd);
   const queryClient = useQueryClient();
   const t = useTranslations("nav");
   const { hasUnseen } = useUnseenChangelog();
@@ -107,10 +107,10 @@ export function Sidebar() {
 
   const handleLogout = () => signOutAndLeave(queryClient);
 
-  // Open the new-transaction form over the current page (it lives in the layout).
+  // Open the short new-transaction form over the current page (it lives in the layout).
   const handleQuickAdd = () => {
     setMobileOpen(false);
-    openNewTransaction();
+    openQuickAdd();
   };
 
   const showLabels = !collapsed || mobileOpen;

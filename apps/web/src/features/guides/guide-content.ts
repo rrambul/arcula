@@ -144,7 +144,7 @@ export const GUIDES: Record<string, GuideEntry> = {
       keyActions: [
         "Add a transaction with the button in the top right (on a phone, the + in the bottom bar).",
         "Choose expense or income first, then pick a category and, for a card purchase, the card.",
-        "Set its status: planned, paid, or received.",
+        "Its status follows the date: paid (or received) for today or earlier, planned for a later day. Change it, the card, tags or repeat under “More details”.",
         "Make it recurring to repeat it automatically each month.",
       ],
       tips: [
@@ -184,7 +184,7 @@ export const GUIDES: Record<string, GuideEntry> = {
       keyActions: [
         "Adicione uma transação no botão no canto superior direito (no celular, no + da barra de baixo).",
         "Escolha primeiro despesa ou receita, depois a categoria e, numa compra no cartão, o cartão.",
-        "Defina o status: planejada, paga ou recebida.",
+        "O status segue a data: paga (ou recebida) para hoje ou antes, planejada para um dia depois. Mude-o, o cartão, as tags ou a repetição em “Mais detalhes”.",
         "Marque como recorrente para repetir todo mês automaticamente.",
       ],
       tips: [

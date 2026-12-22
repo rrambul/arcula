@@ -79,12 +79,13 @@
     "undo": "Undo",
     "generatedAt": "Generated {date}",
     "aiGenerating": "Generating… this takes a few seconds.",
-    "aiUnavailable": "AI is unavailable right now. Try again later."
+    "aiUnavailable": "AI is unavailable right now. Try again later.",
+    "actionsFor": "More actions for {title}"
   },
   "metadata": {
     "title": "Personal Finances",
     "description": "Track spending, income, credit cards, and investments",
-    "appTitle": "Arcula — Personal finance, with an AI co-pilot",
+    "appTitle": "Arcula — Personal finance, without the spreadsheet",
     "appDescription": "Track spending, income, cards, installments, investments and goals with an AI co-pilot. Calm, beautiful personal finance, built for Brazil."
   },
   "nav": {
@@ -435,7 +436,9 @@
     "installmentTag": "Installment plan",
     "openInstallment": "{title}: open in Installments",
     "filters": "Filters",
-    "filtersCount": "Filters ({count})"
+    "filtersCount": "Filters ({count})",
+    "moreDetails": "More details",
+    "fewerDetails": "Fewer details"
   },
   "creditCards": {
     "title": "Credit cards",
