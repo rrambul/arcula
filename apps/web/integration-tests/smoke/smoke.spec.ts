@@ -83,6 +83,11 @@ test.describe("smoke", () => {
     await expect(page.getByRole("dialog")).toHaveCount(1);
   });
 
+  test("each page names itself in the tab title", async ({ page }) => {
+    await page.goto("/transactions");
+    await expect(page).toHaveTitle("Transactions · Arcula");
+  });
+
   test("settings say AI is off", async ({ page }) => {
     await page.goto("/settings");
     await expect(page.getByText(/AI features are off/i)).toBeVisible();
