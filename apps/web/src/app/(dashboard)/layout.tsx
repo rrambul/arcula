@@ -25,10 +25,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* A page marked `data-fill-height` (the chat) fills what is left of the
             screen instead of growing with its content; every other page stays
             in plain block flow. The bottom padding clears the phone nav, which
-            shows up to md. */}
+            shows up to md. Phones have no top bar (the drawer opens from the
+            bottom nav's "More"), so the top padding is only breathing room plus
+            the notch; it grows to clear the offline banner while that shows. */}
         <main
           id="main-content"
-          className="flex-1 overflow-x-hidden overflow-y-auto px-4 pb-20 pt-14 has-[[data-fill-height]]:flex has-[[data-fill-height]]:flex-col md:p-6"
+          className="flex-1 overflow-x-hidden overflow-y-auto px-4 pb-20 pt-[calc(1rem+env(safe-area-inset-top))] has-[[data-fill-height]]:flex has-[[data-fill-height]]:flex-col md:p-6 [body:has([data-offline-banner])_&]:pt-[calc(2.75rem+env(safe-area-inset-top))]"
         >
           <CurrencyProvider>
             <BetaNotice />

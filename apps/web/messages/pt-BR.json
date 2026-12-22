@@ -8,11 +8,13 @@
     "learnGroup": "Aprender / Ajuda",
     "learnEntry": "Aprender: {feature}",
     "replayTour": "Fazer o tour",
+    "tourShort": "Tour",
     "next": "Próximo",
     "back": "Voltar",
     "skip": "Pular",
     "done": "Concluir",
-    "step": "Passo {current} de {total}"
+    "step": "Passo {current} de {total}",
+    "dismissTour": "Ocultar o tour"
   },
   "pwa": {
     "title": "Instalar o Arcula",
@@ -1230,7 +1232,8 @@
     "languageEnglish": "English",
     "languagePortuguese": "Português (BR)",
     "featureTips": "Mostrar o ponto de novidade no botão de ajuda",
-    "featureTipsDescription": "Mostra um pontinho no botão de ajuda quando uma página tem um guia que você ainda não abriu.",
+    "featureTipsDescription": "Pequenas indicações nas páginas com guia: um pontinho no botão de ajuda até você abri-lo e um botão “Fazer o tour” onde a página tem um tour.",
+    "featureTours": "Mostrar tours guiados",
     "sections": {
       "profile": "Perfil",
       "language": "Idioma",
@@ -1263,7 +1266,10 @@
     "signOutDevice": "Desconectar",
     "signingOutDevice": "Desconectando…",
     "signOutDeviceLabel": "Desconectar {device}",
-    "deviceSignedOut": "Dispositivo desconectado"
+    "deviceSignedOut": "Dispositivo desconectado",
+    "signOutOtherDevices": "Sair de todos os outros dispositivos",
+    "otherDevicesSignedOut": "{count, plural, one {# outro dispositivo desconectado} other {# outros dispositivos desconectados}}",
+    "showAllDevices": "Mostrar os {count} dispositivos"
   },
   "googleDrive": {
     "title": "Google Drive",
@@ -1781,6 +1787,7 @@
   },
   "beta": {
     "notice": "O Arcula está em beta — você pode encontrar bugs ou coisas fora do lugar.",
+    "noticeShort": "O Arcula está em beta: pode haver algumas falhas.",
     "dismiss": "Dispensar"
   },
   "feedback": {

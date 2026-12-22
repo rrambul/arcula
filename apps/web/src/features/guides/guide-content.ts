@@ -458,37 +458,38 @@ export const GUIDES: Record<string, GuideEntry> = {
     en: {
       title: "Installments",
       purpose:
-        "Record a parcelado purchase once and Arcula spreads it into one monthly expense per parcela, so each month shows only what you actually owe that month.",
-      summary: "Record a parcelado purchase once; each month shows only that month's parcela.",
+        "Record an installment purchase (parcelado) once and Arcula spreads it into one monthly expense per installment, so each month shows only what you actually owe that month.",
+      summary:
+        "Record an installment purchase once; each month shows only that month's installment.",
       keyActions: [
-        "Add a purchase with its total, number of parcelas and first date.",
-        "Preview the per-parcela amount and last date before saving.",
+        "Add a purchase with its total, number of installments and first date.",
+        "Preview the amount per installment and the last date before saving.",
         "Optionally link it to a card and a goal, and pick a category.",
-        "Mark already-elapsed parcelas as paid for a backdated purchase.",
+        "Mark already-elapsed installments as paid for a backdated purchase.",
         "Switch to the Timeline view to see all active purchases month by month, with monthly totals and one-tap paid toggles (with undo).",
         "Switch to the Table view to compare purchases side by side — sort by total, remaining, next payment or completion date, with totals in the footer. The Month view lists one month's installments by card.",
         "Search by purchase name or card to narrow every view — the summary above stays whole-portfolio.",
-        "A late parcela gets an “Overdue” badge, and a line at the top says how many and how much; “Show” narrows every view to those purchases.",
+        "A late installment gets an “Overdue” badge, and a line at the top says how many and how much; “Show” narrows every view to those purchases.",
         "Hit “Only 2x+” to hide the one-off purchases and leave just what's actually split over months.",
         "Tick “I haven’t bought this yet” to plan a purchase you’re still weighing up, then confirm it once you actually buy.",
-        "Open a purchase's “⋯” menu, then “Manage installments”, to select parcelas and mark them paid, recategorize them, move them to another card or delete them together.",
+        "Open a purchase's “⋯” menu, then “Manage installments”, to select installments and mark them paid, recategorize them, move them to another card or delete them together.",
       ],
       tips: [
-        "Changing the number of parcelas or the start date rebuilds the unpaid ones — anything already paid stays exactly where it is.",
-        "Deleting parcelas re-derives the purchase’s total and length from the ones that are left.",
+        "Changing the number of installments or the start date rebuilds the unpaid ones — anything already paid stays exactly where it is.",
+        "Deleting installments re-derives the purchase’s total and length from the ones that are left.",
       ],
       faqs: [
         {
           q: "How does one purchase become monthly transactions?",
-          a: "Arcula divides the total by the number of parcelas and creates one child expense per month starting from the first date. Each parcela shows up as a normal transaction in its own month.",
+          a: "Arcula divides the total by the number of installments and creates one child expense per month starting from the first date. Each installment shows up as a normal transaction in its own month.",
         },
         {
-          q: "How do I edit or remove a parcela?",
-          a: "Editing the purchase updates its title, card, goal, category and notes across every parcela. For individual parcelas, open “Manage installments”, select the ones you want and apply the change — or delete them, which shortens the plan and lowers its total to match.",
+          q: "How do I edit or remove an installment?",
+          a: "Editing the purchase updates its title, card, goal, category and notes across every installment. For individual installments, open “Manage installments”, select the ones you want and apply the change — or delete them, which shortens the plan and lowers its total to match.",
         },
         {
           q: "What does a planned purchase do to my numbers?",
-          a: "Exactly what the real thing would. The parcelas are created the same way, so your month, your budgets and “still available” all answer “what happens if I buy this”. Nothing is ever marked paid until you confirm the purchase.",
+          a: "Exactly what the real thing would. The installments are created the same way, so your month, your budgets and “still available” all answer “what happens if I buy this”. Nothing is ever marked paid until you confirm the purchase.",
         },
       ],
       suggestedQuestions: [
@@ -907,7 +908,7 @@ export const GUIDES: Record<string, GuideEntry> = {
       ],
       tips: [
         "Likely duplicates are unchecked by default — scan them before importing.",
-        "A detected installment row can be expanded into its parcelas during review.",
+        "A detected installment row can be expanded into its installments during review.",
         "Picked a category for one Uber ride? “Apply to matching rows” gives it to every row with the same name.",
       ],
       faqs: [
@@ -923,7 +924,7 @@ export const GUIDES: Record<string, GuideEntry> = {
       suggestedQuestions: [
         "What does my bank CSV need to look like?",
         "Why are some rows marked as duplicates?",
-        "How do I import a parcelado purchase?",
+        "How do I import an installment purchase?",
       ],
     },
     pt: {

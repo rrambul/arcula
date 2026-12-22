@@ -14,8 +14,11 @@ import { FeedbackMenuItem } from "@/features/feedback";
 import { ThemeToggle } from "./theme-toggle";
 import { SidebarNavLink } from "./sidebar-nav-link";
 import { SidebarWhatsNewLink } from "./sidebar-whats-new-link";
+import type { NavGroup } from "./sidebar-nav";
 
 interface SidebarAccountMenuProps {
+  /** The Setup pages, listed in the fold above Settings. */
+  setupGroup: NavGroup;
   pathname: string;
   showLabels: boolean;
   open: boolean;
@@ -27,9 +30,11 @@ interface SidebarAccountMenuProps {
 
 /**
  * The foot of the sidebar: notifications, help and what's new always in view,
- * then the account row that folds settings, feedback, theme and sign out.
+ * then the account row that folds the setup pages, settings, feedback, theme
+ * and sign out.
  */
 export function SidebarAccountMenu({
+  setupGroup,
   pathname,
   showLabels,
   open,
@@ -42,7 +47,8 @@ export function SidebarAccountMenu({
   const userInitial = userName.charAt(0).toUpperCase();
 
   return (
-    <div className="border-t border-border p-2 space-y-1">
+    // Scrolls on its own only when an open fold no longer fits a short screen.
+    <div className="space-y-1 overflow-y-auto border-t border-border p-2">
       {/* Notifications, help and what's new stay out of the fold: a badge
           nobody can see is no badge, and help nobody can find is no help. The
           account row sits right above the fold it opens. */}
@@ -93,6 +99,21 @@ export function SidebarAccountMenu({
       </button>
       {open && (
         <div className="space-y-1">
+          {showLabels && (
+            <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              {t(setupGroup.labelKey)}
+            </p>
+          )}
+          {setupGroup.items.map((item) => (
+            <SidebarNavLink
+              key={item.href}
+              href={item.href}
+              icon={item.icon}
+              label={t(item.labelKey)}
+              active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
+              collapsed={!showLabels}
+            />
+          ))}
           <SidebarNavLink
             href="/settings"
             icon={Settings}

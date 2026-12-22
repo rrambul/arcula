@@ -12,9 +12,11 @@ const revoke = vi.hoisted(() => ({
   isPending: false,
   variables: undefined as string | undefined,
 }));
+const revokeOthers = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 vi.mock("../api/use-sessions", () => ({
   useSessions: vi.fn(),
   useRevokeSession: () => revoke,
+  useRevokeOtherSessions: () => revokeOthers,
 }));
 import { useSessions } from "../api/use-sessions";
 
@@ -34,6 +36,7 @@ const unknown = makeSession({
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(revoke, { isPending: false, variables: undefined });
+  revokeOthers.isPending = false;
   vi.mocked(useSessions).mockReturnValue(useQueryStub([unknown, phone, here]) as any);
 });
 
@@ -66,7 +69,60 @@ describe("SettingsDevicesSection", () => {
     render(<SettingsDevicesSection />);
     const [first] = screen.getAllByRole("listitem");
     expect(within(first!).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Sign out/ })).toHaveLength(2);
+    expect(
+      screen.getAllByRole("listitem").flatMap((li) => within(li).queryAllByRole("button")),
+    ).toHaveLength(2);
+  });
+
+  it("signs every other device out at once and says how many", async () => {
+    const user = userEvent.setup();
+    revokeOthers.mutate.mockImplementation((_v, opts: { onSuccess: () => void }) =>
+      opts.onSuccess(),
+    );
+    render(<SettingsDevicesSection />);
+    await user.click(screen.getByRole("button", { name: "Sign out all other devices" }));
+    expect(revokeOthers.mutate).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("2 other devices signed out");
+    revokeOthers.mutate.mockReset();
+  });
+
+  it("shows the bulk sign-out busy while it runs", () => {
+    revokeOthers.isPending = true;
+    render(<SettingsDevicesSection />);
+    expect(screen.getByRole("button", { name: "Signing out…" })).toBeDisabled();
+  });
+
+  it("offers no bulk sign-out with one other device or none", () => {
+    vi.mocked(useSessions).mockReturnValue(useQueryStub([here, phone]) as any);
+    const { unmount } = render(<SettingsDevicesSection />);
+    expect(
+      screen.queryByRole("button", { name: "Sign out all other devices" }),
+    ).not.toBeInTheDocument();
+    unmount();
+    vi.mocked(useSessions).mockReturnValue(useQueryStub([here]) as any);
+    render(<SettingsDevicesSection />);
+    expect(
+      screen.queryByRole("button", { name: "Sign out all other devices" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the first five devices, this one first, until Show all", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 19 }, (_, i) =>
+      makeSession({
+        id: `mac-${i}`,
+        lastActiveAt: new Date(Date.UTC(2026, 11, 1 + i)).toISOString(),
+      }),
+    );
+    vi.mocked(useSessions).mockReturnValue(useQueryStub([...many, here]) as any);
+    render(<SettingsDevicesSection />);
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(5);
+    expect(within(items[0]!).getByText("This device")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show all 20 devices" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
   });
 
   it("signs another device out and says so", async () => {

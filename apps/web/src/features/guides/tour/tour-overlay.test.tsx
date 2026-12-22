@@ -37,7 +37,7 @@ describe("TourOverlay mobile branch", () => {
     const dialog = screen.getByRole("dialog");
     // Bottom-sheet styling: pinned to the viewport bottom above the bottom-nav.
     expect(dialog).toHaveStyle({ position: "fixed", bottom: "80px" });
-    expect(screen.getByText("Add a parcelado purchase")).toBeInTheDocument();
+    expect(screen.getByText("Add an installment purchase")).toBeInTheDocument();
   });
 });
 
@@ -150,9 +150,13 @@ describe("TourOverlay keyboard + structure (desktop, no anchor)", () => {
     expect(h.onBack).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(h.onNext).toHaveBeenCalledTimes(1);
-    // Both the ghost "Skip tour" button and the X close share the label; either ends.
-    await user.click(screen.getAllByRole("button", { name: /skip tour/i })[0]!);
+    await user.click(screen.getByRole("button", { name: "Skip tour" }));
     expect(h.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a single Skip tour button", () => {
+    renderOverlay(0);
+    expect(screen.getAllByRole("button", { name: /skip/i })).toHaveLength(1);
   });
 
   it("ends the tour when the dimmed backdrop is clicked (no spotlight)", async () => {

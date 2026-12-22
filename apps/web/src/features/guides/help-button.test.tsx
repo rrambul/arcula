@@ -66,4 +66,15 @@ describe("HelpButton", () => {
     await user.click(button);
     expect(button.querySelector(".bg-primary")).not.toBeInTheDocument();
   });
+
+  it("offers the tour of a page that has one, next to its help, without starting it", () => {
+    render(<HelpButton guideKey="installments" />);
+    expect(screen.getByRole("button", { name: "Take the tour" })).toBeInTheDocument();
+    expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument();
+  });
+
+  it("offers no tour on a page without one", () => {
+    render(<HelpButton guideKey="transactions" />);
+    expect(screen.queryByRole("button", { name: "Take the tour" })).not.toBeInTheDocument();
+  });
 });

@@ -8,11 +8,13 @@
     "learnGroup": "Learn / Help",
     "learnEntry": "Learn: {feature}",
     "replayTour": "Take the tour",
+    "tourShort": "Tour",
     "next": "Next",
     "back": "Back",
     "skip": "Skip tour",
     "done": "Done",
-    "step": "Step {current} of {total}"
+    "step": "Step {current} of {total}",
+    "dismissTour": "Hide the tour"
   },
   "pwa": {
     "title": "Install Arcula",
@@ -1230,7 +1232,8 @@
     "languageEnglish": "English",
     "languagePortuguese": "Português (BR)",
     "featureTips": "Show the new-guide dot on the help button",
-    "featureTipsDescription": "Show a small dot on the help button when a page has a guide you haven’t opened yet.",
+    "featureTipsDescription": "Small pointers on pages with a guide: a dot on the help button until you open it, and a “Take the tour” button where a page has a tour.",
+    "featureTours": "Show feature tours",
     "sections": {
       "profile": "Profile",
       "language": "Language",
@@ -1263,7 +1266,10 @@
     "signOutDevice": "Sign out",
     "signingOutDevice": "Signing out…",
     "signOutDeviceLabel": "Sign out {device}",
-    "deviceSignedOut": "Device signed out"
+    "deviceSignedOut": "Device signed out",
+    "signOutOtherDevices": "Sign out all other devices",
+    "otherDevicesSignedOut": "{count, plural, one {# other device signed out} other {# other devices signed out}}",
+    "showAllDevices": "Show all {count} devices"
   },
   "googleDrive": {
     "title": "Google Drive",
@@ -1781,6 +1787,7 @@
   },
   "beta": {
     "notice": "Arcula is in beta — you may run into bugs or things that look out of place.",
+    "noticeShort": "Arcula is in beta: expect a few rough edges.",
     "dismiss": "Dismiss"
   },
   "feedback": {

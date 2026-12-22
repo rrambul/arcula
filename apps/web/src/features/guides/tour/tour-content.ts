@@ -45,13 +45,9 @@ export const TOURS: Record<string, TourDefinition> = {
         },
         {
           anchor: "import-analyze",
-          title: "Analyze the file",
-          body: "The AI reads each line of the file, suggests a category for it and flags likely duplicates. You review everything before anything touches your data.",
+          title: "Analyze, then review",
+          body: "The AI reads each line of the file, suggests a category for it and flags likely duplicates. The review step comes next: confirm or discard each line, set its category and type, and only then import. Nothing touches your data before that.",
           placement: "top",
-        },
-        {
-          title: "Review, then import",
-          body: "Next comes the review step (it needs your real rows to show). There you confirm or discard each line, set its category and type, and only then import — turning the rows into transactions.",
         },
       ],
     },
@@ -71,13 +67,9 @@ export const TOURS: Record<string, TourDefinition> = {
         },
         {
           anchor: "import-analyze",
-          title: "Analise o arquivo",
-          body: "A IA lê cada linha do arquivo, sugere uma categoria para ela e marca prováveis duplicatas. Você revisa tudo antes de qualquer coisa entrar nos seus dados.",
+          title: "Analise e revise",
+          body: "A IA lê cada linha do arquivo, sugere uma categoria para ela e marca prováveis duplicatas. Em seguida vem a revisão: confirme ou descarte cada linha, defina categoria e tipo, e só então importe. Nada entra nos seus dados antes disso.",
           placement: "top",
-        },
-        {
-          title: "Revise e importe",
-          body: "Em seguida vem a etapa de revisão (ela precisa das suas linhas reais para aparecer). Nela você confirma ou descarta cada linha, define categoria e tipo, e só então importa — transformando as linhas em transações.",
         },
       ],
     },
@@ -89,8 +81,8 @@ export const TOURS: Record<string, TourDefinition> = {
       steps: [
         {
           anchor: "installments-new",
-          title: "Add a parcelado purchase",
-          body: "Record a purchase split across months once. Set the total, the number of parcelas and the first date — Arcula does the rest.",
+          title: "Add an installment purchase",
+          body: "Record a purchase split across months once. Set the total, the number of installments and the first date — Arcula does the rest.",
           placement: "bottom",
         },
         {
@@ -101,13 +93,13 @@ export const TOURS: Record<string, TourDefinition> = {
         },
         {
           anchor: "installments-card",
-          title: "How a parcela fans out",
-          body: "Each purchase fans into one monthly child transaction per parcela. Its progress, next payment and what is left live right here — open the “⋯” menu to manage its parcelas.",
+          title: "How a purchase fans out",
+          body: "Each purchase fans into one monthly child transaction per installment. Its progress, next payment and what is left live right here — open the “⋯” menu to manage its installments.",
           placement: "auto",
         },
         {
           title: "Where the months show up",
-          body: "Each parcela appears as a normal transaction in its own month — so it counts toward that month's expenses, your budgets and the dashboard, without you re-entering anything.",
+          body: "Each installment appears as a normal transaction in its own month — so it counts toward that month's expenses, your budgets and the dashboard, without you re-entering anything.",
         },
       ],
     },

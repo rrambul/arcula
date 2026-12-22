@@ -36,7 +36,10 @@ import type { NavGroup } from "./sidebar-nav";
 import { SidebarAccountMenu } from "./sidebar-account-menu";
 import { SidebarBottomNav } from "./sidebar-bottom-nav";
 
-/** The pages in the sidebar, grouped Overview/Money/Plan/Setup. Register new pages here. */
+/**
+ * The pages in the sidebar's main list, grouped Overview/Money/Plan; the Setup
+ * group is `setupNavGroup` below. Register new pages here.
+ */
 export const navGroups: NavGroup[] = [
   {
     labelKey: "groupOverview" as const,
@@ -51,7 +54,6 @@ export const navGroups: NavGroup[] = [
     labelKey: "groupMoney" as const,
     items: [
       { href: "/transactions", labelKey: "transactions" as const, icon: ArrowRightLeft },
-      { href: "/import", labelKey: "import" as const, icon: Upload },
       { href: "/credit-cards", labelKey: "creditCards" as const, icon: CreditCard },
       { href: "/installments", labelKey: "installments" as const, icon: Receipt },
     ],
@@ -66,11 +68,27 @@ export const navGroups: NavGroup[] = [
       { href: "/purchase-lists", labelKey: "purchaseLists" as const, icon: ListCheck },
     ],
   },
-  {
-    labelKey: "groupSetup" as const,
-    items: [{ href: "/categories", labelKey: "categories" as const, icon: Tag }],
-  },
 ];
+
+/**
+ * Pages set up once and visited rarely. They sit in the account fold at the
+ * foot of the sidebar, with Settings, so the main groups fit a laptop screen
+ * without scrolling. The fold opens on its own on one of these pages.
+ */
+export const setupNavGroup: NavGroup = {
+  labelKey: "groupSetup" as const,
+  items: [
+    { href: "/categories", labelKey: "categories" as const, icon: Tag },
+    { href: "/import", labelKey: "import" as const, icon: Upload },
+  ],
+};
+
+/** True on a page whose link lives in the account fold (a setup page or Settings). */
+function isFoldRoute(pathname: string): boolean {
+  return [...setupNavGroup.items.map((item) => item.href), "/settings"].some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
+  );
+}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -82,13 +100,15 @@ export function Sidebar() {
   const email = useAccountEmail();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  // The account block (settings, help, feedback, theme, sign out) is five rows
-  // of things you touch rarely, parked where vertical space is scarcest. It
-  // starts folded so the nav above it keeps the room.
-  const [accountOpen, setAccountOpen] = useState(false);
+  // The account block (setup pages, settings, feedback, theme, sign out) is
+  // rows of things you touch rarely, parked where vertical space is scarcest.
+  // It starts folded so the nav above it keeps the room, except on one of its
+  // own pages, whose link would otherwise be hidden.
+  const [accountOpen, setAccountOpen] = useState(() => isFoldRoute(pathname));
 
   useEffect(() => {
     setMobileOpen(false);
+    if (isFoldRoute(pathname)) setAccountOpen(true);
   }, [pathname]);
 
   useEffect(() => {
@@ -124,6 +144,7 @@ export function Sidebar() {
         onQuickAdd={handleQuickAdd}
       />
       <SidebarAccountMenu
+        setupGroup={setupNavGroup}
         pathname={pathname}
         showLabels={showLabels}
         open={accountOpen}

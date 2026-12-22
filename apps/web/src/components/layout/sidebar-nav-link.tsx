@@ -26,7 +26,9 @@ export function SidebarNavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        // A little shorter on the desktop rail (md:py-1.5), so every main group
+        // fits a 1440×900 screen; the phone drawer keeps the taller rows.
+        "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors md:py-1.5",
         active
           ? // A tint, not the solid fill of the "Quick add" button above it, so the
             // current page doesn't read as a second primary action.

@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import type { Locale } from "@/i18n/config";
 import { setLocaleCookie } from "@/lib/locale-cookie";
+import { useApplyCategoryLanguage } from "@/features/categories";
 
 /** Each language names itself, so a reader of either can find their own. */
 const OPTIONS: { locale: Locale; labelKey: "languagePortuguese" | "languageEnglish" }[] = [
@@ -15,19 +16,24 @@ const OPTIONS: { locale: Locale; labelKey: "languagePortuguese" | "languageEngli
 
 /**
  * The UI language as a two-way switch: the current one is pressed, not a
- * solid button that reads as an action. Choosing the other saves the cookie
- * and renders the page again on the server, without a full reload.
+ * solid button that reads as an action. Choosing the other saves the cookie,
+ * renames the categories the app named into it (and refetches what shows
+ * them), and renders the page again on the server, without a full reload.
  */
 export function SettingsLanguageSection() {
   const t = useTranslations("settings");
   const current = useLocale();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const applyCategoryLanguage = useApplyCategoryLanguage();
 
   function choose(locale: Locale) {
     if (locale === current) return;
     setLocaleCookie(locale);
-    startTransition(() => router.refresh());
+    startTransition(async () => {
+      await applyCategoryLanguage(locale);
+      router.refresh();
+    });
   }
 
   return (

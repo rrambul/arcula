@@ -64,7 +64,68 @@ describe("Sidebar", () => {
     expect(screen.getAllByText("Goals")).toHaveLength(2);
     expect(screen.getAllByText("Investments")).toHaveLength(2);
     expect(screen.getAllByText("Wishlist")).toHaveLength(2);
-    expect(screen.getAllByText("Categories")).toHaveLength(2);
+    expect(screen.getAllByText("Purchase lists")).toHaveLength(2);
+  });
+
+  describe("setup pages", () => {
+    // 21 entries did not fit a 1440×900 screen: Categories and Import, set up
+    // once and visited rarely, moved into the account fold next to Settings.
+    it("keeps Categories and Import out of the main list, in the account fold", async () => {
+      const user = userEvent.setup();
+      render(<Sidebar />);
+      const [main] = screen.getAllByRole("navigation", { name: "Main navigation" });
+      expect(within(main!).queryByRole("link", { name: "Categories" })).not.toBeInTheDocument();
+      expect(within(main!).queryByRole("link", { name: "Import" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Categories" })).not.toBeInTheDocument();
+
+      await openAccountMenu(user);
+      // Rail and drawer each render the fold: every route stays reachable from
+      // both, the phone's "More" drawer included.
+      for (const name of ["Categories", "Import", "Settings"]) {
+        expect(screen.getAllByRole("link", { name })).toHaveLength(2);
+      }
+      expect(screen.getAllByText("Setup").length).toBeGreaterThan(0);
+      expect(screen.getAllByRole("link", { name: "Import" })[0]).toHaveAttribute("href", "/import");
+    });
+
+    it.each(["/categories", "/import", "/settings"])(
+      "opens the fold on %s, so the current page's link is in view and marked",
+      (path) => {
+        mockUsePathname.mockReturnValue(path);
+        render(<Sidebar />);
+        const toggle = screen.getAllByRole("button", { name: "Account & settings" })[0]!;
+        expect(toggle).toHaveAttribute("aria-expanded", "true");
+        const current = screen
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("aria-current") === "page");
+        expect(current.length).toBeGreaterThan(0);
+        for (const link of current) expect(link).toHaveAttribute("href", path);
+      },
+    );
+
+    it("opens the fold when the user moves to a setup page", () => {
+      const { rerender } = render(<Sidebar />);
+      const toggle = screen.getAllByRole("button", { name: "Account & settings" })[0]!;
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      mockUsePathname.mockReturnValue("/categories");
+      rerender(<Sidebar />);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("starts the scroll area below Quick add, fading out over its top padding", () => {
+      render(<Sidebar />);
+      const [main] = screen.getAllByRole("navigation", { name: "Main navigation" });
+      expect(main!.className).toContain("overflow-y-auto");
+      expect(main!.className).toMatch(
+        /mask-image:linear-gradient\(to_bottom,transparent,black_0\.75rem/,
+      );
+      expect(main!).toHaveClass("pt-3");
+      const quickAdd = screen.getAllByRole("button", { name: /quick add/i })[0]!;
+      expect(
+        quickAdd.compareDocumentPosition(main!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(main!.contains(quickAdd)).toBe(false);
+    });
   });
 
   it("brings the current page's link into view, so it never hides under the fade", () => {

@@ -8,6 +8,7 @@ import { GUIDES } from "./guide-content";
 import { FeatureGuideDialog } from "./feature-guide-dialog";
 import { useSeenGuides } from "./use-seen-guides";
 import { useGuideNudgesEnabled } from "./use-guide-nudges";
+import { TourInvite } from "./tour";
 
 interface HelpButtonProps {
   guideKey: string;
@@ -55,6 +56,9 @@ export function HelpButton({ guideKey }: HelpButtonProps) {
           </span>
         )}
       </Button>
+      {/* A page with a coachmark tour offers it here, next to its help, instead
+          of starting it on arrival. */}
+      {entry.tour && <TourInvite tourId={entry.tour} />}
       {open && <FeatureGuideDialog guideKey={guideKey} open onOpenChange={handleOpenChange} />}
     </>
   );

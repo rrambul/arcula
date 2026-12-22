@@ -54,7 +54,7 @@ describe("TourProvider / TourOverlay", () => {
 
     expect(screen.getByTestId("tour-overlay")).toBeInTheDocument();
     expect(screen.getByText("Pick your statement")).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
   });
 
   it("Next advances and Back returns", async () => {
@@ -64,11 +64,11 @@ describe("TourProvider / TourOverlay", () => {
 
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Tie it to a card (optional)")).toBeInTheDocument();
-    expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 3")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByText("Pick your statement")).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
   });
 
   it("Done on the last step ends the tour", async () => {
@@ -78,9 +78,8 @@ describe("TourProvider / TourOverlay", () => {
 
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    // Step 4 of 4 — the action button reads "Done".
-    expect(screen.getByText("Step 4 of 4")).toBeInTheDocument();
+    // Step 3 of 3 — the action button reads "Done".
+    expect(screen.getByText("Step 3 of 3")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument();
@@ -101,8 +100,8 @@ describe("TourProvider / TourOverlay", () => {
 
   it("a step with an ABSENT anchor renders a centered card without crashing", async () => {
     const user = userEvent.setup();
-    // The import tour's last step has no anchor; the others' anchors aren't in
-    // the DOM here either, so every step gracefully centers. Step 1 still shows.
+    // None of the import tour's anchors are in the DOM here, so every step
+    // gracefully centers. Step 1 still shows.
     renderTour();
     await user.click(screen.getByText("start"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();

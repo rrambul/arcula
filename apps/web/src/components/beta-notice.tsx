@@ -1,46 +1,49 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { IconFlask as FlaskConical, IconX as X } from "@tabler/icons-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { IS_BETA } from "@/lib/app-version";
+import { createPersistedValue, usePersistedValue } from "@/lib/stores/persisted-store";
 
-const STORAGE_KEY = "arcula.beta-notice.dismissed";
+/**
+ * Dismissed once, gone on every page and every visit in this browser (and in
+ * its other tabs at once). Keeps the key and the "1" it always stored.
+ */
+const dismissedStore = createPersistedValue<boolean>({
+  key: "arcula.beta-notice.dismissed",
+  initial: false,
+  parse: (raw) => raw !== "",
+  serialize: (dismissed) => (dismissed ? "1" : ""),
+});
 
 export function BetaNotice() {
   const t = useTranslations("beta");
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = usePersistedValue(dismissedStore);
+  // Before localStorage is read, "not dismissed" is only the default: wait, or
+  // the banner flashes on every page load for someone who dismissed it.
+  const hydrated = dismissedStore((s) => s.hydrated);
 
-  useEffect(() => {
-    if (!IS_BETA) return;
-    try {
-      if (!localStorage.getItem(STORAGE_KEY)) setVisible(true);
-    } catch {
-      // localStorage unavailable (e.g. private mode) — don't block the app.
-    }
-  }, []);
-
-  if (!visible) return null;
-
-  const dismiss = () => {
-    try {
-      localStorage.setItem(STORAGE_KEY, "1");
-    } catch {
-      // ignore
-    }
-    setVisible(false);
-  };
+  if (!IS_BETA || !hydrated || dismissed) return null;
 
   return (
-    <Alert className="mb-4 flex items-start gap-3 border-primary/30 bg-primary/5 text-foreground [&>svg]:static">
-      <FlaskConical className="h-4 w-4 shrink-0 translate-y-0.5 text-primary" />
-      <AlertDescription className="flex-1 text-muted-foreground">{t("notice")}</AlertDescription>
+    // Compact on phones (one short line), where every row of height counts.
+    // The icon sits in a span: the Alert's `>svg` rules would pad the button.
+    <Alert className="mb-4 flex items-center gap-2 border-primary/30 bg-primary/5 px-3 py-2 text-foreground sm:items-start sm:gap-3 sm:p-4">
+      <span aria-hidden className="shrink-0 text-primary sm:translate-y-0.5">
+        <FlaskConical className="h-4 w-4" />
+      </span>
+      <AlertDescription className="flex-1 text-xs text-muted-foreground sm:text-sm">
+        <span className="sm:hidden">{t("noticeShort")}</span>
+        <span className="hidden sm:inline">{t("notice")}</span>
+      </AlertDescription>
+      {/* A 24px target (44px under touch) around the 16px icon; the negative
+          margin keeps the banner as tall as its text. */}
       <button
         type="button"
-        onClick={dismiss}
+        onClick={() => setDismissed(true)}
         aria-label={t("dismiss")}
-        className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+        className="-m-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-m-3.5 pointer-coarse:size-11"
       >
         <X className="h-4 w-4" />
       </button>
