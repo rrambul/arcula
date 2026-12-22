@@ -11,6 +11,8 @@ export {
 
 export {
   formatCurrency,
+  formatCompactCurrency,
+  MINUS_SIGN,
   formatDate,
   formatMonthDisplay,
   setCurrencyConfig,

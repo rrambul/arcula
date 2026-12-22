@@ -1,7 +1,7 @@
-import { formatCurrency } from "@arcula/shared-utils";
+import { formatCurrency, MINUS_SIGN } from "@arcula/shared-utils";
 
 /** The typographic minus (U+2212): as wide as "+", so signed columns line up. */
-export const MINUS_SIGN = "\u2212";
+export { MINUS_SIGN };
 
 /**
  * "+R$ 10,00" / "−R$ 10,00": the sign says which way the money went, so an

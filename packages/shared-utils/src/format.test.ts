@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
   formatCurrency,
+  formatCompactCurrency,
+  MINUS_SIGN,
   formatDate,
   formatMonthDisplay,
   setCurrencyConfig,
@@ -28,8 +30,20 @@ describe("formatCurrency", () => {
   it("formats negative amount correctly", () => {
     const result = formatCurrency(-500.75);
 
-    expect(result).toContain("500,75");
-    expect(result).toContain("-");
+    expect(result).toBe("\u2212R$\u00a0500,75");
+  });
+
+  it("writes a negative's sign as the typographic minus in every locale, never a hyphen", () => {
+    expect(formatCurrency(-5, "USD", "en-US")).toBe("\u2212$5.00");
+    expect(formatCurrency(-5, "EUR", "de-DE")).toBe("\u22125,00\u00a0€");
+    expect(formatCurrency(-1234.5, "BRL", "en-US")).toBe("\u2212R$1,234.50");
+    expect(formatCurrency(-1234.5)).not.toContain("-");
+    expect(MINUS_SIGN).toBe("\u2212");
+  });
+
+  it("gives a positive amount no sign", () => {
+    expect(formatCurrency(5, "USD", "en-US")).toBe("$5.00");
+    expect(formatCurrency(5)).toBe("R$\u00a05,00");
   });
 
   it("formats large amounts correctly", () => {
@@ -57,6 +71,30 @@ describe("formatCurrency", () => {
 
     expect(result).toContain("1.234,56");
     expect(result).toContain("€");
+  });
+});
+
+describe("formatCompactCurrency", () => {
+  afterEach(() => {
+    setCurrencyConfig({ currency: "BRL", locale: "pt-BR" });
+  });
+
+  it("abbreviates in the locale's words, with at most one decimal", () => {
+    expect(formatCompactCurrency(10000)).toBe("R$\u00a010\u00a0mil");
+    expect(formatCompactCurrency(2500)).toBe("R$\u00a02,5\u00a0mil");
+    expect(formatCompactCurrency(10000, "BRL", "en-US")).toBe("R$10K");
+    expect(formatCompactCurrency(7500, "BRL", "en-US")).toBe("R$7.5K");
+    expect(formatCompactCurrency(1_234_567, "BRL", "en-US")).toBe("R$1.2M");
+    expect(formatCompactCurrency(0, "BRL", "en-US")).toBe("R$0");
+  });
+
+  it("writes a negative tick with the typographic minus", () => {
+    expect(formatCompactCurrency(-2500, "BRL", "en-US")).toBe("\u2212R$2.5K");
+  });
+
+  it("follows the configured currency and locale", () => {
+    setCurrencyConfig({ currency: "USD", locale: "en-US" });
+    expect(formatCompactCurrency(25000)).toBe("$25K");
   });
 });
 
