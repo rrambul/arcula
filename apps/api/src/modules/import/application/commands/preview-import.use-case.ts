@@ -9,7 +9,14 @@ import {
   type ICategoryRepository,
 } from "../../../categories/domain/repositories/category.repository.interface";
 import { IMPORT_PREVIEW_DAO, type IImportPreviewDao } from "../daos/import-preview.dao.interface";
-import { nonEmpty, parseAmount, parseDate, parseModelObject, toInt } from "../import-parsing";
+import {
+  detectDecimalSeparator,
+  nonEmpty,
+  parseAmount,
+  parseDate,
+  parseModelObject,
+  toInt,
+} from "../import-parsing";
 
 /** Hard cap on rows we surface in one preview (the commit schema caps at 1000). */
 const MAX_ROWS = 1000;
@@ -83,6 +90,9 @@ export class PreviewImportUseCase {
       : this.heuristicMapping(grid);
 
     const dataRows = mapping.hasHeader ? grid.slice(1) : grid;
+    const decimalSeparator =
+      detectDecimalSeparator(dataRows.map((cells) => cells[mapping.amountIndex] ?? "")) ??
+      mapping.decimalSeparator;
     const rows: ImportRow[] = [];
 
     for (const cells of dataRows) {
@@ -97,7 +107,7 @@ export class PreviewImportUseCase {
       if (!rawDate && !rawAmount) continue;
 
       const date = parseDate(rawDate, mapping.dateFormat);
-      const signed = parseAmount(rawAmount, mapping.decimalSeparator);
+      const signed = parseAmount(rawAmount, decimalSeparator);
       if (date === null || signed === null || signed === 0) continue;
 
       const isExpense = mapping.negativeIsExpense ? signed < 0 : signed > 0;

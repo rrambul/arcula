@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.1-beta.1",
+    date: "2026-12-22",
+    items: [
+      {
+        type: "fixed",
+        en: "Importing a CSV whose amounts use a dot for cents (like 23.90, as Nubank exports) no longer reads them 100 times too big.",
+        pt: "Importar um CSV com centavos separados por ponto (como 23.90, no formato do Nubank) não lê mais os valores 100 vezes maiores.",
+      },
+    ],
+  },
+  {
     version: "0.2.0-beta.1",
     date: "2026-12-21",
     items: [

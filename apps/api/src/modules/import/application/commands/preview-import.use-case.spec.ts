@@ -270,6 +270,29 @@ describe("PreviewImportUseCase", () => {
       });
       expect(result.rows[0]).toMatchObject({ amount: 1234.56, type: "EXPENSE" });
     });
+
+    // A dot-decimal export (Nubank's) once came back 100 times too big: the
+    // heuristic and a local model both said "," and "23.90" was read as 2390.
+    it("reads dot-decimal amounts when AI is off, though the guess says comma", async () => {
+      mockAi.isEnabled.mockReturnValue(false);
+      const result = await useCase.execute(userId, {
+        csv: "Data,Descrição,Valor\n02/12/2026,UBER *TRIP,-23.90\n09/12/2026,PIX RECEBIDO,150.00",
+      });
+      expect(result.rows.map((r) => r.amount)).toEqual([23.9, 150]);
+    });
+
+    it("trusts the amounts over a model that names the wrong separator", async () => {
+      mockAi.complete.mockResolvedValueOnce(
+        aiOk(
+          '{"hasHeader":true,"dateIndex":0,"descriptionIndex":1,"amountIndex":2,"dateFormat":"DD/MM/YYYY","decimalSeparator":",","negativeIsExpense":true,"cardName":null,"cardBrand":null}',
+        ),
+      );
+      mockAi.complete.mockResolvedValue(aiOk("[]"));
+      const result = await useCase.execute(userId, {
+        csv: "Data,Descrição,Valor\n02/12/2026,UBER *TRIP,-23.90\n06/12/2026,POSTO SHELL,-210.00",
+      });
+      expect(result.rows.map((r) => r.amount)).toEqual([23.9, 210]);
+    });
   });
 
   /**

@@ -55,6 +55,44 @@ export function parseDate(value: string, format: string): string | null {
   return `${year}-${mm}-${dd}`;
 }
 
+/**
+ * Which character is the decimal separator in this column, read from the amounts
+ * themselves; null when no amount tells (every one is whole, or like "1.234").
+ * The column mapping comes from a model or a guess, and a wrong separator turns
+ * "23.90" into 2390, so the data wins whenever it is clear.
+ */
+export function detectDecimalSeparator(values: readonly string[]): "." | "," | null {
+  let dot = 0;
+  let comma = 0;
+  for (const value of values) {
+    const s = value.replace(/[^\d.,]/g, "");
+    const lastDot = s.lastIndexOf(".");
+    const lastComma = s.lastIndexOf(",");
+    if (lastDot >= 0 && lastComma >= 0) {
+      // Both appear: the later one is the decimal ("1.234,56", "1,234.56").
+      if (lastDot > lastComma) dot++;
+      else comma++;
+      continue;
+    }
+    const sep = lastDot >= 0 ? "." : lastComma >= 0 ? "," : null;
+    if (!sep) continue;
+    if (s.indexOf(sep) !== s.lastIndexOf(sep)) {
+      // Seen twice ("1.234.567"): a thousands separator, so the other one is the decimal.
+      if (sep === ".") comma++;
+      else dot++;
+      continue;
+    }
+    // Seen once: one or two digits after it is a decimal; three ("1.234") could be either.
+    const digitsAfter = s.length - s.lastIndexOf(sep) - 1;
+    if (digitsAfter === 1 || digitsAfter === 2) {
+      if (sep === ".") dot++;
+      else comma++;
+    }
+  }
+  if (dot === comma) return null;
+  return dot > comma ? "." : ",";
+}
+
 /** Parse a localized money string ("1.234,56", "-23.90", "R$ 50,00") into a number. */
 export function parseAmount(value: string, decimalSeparator: "." | ","): number | null {
   let s = value.replace(/[^\d.,-]/g, "");

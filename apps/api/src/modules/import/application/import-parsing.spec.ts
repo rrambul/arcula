@@ -1,4 +1,11 @@
-import { nonEmpty, parseAmount, parseDate, parseModelObject, toInt } from "./import-parsing";
+import {
+  detectDecimalSeparator,
+  nonEmpty,
+  parseAmount,
+  parseDate,
+  parseModelObject,
+  toInt,
+} from "./import-parsing";
 
 describe("parseModelObject", () => {
   it("returns the object the model answered, fences included", () => {
@@ -82,5 +89,32 @@ describe("parseAmount", () => {
   it("returns null when there are no digits at all", () => {
     expect(parseAmount("n/a", ",")).toBeNull();
     expect(parseAmount("", ".")).toBeNull();
+  });
+});
+
+describe("detectDecimalSeparator", () => {
+  it("reads a dot from amounts like -23.90", () => {
+    expect(detectDecimalSeparator(["-23.90", "150.00", "-210.5"])).toBe(".");
+  });
+
+  it("reads a comma from amounts like -23,90 and R$ 1.234,56", () => {
+    expect(detectDecimalSeparator(["-23,90", "R$ 1.234,56"])).toBe(",");
+  });
+
+  it("takes the later mark as the decimal when both appear", () => {
+    expect(detectDecimalSeparator(["1,234.56"])).toBe(".");
+    expect(detectDecimalSeparator(["1.234,56"])).toBe(",");
+  });
+
+  it("reads a mark seen twice as thousands, so the other one is the decimal", () => {
+    expect(detectDecimalSeparator(["1.234.567"])).toBe(",");
+    expect(detectDecimalSeparator(["1,234,567"])).toBe(".");
+  });
+
+  it("says nothing when no amount tells: whole numbers, three digits after, a tie", () => {
+    expect(detectDecimalSeparator(["150", "-23"])).toBeNull();
+    expect(detectDecimalSeparator(["1.234", "5,678"])).toBeNull();
+    expect(detectDecimalSeparator(["1.5", "2,5"])).toBeNull();
+    expect(detectDecimalSeparator([])).toBeNull();
   });
 });
