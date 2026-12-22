@@ -239,10 +239,18 @@ describe("Sidebar", () => {
       mockUsePathname.mockReturnValue(path);
       render(<Sidebar />);
       await user.click(screen.getAllByRole("button", { name: /quick add/i })[0]!);
-      expect(useUiStore.getState().newTransaction.open).toBe(true);
+      expect(useUiStore.getState().newTransaction).toMatchObject({ open: true, quick: true });
       expect(mockPush).not.toHaveBeenCalled();
     },
   );
+
+  it("opens the short form from the phone's centre '+' too", async () => {
+    const user = userEvent.setup();
+    render(<Sidebar />);
+    const bottomNav = screen.getByRole("navigation", { name: "Quick navigation" });
+    await user.click(within(bottomNav).getByRole("button", { name: /quick add/i }));
+    expect(useUiStore.getState().newTransaction).toMatchObject({ open: true, quick: true });
+  });
 
   // The rail and the phone drawer both render the nav: a dialog in each used
   // to stack two on one keypress.

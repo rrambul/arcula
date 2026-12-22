@@ -27,12 +27,19 @@ interface UiState {
     type?: TransactionType;
     prefill?: NewTransactionPrefill;
     openedOn?: string;
+    /**
+     * Opened by quick add: the form shows only amount, title, category and
+     * date, dated today, with the rest folded under "More details".
+     */
+    quick?: boolean;
   };
   /**
    * Without a type, opens on `pageTransactionType` (e.g. quick-add on the Income
    * tab). `prefill` starts the form with those values instead of blank ones.
    */
   openNewTransaction: (type?: TransactionType, prefill?: NewTransactionPrefill) => void;
+  /** Quick add (sidebar button, phone "+"): the short form, on the page's type. */
+  openQuickAdd: () => void;
   closeNewTransaction: () => void;
   /**
    * The global search dialog (mounted once in the dashboard layout, opened by
@@ -55,6 +62,11 @@ interface UiState {
   requestMonthlyReview: (mode?: ReviewRequestMode) => void;
 }
 
+/** The path a dialog opened on (none during a server render). */
+function currentPath(): string | undefined {
+  return typeof window === "undefined" ? undefined : window.location.pathname;
+}
+
 /**
  * Client-only UI state that more than one part of the app reads or drives:
  * dialogs opened from anywhere and app-wide commands. Server data stays in
@@ -68,7 +80,16 @@ export const useUiStore = create<UiState>()((set) => ({
         open: true,
         type: type ?? s.pageTransactionType,
         prefill,
-        openedOn: typeof window === "undefined" ? undefined : window.location.pathname,
+        openedOn: currentPath(),
+      },
+    })),
+  openQuickAdd: () =>
+    set((s) => ({
+      newTransaction: {
+        open: true,
+        type: s.pageTransactionType,
+        openedOn: currentPath(),
+        quick: true,
       },
     })),
   closeNewTransaction: () => set((s) => ({ newTransaction: { ...s.newTransaction, open: false } })),

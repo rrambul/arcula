@@ -12,7 +12,7 @@ import { TransactionFormDialog } from "./transaction-form-dialog";
  * `useUiStore.getState().openNewTransaction(type?, prefill?)`.
  */
 export function NewTransactionDialog() {
-  const { open, type, prefill, openedOn } = useUiStore((s) => s.newTransaction);
+  const { open, type, prefill, openedOn, quick } = useUiStore((s) => s.newTransaction);
   const close = useUiStore((s) => s.closeNewTransaction);
   const month = useSelectedMonth();
   const pathname = usePathname();
@@ -37,8 +37,10 @@ export function NewTransactionDialog() {
       open={onThisPage}
       onOpenChange={(next) => !next && close()}
       defaultType={type}
-      defaultMonth={month}
+      // Quick add records what just happened: dated today, whatever month is on screen.
+      defaultMonth={quick ? undefined : month}
       prefill={prefill}
+      quick={quick}
     />
   );
 }

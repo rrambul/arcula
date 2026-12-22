@@ -435,7 +435,9 @@
     "installmentTag": "Installment plan",
     "openInstallment": "{title}: open in Installments",
     "filters": "Filters",
-    "filtersCount": "Filters ({count})"
+    "filtersCount": "Filters ({count})",
+    "moreDetails": "More details",
+    "fewerDetails": "Fewer details"
   },
   "creditCards": {
     "title": "Credit cards",

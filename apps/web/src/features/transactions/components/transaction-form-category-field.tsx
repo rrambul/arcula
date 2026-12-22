@@ -24,27 +24,39 @@ export interface CategorySuggestion {
 export function useCategorySuggestion({
   isEditing,
   form,
+  isPrefilledCategory = () => false,
 }: {
   isEditing: boolean;
   form: Pick<UseFormReturn<CreateTransactionInput>, "getValues" | "setValue">;
+  /**
+   * Whether the category is one the form filled in (the last one used), not
+   * the user's pick: the suggestion may still offer a better one.
+   */
+  isPrefilledCategory?: () => boolean;
 }) {
   const suggestMutation = useSuggestCategory();
   const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null);
   const [lastSuggestedTitle, setLastSuggestedTitle] = useState("");
   const { getValues, setValue } = form;
+  const userChoseCategory = () => !!getValues("categoryId") && !isPrefilledCategory();
 
   function maybeSuggestCategory() {
     if (isEditing) return;
     const title = getValues("title").trim();
     if (title.length < 3) return;
-    if (getValues("categoryId")) return; // user already chose one
+    if (userChoseCategory()) return;
     if (title === lastSuggestedTitle) return; // already asked for this title
     setLastSuggestedTitle(title);
     suggestMutation.mutate(
       { title, description: getValues("description"), type: getValues("type") },
       {
         onSuccess: (res) => {
-          if (res.categoryId && res.categoryName && !getValues("categoryId")) {
+          if (
+            res.categoryId &&
+            res.categoryName &&
+            res.categoryId !== getValues("categoryId") &&
+            !userChoseCategory()
+          ) {
             setSuggestion({ id: res.categoryId, name: res.categoryName });
           }
         },

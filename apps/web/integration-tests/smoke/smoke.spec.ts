@@ -66,6 +66,16 @@ test.describe("smoke", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
+  test("quick add opens the short form with Create in view", async ({ page }) => {
+    await page.goto("/");
+    // The sidebar's button on a desktop, the centre "+" on a phone.
+    await page.getByRole("button", { name: "Quick add" }).filter({ visible: true }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Amount")).toBeVisible();
+    await expect(dialog.getByLabel("Tags")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Create" })).toBeInViewport();
+  });
+
   test("⌘K opens one search dialog", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

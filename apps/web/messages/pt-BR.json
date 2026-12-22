@@ -435,7 +435,9 @@
     "installmentTag": "Parcelamento",
     "openInstallment": "{title}: abrir em Parcelas",
     "filters": "Filtros",
-    "filtersCount": "Filtros ({count})"
+    "filtersCount": "Filtros ({count})",
+    "moreDetails": "Mais detalhes",
+    "fewerDetails": "Menos detalhes"
   },
   "creditCards": {
     "title": "Cartões de crédito",

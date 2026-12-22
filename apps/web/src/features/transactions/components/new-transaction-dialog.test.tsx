@@ -18,6 +18,7 @@ vi.mock("./transaction-form-dialog", async () => {
       onOpenChange: (open: boolean) => void;
       defaultType?: TransactionType;
       defaultMonth?: string;
+      quick?: boolean;
     }) => {
       useEffect(() => {
         formMounts.count++;
@@ -25,7 +26,8 @@ vi.mock("./transaction-form-dialog", async () => {
       return props.open ? (
         <div role="dialog">
           <span>type:{props.defaultType ?? "none"}</span>
-          <span>month:{props.defaultMonth}</span>
+          <span>month:{props.defaultMonth ?? "today"}</span>
+          <span>quick:{String(!!props.quick)}</span>
           <button onClick={() => props.onOpenChange(false)}>close</button>
         </div>
       ) : null;
@@ -55,6 +57,20 @@ describe("NewTransactionDialog", () => {
 
     expect(screen.getByText(`type:${TransactionType.RECEIVABLE}`)).toBeInTheDocument();
     expect(screen.getByText("month:2026-03")).toBeInTheDocument();
+  });
+
+  it("opens quick add as the short form, dated today whatever month is viewed", () => {
+    render(<NewTransactionDialog />);
+    act(() => useUiStore.getState().openQuickAdd());
+
+    expect(screen.getByText("quick:true")).toBeInTheDocument();
+    expect(screen.getByText("month:today")).toBeInTheDocument();
+  });
+
+  it("opens the full form from anywhere else", () => {
+    render(<NewTransactionDialog />);
+    act(() => useUiStore.getState().openNewTransaction());
+    expect(screen.getByText("quick:false")).toBeInTheDocument();
   });
 
   it("closes through the store and stays mounted for the close animation", async () => {
