@@ -44,7 +44,16 @@ export interface IncomeCommitmentResult {
   totalCommitted: number;
   totalInstallmentCommitted: number;
   totalRecurringCommitted: number;
+  /**
+   * What the months with expected income have committed, together. A month
+   * with no income entered has nothing to measure against, so it stays out of
+   * this sum and of `averageCommittedPct`.
+   */
+  committedWithIncome: number;
+  /** committedWithIncome / totalExpectedIncome as a percentage, or null when no month has income. */
   averageCommittedPct: number | null;
+  /** The months (`YYYY-MM`) with no expected income: unknown, not 100% committed. */
+  monthsWithoutIncome: string[];
   installments: IncomeCommitmentInstallment[];
 }
 
@@ -122,6 +131,11 @@ export class GetIncomeCommitmentUseCase {
     );
     const totalRecurringCommitted = round2(months.reduce((s, m) => s + m.recurringCommitted, 0));
     const totalCommitted = round2(totalInstallmentCommitted + totalRecurringCommitted);
+    // A month with no income entered is a gap in the plan, not a month with
+    // everything committed: averaging it in turned one month of salary
+    // against six months of bills into "215% committed".
+    const withIncome = months.filter((m) => m.expectedIncome > 0);
+    const committedWithIncome = round2(withIncome.reduce((s, m) => s + m.committed, 0));
 
     return {
       fromMonth,
@@ -130,7 +144,9 @@ export class GetIncomeCommitmentUseCase {
       totalCommitted,
       totalInstallmentCommitted,
       totalRecurringCommitted,
-      averageCommittedPct: pct(totalCommitted, totalExpectedIncome),
+      committedWithIncome,
+      averageCommittedPct: pct(committedWithIncome, totalExpectedIncome),
+      monthsWithoutIncome: months.filter((m) => m.expectedIncome <= 0).map((m) => m.month),
       installments,
     };
   }

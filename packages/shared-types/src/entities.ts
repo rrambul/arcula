@@ -278,7 +278,12 @@ export interface IncomeCommitment {
   totalCommitted: number;
   totalInstallmentCommitted: number;
   totalRecurringCommitted: number;
+  /** What the months with expected income have committed; months without income stay out. */
+  committedWithIncome: number;
+  /** committedWithIncome / totalExpectedIncome as a percentage, or null when no month has income. */
   averageCommittedPct: number | null;
+  /** The months (`YYYY-MM`) with no expected income: unknown, not 100% committed. */
+  monthsWithoutIncome: string[];
   installments: IncomeCommitmentInstallment[];
 }
 

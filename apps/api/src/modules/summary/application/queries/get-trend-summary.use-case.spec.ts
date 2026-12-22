@@ -20,6 +20,7 @@ describe("GetTrendSummaryUseCase", () => {
       listUnlinkedTransactions: jest.fn().mockResolvedValue([]),
       listInvestmentsStarted: jest.fn().mockResolvedValue([]),
       listAportes: jest.fn().mockResolvedValue([]),
+      listLinkedTransactions: jest.fn().mockResolvedValue([]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -38,6 +39,29 @@ describe("GetTrendSummaryUseCase", () => {
     expect(dao.listUnlinkedTransactions).toHaveBeenCalledTimes(1);
     expect(dao.listInvestmentsStarted).toHaveBeenCalledTimes(1);
     expect(dao.listAportes).toHaveBeenCalledTimes(1);
+    expect(dao.listLinkedTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it("buckets the linked transactions into each month's movedToSavings", async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 11, 10, 12));
+    try {
+      dao.listLinkedTransactions.mockResolvedValueOnce([
+        { date: new Date("2026-12-05T00:00:00.000Z"), type: TransactionType.EXPENSE, amount: 5000 },
+        { date: new Date("2027-01-01T00:00:00.000Z"), type: TransactionType.EXPENSE, amount: 300 },
+        {
+          date: new Date("2027-01-20T00:00:00.000Z"),
+          type: TransactionType.RECEIVABLE,
+          amount: 100,
+        },
+      ]);
+
+      const [dec, jan] = await useCase.execute(userId, 2);
+
+      expect(dec).toMatchObject({ month: "2026-12", movedToSavings: 5000 });
+      expect(jan).toMatchObject({ month: "2027-01", movedToSavings: 200 });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("should return correct number of months when specified", async () => {

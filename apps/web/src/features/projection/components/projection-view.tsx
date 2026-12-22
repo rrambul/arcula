@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { getMonthlyRate, CDI_ANNUAL_RATE } from "@arcula/shared-utils";
-import { useTrendSummary } from "@/features/transactions";
+import { MissingIncomePrompt, useTrendSummary } from "@/features/transactions";
 import { usePurchaseWishlist } from "@/features/purchase-wishlist";
 import { useFunds } from "@/features/funds";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,6 +91,8 @@ export function ProjectionView() {
         )}
       >
         <ProjectionHero headline={projectionHeadline(projection)} result={projection} />
+
+        <MissingIncomePrompt months={projection.monthsWithoutIncome} detail={t("missingDetail")} />
 
         <ProjectionControls />
 

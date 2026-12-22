@@ -10,6 +10,7 @@ import { useCategories } from "@/features/categories";
 import { useInvestments } from "@/features/investments";
 import { useFunds } from "@/features/funds";
 import { useMonthlySummary } from "@/features/transactions";
+import { useAllowance, useSafetyMargin } from "@/features/allowance";
 import { BudgetGroupFormDialog } from "./budget-group-form-dialog";
 import { BudgetGroupMonthTargetDialog } from "./budget-group-month-target-dialog";
 import { BudgetGroupStats } from "./budget-group-stats";
@@ -21,6 +22,8 @@ import { BudgetGroupListSkeleton } from "./budget-group-list-skeleton";
 import { BudgetGroupOverLine } from "./budget-group-over-line";
 import { BudgetGroupOutsideRow } from "./budget-group-outside-row";
 import { BudgetGroupOverIncomeWarning } from "./budget-group-over-income-warning";
+import { BudgetGroupPlanGapNote } from "./budget-group-plan-gap-note";
+import { planGap, unusedSpendingTarget } from "../lib/plan-gap";
 import type { AssignableItem } from "./budget-group-source";
 import {
   computeBudgetTotals,
@@ -50,6 +53,8 @@ export function BudgetGroupList({
   const { data: groups, isLoading, error, refetch } = useBudgetGroups();
   const { data: overrides } = useBudgetGroupMonthlyTargets(month);
   const summaryQuery = useMonthlySummary(month);
+  const [margin] = useSafetyMargin();
+  const { data: allowance } = useAllowance(month, margin);
   const summary = summaryQuery.data;
   const { data: categories } = useCategories();
   const { data: investments } = useInvestments();
@@ -105,6 +110,18 @@ export function BudgetGroupList({
   const outside = summary
     ? spendingOutsideBudgets(summary.expensesByCategory, allGroups)
     : { total: 0, categories: [] };
+  const gap = summary
+    ? planGap(
+        unusedSpendingTarget(
+          allGroups.map((g) => ({
+            sourceType: g.sourceType,
+            target: effectiveTarget(g),
+            actual: knownActual(g),
+          })),
+        ),
+        allowance?.stillAvailable,
+      )
+    : null;
   const spendingBudgets = allGroups
     .filter((g) => !isSavingsBudget(g.sourceType))
     .map((g) => ({ id: g.id, name: g.name }));
@@ -191,11 +208,13 @@ export function BudgetGroupList({
                   totals={totals}
                   loading={summaryLoading}
                   anyOver={overBudgets.length > 0}
+                  planShort={!!gap}
                 />
                 <BudgetGroupOverLine budgets={overBudgets} />
                 {summary && overIncome > 0 && (
                   <BudgetGroupOverIncomeWarning overBy={overIncome} income={summary.totalIncome} />
                 )}
+                {gap && <BudgetGroupPlanGapNote gap={gap} />}
                 <BudgetGroupOutsideRow
                   outside={outside}
                   spendingBudgets={spendingBudgets}

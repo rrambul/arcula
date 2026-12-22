@@ -9,7 +9,7 @@ import {
   investedAmount,
   investmentTargetProgress,
 } from "@arcula/shared-utils";
-import { proventosReceived } from "../lib/investments";
+import { needsBenchmark, proventosReceived } from "../lib/investments";
 import { formatBenchmark, formatPercent, formatQuantity } from "../lib/format";
 import { InvestmentTypeIcon, getTypeLabel } from "./investment-type";
 import { InvestmentClockBadge } from "./investment-clock-badge";
@@ -83,6 +83,16 @@ export function InvestmentCard({
             {investment.name}
           </CardTitle>
           <p className="text-xs text-muted-foreground">{typeLine}</p>
+          {/* Without a benchmark the 12-month projection leaves the position out. */}
+          {needsBenchmark(investment) && (
+            <button
+              type="button"
+              className="text-left text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => actions.onEdit(investment)}
+            >
+              {t("setBenchmark")}
+            </button>
+          )}
           {investment.isPlanned && <InvestmentClockBadge label={tc("planned")} />}
         </div>
         <InvestmentActionsMenu

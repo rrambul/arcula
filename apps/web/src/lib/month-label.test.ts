@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   formatDayMonth,
+  formatMonthRanges,
   formatMonthInline,
   formatMonthLabel,
   formatMonthTick,
@@ -68,5 +69,35 @@ describe("formatDayMonth", () => {
 
   it("gives an empty string for an invalid date", () => {
     expect(formatDayMonth("not a date", "en")).toBe("");
+  });
+});
+
+describe("formatMonthRanges", () => {
+  // Intl puts thin spaces around the range dash; compare with plain ones.
+  const plain = (s: string) => s.replace(/\s/g, " ");
+
+  it("joins consecutive months into one range", () => {
+    expect(plain(formatMonthRanges(["2027-03", "2027-01", "2027-02"], "en"))).toBe(
+      "Jan – Mar 2027",
+    );
+  });
+
+  it("names a single month on its own and lists separate runs", () => {
+    expect(plain(formatMonthRanges(["2027-01", "2027-02", "2027-04"], "en"))).toBe(
+      "Jan – Feb 2027 and Apr 2027",
+    );
+  });
+
+  it("keeps a run going across the new year", () => {
+    expect(plain(formatMonthRanges(["2026-12", "2027-01"], "en"))).toBe("Dec 2026 – Jan 2027");
+  });
+
+  it("writes Portuguese month names in pt-BR and ignores duplicates", () => {
+    expect(plain(formatMonthRanges(["2027-05", "2027-05"], "pt-BR"))).toBe("mai. de 2027");
+  });
+
+  it("is empty without months, and skips values that are not months", () => {
+    expect(formatMonthRanges([], "en")).toBe("");
+    expect(formatMonthRanges(["nope"], "en")).toBe("");
   });
 });

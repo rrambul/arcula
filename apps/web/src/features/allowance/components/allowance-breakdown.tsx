@@ -26,9 +26,9 @@ export function AllowanceBreakdown({ data }: { data: MonthlyAllowance }) {
       {data.safetyMargin > 0 && (
         <AllowanceBreakdownRow label={t("rowMargin")} amount={data.safetyMargin} negative />
       )}
-      <AllowanceBreakdownRow label={t("rowAllowance")} amount={allowance} total />
+      <AllowanceBreakdownRow label={t("rowAllowance")} amount={allowance} result />
       <AllowanceBreakdownRow label={t("rowSpent")} amount={variableSpent} negative />
-      <AllowanceBreakdownRow label={t("rowStillAvailable")} amount={stillAvailable} total />
+      <AllowanceBreakdownRow label={t("rowStillAvailable")} amount={stillAvailable} result />
     </dl>
   );
 }

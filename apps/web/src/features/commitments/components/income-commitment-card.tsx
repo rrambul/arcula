@@ -7,60 +7,20 @@ import {
   IconRefresh as Repeat,
 } from "@tabler/icons-react";
 import { formatCurrency } from "@arcula/shared-utils";
-import type { IncomeCommitmentMonth } from "@arcula/shared-types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMonthLabel } from "@/lib/month-label";
+import { MissingIncomePrompt } from "@/features/transactions";
 import { useIncomeCommitment } from "../api/use-income-commitment";
+import { commitmentLevel, HEALTHY_PCT, LEVEL_TEXT, TIGHT_PCT } from "../lib/commitment-level";
+import { IncomeCommitmentMonthRow } from "./income-commitment-month-row";
 
 interface Props {
   from: string;
   months?: number;
   /** Lets the dashboard's plan status link straight to the card. */
   id?: string;
-}
-
-/** Up to this share of income is committed comfortably; the caption states both limits. */
-const HEALTHY_PCT = 30;
-/** From this share on, the month is tight. */
-const TIGHT_PCT = 50;
-
-/** Red when most income is committed, amber in the middle, green when there's slack. */
-function commitmentTone(pct: number | null): string {
-  if (pct === null) return "text-muted-foreground";
-  if (pct >= TIGHT_PCT) return "text-negative";
-  if (pct >= HEALTHY_PCT) return "text-warning";
-  return "text-positive";
-}
-
-function barTone(pct: number | null): string {
-  if (pct === null || pct >= TIGHT_PCT) return "bg-red-500";
-  if (pct >= HEALTHY_PCT) return "bg-amber-500";
-  return "bg-emerald-500";
-}
-
-function MonthRow({ m, label, pct }: { m: IncomeCommitmentMonth; label: string; pct: string }) {
-  const width = m.committedPct === null ? 100 : Math.min(100, m.committedPct);
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="tabular-nums">
-          <span className={commitmentTone(m.committedPct)}>{formatCurrency(m.committed)}</span>
-          {m.committedPct !== null && (
-            <span className="ml-1.5 text-xs text-muted-foreground">{pct}</span>
-          )}
-        </span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <div
-          className={`h-full rounded-full ${barTone(m.committedPct)}`}
-          style={{ width: `${width}%` }}
-        />
-      </div>
-    </div>
-  );
 }
 
 export function IncomeCommitmentCard({ from, months = 6, id }: Props) {
@@ -74,6 +34,10 @@ export function IncomeCommitmentCard({ from, months = 6, id }: Props) {
 
   const hasCommitments =
     !!data && (data.totalInstallmentCommitted > 0 || data.totalRecurringCommitted > 0);
+  // Months with no income entered: their share is unknown, so they stay out
+  // of the headline and the card asks for the income instead.
+  const missing = data?.monthsWithoutIncome ?? [];
+  const monthsWithIncome = (data?.months.length ?? 0) - missing.length;
 
   return (
     <Card id={id} className="scroll-mt-28">
@@ -108,23 +72,31 @@ export function IncomeCommitmentCard({ from, months = 6, id }: Props) {
 
         {!isLoading && data && hasCommitments && (
           <div className="space-y-4">
-            <div className="text-center">
-              <p className="text-xs text-muted-foreground">{t("committedShare", { n: months })}</p>
-              <p
-                className={`text-3xl font-bold tabular-nums ${commitmentTone(data.averageCommittedPct)}`}
-              >
-                {data.averageCommittedPct === null ? "—" : percent(data.averageCommittedPct)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("ofIncome", {
-                  committed: formatCurrency(data.totalCommitted),
-                  income: formatCurrency(data.totalExpectedIncome),
-                })}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("thresholds", { healthy: percent(HEALTHY_PCT), tight: percent(TIGHT_PCT) })}
-              </p>
-            </div>
+            {data.averageCommittedPct !== null && (
+              <div className="text-center">
+                <p className="text-xs text-muted-foreground">
+                  {missing.length > 0
+                    ? t("committedShareWithIncome", { count: monthsWithIncome })
+                    : t("committedShare", { n: months })}
+                </p>
+                <p
+                  className={`text-3xl font-bold tabular-nums ${LEVEL_TEXT[commitmentLevel(data.averageCommittedPct)]}`}
+                >
+                  {percent(data.averageCommittedPct)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("ofIncome", {
+                    committed: formatCurrency(data.committedWithIncome),
+                    income: formatCurrency(data.totalExpectedIncome),
+                  })}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("thresholds", { healthy: percent(HEALTHY_PCT), tight: percent(TIGHT_PCT) })}
+                </p>
+              </div>
+            )}
+
+            <MissingIncomePrompt months={missing} detail={t("missingDetail")} />
 
             {/* Wraps: two currency amounts side by side are wider than a phone's
                 card, and a row that can't wrap widens the whole grid column. */}
@@ -145,7 +117,7 @@ export function IncomeCommitmentCard({ from, months = 6, id }: Props) {
 
             <div className="space-y-2.5">
               {data.months.map((m) => (
-                <MonthRow
+                <IncomeCommitmentMonthRow
                   key={m.month}
                   m={m}
                   label={formatMonthLabel(m.month, locale)}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,11 @@ const STICKY = "sticky left-0 z-10 bg-card";
 /**
  * Every month's working: income, what goes out (as negative amounts, the way
  * the net shows a deficit), the net and the running total. Spending is the
- * plan, not an alarm: only a negative net or total turns red.
+ * plan, not an alarm: only a negative net or total turns red, and not while
+ * the month (or, for the total, any month so far) has no income entered.
+ *
+ * The net is the month's balance as the dashboard shows it; what went into
+ * investments and goals is named under it, because the running total keeps it.
  */
 export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
   const t = useTranslations("projection");
@@ -42,12 +47,37 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
       "—"
     );
 
+  const movedLine = (moved: number) =>
+    moved > 0
+      ? t("netMovedIn", { amount: formatCurrency(moved) })
+      : t("netMovedOut", { amount: formatCurrency(-moved) });
+
+  // Whether a month without income came up yet: the running total is
+  // incomplete from that month on.
+  let incompleteSoFar = false;
+  const rows = months.map((m) => {
+    incompleteSoFar ||= m.incomeMissing;
+    return { m, incompleteSoFar };
+  });
+
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader className="space-y-1 pb-2">
         <CardTitle as="h2" className="text-base">
           {t("tableTitle")}
         </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          {t.rich("tableNote", {
+            link: (chunks) => (
+              <Link
+                href="/"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
@@ -78,7 +108,7 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {months.map((m) => (
+              {rows.map(({ m, incompleteSoFar: incomplete }) => (
                 <tr key={m.month} className="tabular-nums">
                   <th
                     scope="row"
@@ -86,7 +116,11 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
                   >
                     {formatMonthLabel(m.month, locale, "short")}
                   </th>
-                  <td className={cn(CELL, "text-positive")}>{formatCurrency(m.income)}</td>
+                  {m.incomeMissing ? (
+                    <td className={cn(CELL, "text-muted-foreground")}>{t("tableIncomeMissing")}</td>
+                  ) : (
+                    <td className={cn(CELL, "text-positive")}>{formatCurrency(m.income)}</td>
+                  )}
                   <td className={CELL}>{outflow(m.expenses, m.income)}</td>
                   <td className={cn(CELL, "text-muted-foreground")}>
                     {outflow(m.wishlist, m.income)}
@@ -94,22 +128,29 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
                   <td className={cn(CELL, "text-muted-foreground")}>
                     {outflow(m.contingency, m.income)}
                   </td>
-                  <td className={cn(CELL, "font-medium", m.net < 0 && NEGATIVE)}>
+                  <td
+                    className={cn(CELL, "font-medium", m.net < 0 && !m.incomeMissing && NEGATIVE)}
+                  >
                     {formatCurrency(m.net)}
                     <span
                       className={cn(
                         "block text-xs font-normal",
-                        m.net < 0 ? NEGATIVE : "text-muted-foreground",
+                        m.net < 0 && !m.incomeMissing ? NEGATIVE : "text-muted-foreground",
                       )}
                     >
                       {pctOfIncome(m.net, m.income)}
                     </span>
+                    {m.movedToSavings !== 0 && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {movedLine(m.movedToSavings)}
+                      </span>
+                    )}
                   </td>
                   <td
                     className={cn(
                       CELL,
                       "font-semibold",
-                      m.cumulative < 0 ? NEGATIVE : "text-foreground",
+                      m.cumulative < 0 && !incomplete ? NEGATIVE : "text-foreground",
                     )}
                   >
                     {formatCurrency(m.cumulative)}

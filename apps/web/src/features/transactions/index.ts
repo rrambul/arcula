@@ -10,3 +10,4 @@ export {
   useDeleteRecurringGroup,
 } from "./api/use-transactions";
 export { useMonthlySummary, useTrendSummary } from "./api/use-summary";
+export { MissingIncomePrompt } from "./components/missing-income-prompt";

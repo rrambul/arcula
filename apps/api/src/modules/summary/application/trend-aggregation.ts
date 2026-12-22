@@ -1,5 +1,9 @@
 import { round2 } from "@arcula/shared-utils";
-import type { TrendInvestmentRow, TrendTransactionRow } from "./daos/trend-summary.dao.interface";
+import type {
+  TrendInvestmentRow,
+  TrendLinkedRow,
+  TrendTransactionRow,
+} from "./daos/trend-summary.dao.interface";
 
 export interface MonthTrendItem {
   month: string;
@@ -12,6 +16,14 @@ export interface MonthTrendItem {
   realizedExpenses: number;
   plannedIncome: number;
   realizedIncome: number;
+  /**
+   * The money the month's investments, aportes and goal deposits take out of
+   * the account, less what its resgates bring back (their linked
+   * transactions, planned ones included). Income and expenses above leave
+   * these rows out, so `balance - movedToSavings` is the monthly summary's
+   * balance: what is left in the account.
+   */
+  movedToSavings: number;
 }
 
 /** One month's rows, already narrowed to that month. */
@@ -19,12 +31,14 @@ export interface TrendMonthRows {
   transactions: TrendTransactionRow[];
   investments: TrendInvestmentRow[];
   aportes: TrendInvestmentRow[];
+  /** The linked transactions dated in the month. Optional: none when left out. */
+  linked?: TrendLinkedRow[];
 }
 
 /** Tallies one month of the trend from the rows dated in it. */
 export function tallyTrendMonth(
   month: string,
-  { transactions, investments, aportes }: TrendMonthRows,
+  { transactions, investments, aportes, linked = [] }: TrendMonthRows,
 ): MonthTrendItem {
   let totalIncome = 0;
   let totalExpenses = 0;
@@ -58,6 +72,11 @@ export function tallyTrendMonth(
     else totalInvestments += mv.amount;
   }
 
+  let movedToSavings = 0;
+  for (const t of linked) {
+    movedToSavings += t.type === "RECEIVABLE" ? -t.amount : t.amount;
+  }
+
   return {
     month,
     totalIncome: round2(totalIncome),
@@ -69,5 +88,6 @@ export function tallyTrendMonth(
     realizedExpenses: round2(realizedExpenses),
     plannedIncome: round2(plannedIncome),
     realizedIncome: round2(realizedIncome),
+    movedToSavings: round2(movedToSavings),
   };
 }

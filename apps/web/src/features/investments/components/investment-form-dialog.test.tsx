@@ -108,6 +108,61 @@ describe("InvestmentFormDialog", () => {
     expect(screen.getByRole("option", { name: "Prefixed" })).toBeInTheDocument();
   });
 
+  it("starts a new Tesouro Direto position at 100% of CDI, in plain view, and submits it", async () => {
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    await user.selectOptions(screen.getByLabelText("Type"), "TREASURY");
+
+    expect(screen.getByText(/^Tesouro Selic follows CDI/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Benchmark (optional)")).toHaveValue("CDI");
+    expect(screen.getByLabelText("Rate / % (optional)")).toHaveValue(100);
+
+    await user.type(screen.getByLabelText("Name"), "Tesouro Selic 2029");
+    await user.type(screen.getByLabelText(/^Amount/), "5000");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(create.mutate).toHaveBeenCalled());
+    expect(create.mutate.mock.calls[0]![0]).toMatchObject({
+      type: "TREASURY",
+      benchmarkType: "CDI",
+      benchmarkValue: 100,
+    });
+  });
+
+  it("takes its own benchmark back when the type moves on, but keeps one the user picked", async () => {
+    const { user } = renderWithUser(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
+    const type = screen.getByLabelText("Type");
+    await user.selectOptions(type, "TREASURY");
+    await user.selectOptions(type, "STOCKS");
+    expect(screen.getByLabelText("Benchmark (optional)")).toHaveValue("");
+    expect(screen.queryByText(/^Tesouro Selic follows CDI/)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Benchmark (optional)"), "IPCA");
+    await user.selectOptions(type, "TREASURY");
+    expect(screen.getByLabelText("Benchmark (optional)")).toHaveValue("IPCA");
+  });
+
+  it("never changes the benchmark of a position being edited", async () => {
+    const { user } = renderWithUser(
+      <InvestmentFormDialog
+        open
+        onOpenChange={vi.fn()}
+        investment={makeInvestment({ type: "STOCKS", benchmarkType: null }) as never}
+      />,
+    );
+    await user.selectOptions(screen.getByLabelText("Type"), "TREASURY");
+    expect(screen.queryByLabelText("Benchmark (optional)")).not.toBeInTheDocument();
+  });
+
+  it("opens the details of an edited position that could project its yield but has no benchmark", () => {
+    render(
+      <InvestmentFormDialog
+        open
+        onOpenChange={vi.fn()}
+        investment={makeInvestment({ type: "TREASURY", benchmarkType: null }) as never}
+      />,
+    );
+    expect(screen.getByLabelText("Benchmark (optional)")).toHaveValue("");
+  });
+
   it("shows the date it will submit and starts the amount blank", () => {
     render(<InvestmentFormDialog open onOpenChange={vi.fn()} />);
     // A date input given a Date object renders empty; the form must show the day.

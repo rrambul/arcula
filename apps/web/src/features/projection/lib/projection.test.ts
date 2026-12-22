@@ -15,6 +15,7 @@ function trendMonth(month: string, income: number, expenses: number): MonthTrend
     realizedExpenses: 0,
     plannedIncome: 0,
     realizedIncome: 0,
+    movedToSavings: 0,
   };
 }
 
@@ -59,6 +60,58 @@ describe("computeProjection", () => {
     const result = computeProjection([month], [], [], 0);
     expect(result.months[0]!.net).toBe(4000);
     expect(result.finalCumulative).toBe(4000);
+  });
+
+  it("shows the month's net as the dashboard balance and keeps what went into savings in the total", () => {
+    // The sample month: R$4,949.23 left before the R$6,120 put into an
+    // investment and a goal, which the dashboard counts as gone from the account.
+    const month = { ...trendMonth("2026-12", 10000, 5050.77), movedToSavings: 6120 };
+    const result = computeProjection([month, trendMonth("2027-01", 1000, 0)], [], [], 0);
+
+    expect(result.months[0]!.net).toBe(-1170.77);
+    expect(result.months[0]!.movedToSavings).toBe(6120);
+    expect(result.months[0]!.cumulative).toBeCloseTo(4949.23, 10);
+    expect(result.finalCumulative).toBeCloseTo(5949.23, 10);
+  });
+
+  it("treats money back from a resgate as already saved: the net rises, the total does not", () => {
+    const month = { ...trendMonth("2026-12", 1000, 400), movedToSavings: -300 };
+    const result = computeProjection([month], [], [], 0);
+
+    expect(result.months[0]!.net).toBe(900);
+    expect(result.finalCumulative).toBe(600);
+  });
+
+  it("flags the months with no income entered", () => {
+    const result = computeProjection(
+      [trendMonth("2026-12", 9000, 3000), trendMonth("2027-01", 0, 3000)],
+      [],
+      [],
+      0,
+    );
+
+    expect(result.months.map((m) => m.incomeMissing)).toEqual([false, true]);
+    expect(result.monthsWithoutIncome).toEqual(["2027-01"]);
+  });
+
+  it("earns no yield on a balance below zero, and says so", () => {
+    const rate = 0.01;
+    const result = computeProjection(
+      [trendMonth("2026-12", 0, 1000), trendMonth("2027-01", 0, 0), trendMonth("2027-02", 3000, 0)],
+      [],
+      [],
+      rate,
+    );
+
+    // m1: −1000 ; m2: still −1000 (no yield on a debt) ; m3: −1000 + 3000 = 2000
+    expect(result.months[1]!.cumulativeWithYield).toBe(-1000);
+    expect(result.months[2]!.cumulativeWithYield).toBe(2000);
+    expect(result.yieldPaused).toBe(true);
+  });
+
+  it("does not report a pause when the balance never goes below zero", () => {
+    const result = computeProjection([trendMonth("2026-12", 1000, 0)], [], [], 0.01);
+    expect(result.yieldPaused).toBe(false);
   });
 
   it("accumulates income − expenses − wishlist from zero, in order", () => {
@@ -317,6 +370,7 @@ describe("projectionHeadline", () => {
     expect(projectionHeadline(res)).toEqual({
       lastMonth: "2026-10",
       final: 12000,
+      incomplete: false,
       goal: { kind: "reached", month: "2026-09", surplus: 5000 },
     });
   });
@@ -324,6 +378,27 @@ describe("projectionHeadline", () => {
   it("gives the shortfall as a positive amount when the goals are out of reach", () => {
     const res = computeProjection(months, [], [fund({ targetAmount: 20000 })], 0);
     expect(projectionHeadline(res).goal).toEqual({ kind: "short", shortfall: 8000 });
+  });
+
+  it("calls a shortfall incomplete while some months have no income entered", () => {
+    const gap = [trendMonth("2026-12", 10000, 6000), trendMonth("2027-01", 0, 6000)];
+    const res = computeProjection(gap, [], [fund({ targetAmount: 20000 })], 0);
+
+    expect(projectionHeadline(res)).toMatchObject({
+      final: -2000,
+      incomplete: true,
+      goal: { kind: "incomplete", months: ["2027-01"] },
+    });
+  });
+
+  it("still says reached with months missing income: adding income can only help", () => {
+    const gap = [trendMonth("2026-12", 10000, 0), trendMonth("2027-01", 0, 1000)];
+    const res = computeProjection(gap, [], [fund({ targetAmount: 5000 })], 0);
+
+    expect(projectionHeadline(res)).toMatchObject({
+      incomplete: true,
+      goal: { kind: "reached", month: "2026-12" },
+    });
   });
 
   it("reaches the goals in the first month when the starting amount already covers them", () => {

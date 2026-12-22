@@ -15,6 +15,12 @@ export interface MonthTrendItem {
   realizedExpenses: number;
   plannedIncome: number;
   realizedIncome: number;
+  /**
+   * What the month's investments, aportes and goal deposits take out of the
+   * account, less its resgates. Income and expenses leave those rows out, so
+   * `balance - movedToSavings` is the monthly summary's balance.
+   */
+  movedToSavings: number;
 }
 
 export function useMonthlySummary(month: string) {

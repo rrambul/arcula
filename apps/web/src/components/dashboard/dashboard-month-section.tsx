@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { IconWallet as Wallet } from "@tabler/icons-react";
 import type { MonthlySummary } from "@arcula/shared-types";
-import { AllowanceCard } from "@/features/allowance";
+import { ALLOWANCE_BREAKDOWN_ID, AllowanceCard } from "@/features/allowance";
 import { SectionHeading } from "./section-heading";
 import { BalanceCard } from "./balance-card";
 import { PlanStatusCard } from "./plan-status-card";
@@ -40,7 +40,7 @@ export function DashboardMonthSection({
           much can I spend"; the column beside it says whether the plan is
           on track and gives the month's balance as context. */}
       <div className="grid items-start gap-4 lg:grid-cols-5">
-        <div className="min-w-0 lg:col-span-3">
+        <div id={ALLOWANCE_BREAKDOWN_ID} className="min-w-0 scroll-mt-28 lg:col-span-3">
           <AllowanceCard plannedWishlist={plannedWishlist} />
         </div>
 

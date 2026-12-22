@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { useLocale } from "next-intl";
+import { useUiStore } from "@/lib/stores/ui-store";
 import { ProjectionView } from "./projection-view";
 import {
   makeWishlistItem,
@@ -19,7 +20,10 @@ vi.mock("@arcula/shared-utils", async (importOriginal) => ({
   CDI_ANNUAL_RATE: 0.1425,
 }));
 
-vi.mock("@/features/transactions", () => ({ useTrendSummary: vi.fn() }));
+vi.mock("@/features/transactions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/transactions")>()),
+  useTrendSummary: vi.fn(),
+}));
 vi.mock("@/features/purchase-wishlist", () => ({ usePurchaseWishlist: vi.fn() }));
 // The projection measures each goal with the real getFundBalance.
 vi.mock("@/features/funds", async (importOriginal) => ({
@@ -48,6 +52,7 @@ function trendItem(month: string, income: number, expenses: number) {
     realizedExpenses: 0,
     plannedIncome: 0,
     realizedIncome: 0,
+    movedToSavings: 0,
   };
 }
 
@@ -315,6 +320,45 @@ describe("ProjectionView", () => {
     expect(cells).toHaveLength(2);
     for (const td of cells) expect(td).toHaveClass("text-negative");
     expect(screen.getByText("-48%")).toHaveClass("text-negative");
+  });
+
+  it("marks months with no income as not planned and the answer as incomplete, not short", async () => {
+    mockTrend.mockReturnValue(
+      useQueryStub([trendItem("2026-08", 25400, 9300), trendItem("2026-09", 0, 9300)]) as never,
+    );
+    const { user } = renderWithUser(<ProjectionView />);
+
+    expect(screen.getByText("Not planned")).toBeInTheDocument();
+    expect(screen.getByText(/^Incomplete: some months have no income planned/)).toBeInTheDocument();
+    expect(screen.queryByText(/Not enough to reach/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Short of your goals")).not.toBeInTheDocument();
+    expect(screen.getByText("No income planned for Sep 2026.")).toBeInTheDocument();
+    // A month without income is not painted as a loss.
+    const september = screen.getByRole("row", { name: /^Sep 2026/ });
+    for (const td of within(september).getAllByRole("cell")) {
+      expect(td).not.toHaveClass("text-negative");
+    }
+
+    await user.click(screen.getByRole("button", { name: "Add recurring income" }));
+    expect(useUiStore.getState().newTransaction).toMatchObject({
+      open: true,
+      prefill: { recurring: true, date: "2026-09-01" },
+    });
+  });
+
+  it("shows the month's net as the dashboard balance and names what went into savings", () => {
+    mockWishlist.mockReturnValue(useQueryStub([]) as never);
+    mockTrend.mockReturnValue(
+      useQueryStub([{ ...trendItem("2026-08", 10000, 5000), movedToSavings: 6000 }]) as never,
+    );
+    render(<ProjectionView />);
+
+    const row = screen.getByRole("row", { name: /^Aug 2026/ });
+    // Net: 10000 − 5000 − 400 buffer − 6000 = −1400; the total keeps the 6000.
+    expect(within(row).getByText("R$-1400")).toBeInTheDocument();
+    expect(within(row).getByText("R$6000 into investments and goals")).toBeInTheDocument();
+    expect(within(row).getByText("R$4600")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "dashboard" })).toHaveAttribute("href", "/");
   });
 
   it("asks for data instead of drawing a plan of zeros", () => {

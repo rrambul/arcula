@@ -192,3 +192,21 @@ export function sortReturnsRows(
     return sign * (x - y);
   });
 }
+
+/** The types whose yield can follow a rate such as CDI, so a benchmark lets it be projected. */
+const RATE_TYPES: ReadonlySet<InvestmentType> = new Set([
+  InvestmentType.TREASURY,
+  InvestmentType.FIXED_INCOME,
+  InvestmentType.FUNDS,
+  InvestmentType.POUPANCA,
+  InvestmentType.PREVIDENCIA,
+]);
+
+/**
+ * Whether the position could have its yield projected but has no benchmark
+ * yet: the card then offers to set one. Stocks, FIIs, ETFs, crypto and the
+ * like follow no rate, so they are never asked.
+ */
+export function needsBenchmark(inv: Pick<Investment, "type" | "benchmarkType">): boolean {
+  return inv.benchmarkType == null && RATE_TYPES.has(inv.type);
+}

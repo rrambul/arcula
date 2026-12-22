@@ -901,7 +901,7 @@
     "formMovementIsPlanned": "Hasn't happened yet (planned)",
     "investedByMonthEnd": "Invested by month end",
     "cdiFootnote": "CDI-linked positions in 12 months: {total} ({yield})",
-    "cdiFootnoteNone": "No position follows CDI, so there is no 12-month CDI projection.",
+    "cdiFootnoteNone": "No position follows CDI, so there is no 12-month CDI projection. Set a benchmark on a position to project its yield.",
     "cdiFootnoteLabel": "CDI projection",
     "cdiFootnoteHint": "What your active positions that follow CDI would hold in 12 months, each at its % of today's CDI ({rate} a year). Stocks, FIIs, crypto and other positions with no CDI benchmark stay out. A reference point, not a forecast.",
     "summaryError": "We couldn't load the figures for {month}.",
@@ -939,7 +939,9 @@
     "noPlannedIn": "Nothing planned for {month}",
     "addPlanned": "Plan an investment",
     "formMoreDetails": "More details (optional)",
-    "plannedStatusHint": "Confirm it once the money is invested."
+    "plannedStatusHint": "Confirm it once the money is invested.",
+    "setBenchmark": "Set a benchmark to project yield",
+    "formTreasuryHint": "Tesouro Selic follows CDI, so the benchmark starts at 100% of CDI. For Tesouro IPCA+ or Prefixado, change it under More details."
   },
   "projection": {
     "title": "Projection",
@@ -966,7 +968,7 @@
     "legendNoYield": "Without yield",
     "legendWithYield": "With CDI yield",
     "legendGoals": "Goals",
-    "assumptions": "Starts from the starting amount you enter (zero by default; it earns yield too) and adds each month's expected income minus expenses, short-term planned wishlist (long-term items are not counted), and a contingency margin (a % of income you choose, for the unforeseen). It uses your planned and recurring entries and doesn't include one-off events not yet recorded. The goals line is what your goals still need: each target minus what you have saved in it, so leave that money out of the starting amount. The CDI rate is a fixed estimate, not today's rate.",
+    "assumptions": "Starts from the starting amount you enter (zero by default; it earns yield too) and adds each month's expected income minus expenses, short-term planned wishlist (long-term items are not counted), and a contingency margin (a % of income you choose, for the unforeseen). Money you put into investments and goals stays in the total: it leaves your account but is still saved. It uses your planned and recurring entries and doesn't include one-off events not yet recorded. A month with no income entered counts only what goes out, so the projection says it is incomplete. The goals line is what your goals still need: each target minus what you have saved in it, so leave that money out of the starting amount. The CDI rate is a fixed estimate, not today's rate, and a total below zero earns no yield.",
     "withYield": "With CDI yield",
     "yieldGain": "{amount} at an estimated CDI of {rate} a year",
     "shortOfGoals": "Short of your goals",
@@ -982,7 +984,14 @@
     "emptyDescription": "The projection adds up the planned income and expenses of the coming months. Add your income and recurring bills, and create goals to compare against.",
     "emptyIncome": "Add income",
     "emptyBills": "Add bills",
-    "emptyGoals": "Create a goal"
+    "emptyGoals": "Create a goal",
+    "tableIncomeMissing": "Not planned",
+    "tableNote": "Net is the month's balance, as on the <link>dashboard</link>. Money put into investments and goals leaves that balance but stays in your accumulated savings.",
+    "netMovedIn": "{amount} into investments and goals",
+    "netMovedOut": "{amount} back from investments and goals",
+    "heroIncomplete": "Incomplete: some months have no income planned, so it can't tell yet whether you reach your goals.",
+    "missingDetail": "Until then, those months count only what goes out, and the projection is incomplete.",
+    "yieldPaused": "No yield while below zero."
   },
   "wishlist": {
     "title": "Wishlist",
@@ -1353,8 +1362,8 @@
     "target": "Target",
     "actual": "Actual",
     "ofIncome": "% of income",
-    "remainingLeft": "{amount} left",
-    "remainingOver": "{amount} over",
+    "remainingLeft": "{amount} of target unused",
+    "remainingOver": "{amount} over target",
     "remainingToGo": "{amount} to go",
     "targetReached": "Target reached",
     "overIncomeWarning": "Your budgets total more than this month's income of {income} — {amount} over.",
@@ -1371,7 +1380,7 @@
     "formDefaultMonthlyTarget": "Default monthly target",
     "statBudgeted": "Spending budget",
     "statSpent": "Spent",
-    "statRemaining": "Left to spend",
+    "statRemaining": "Target unused",
     "statSaved": "Saved & invested",
     "statSavedOf": "Target: {amount}",
     "formTargetMode": "How the target is set",
@@ -1404,7 +1413,10 @@
     "loadError": "Couldn't load your budgets.",
     "summaryError": "Couldn't load the spending for {month}.",
     "actualUnknown": "Spending unavailable",
-    "outsideBudgetsLabel": "Outside budgets"
+    "outsideBudgetsLabel": "Outside budgets",
+    "planGap": "Your budgets have {unused} of target unused, but the month's plan leaves only {available} to spend.",
+    "planGapShort": "Your budgets have {unused} of target unused, but the month's plan is already {short} short.",
+    "planGapLink": "See the breakdown"
   },
   "chat": {
     "title": "AI Assistant",
@@ -1513,7 +1525,10 @@
     "parcelas": "{count, plural, one {# installment} other {# installments}}",
     "empty": "Nothing committed yet — no installments or recurring bills in the next {n} months.",
     "error": "Couldn't load your commitments right now.",
-    "thresholds": "Up to {healthy}: comfortable · from {tight}: tight"
+    "thresholds": "Up to {healthy}: comfortable · from {tight}: tight",
+    "committedShareWithIncome": "Committed in the {count, plural, one {# month} other {# months}} with income planned",
+    "noIncomeMonth": "no income planned",
+    "missingDetail": "Until then, those months stay out of the share."
   },
   "allowance": {
     "title": "Still available to spend",
@@ -1556,7 +1571,8 @@
     "endDayHint": "The day the money has to last until, such as the day before payday. It changes the daily amount; the total stays the same.",
     "marginHint": "Sets part of your income aside for the unexpected before working out what you can still spend.",
     "wishlistFits": "After this month's wishlist ({planned}), {leftover} is left.",
-    "wishlistShort": "This month's wishlist ({planned}) is {amount} more than you can still spend."
+    "wishlistShort": "This month's wishlist ({planned}) is {amount} more than you can still spend.",
+    "rowShort": "{amount} short"
   },
   "anomalies": {
     "title": "Anomaly Detection",
@@ -1907,5 +1923,10 @@
     "noticeRemote": "The model runs at {endpoint}, outside this server. Your data is sent there for each AI request.",
     "noticeAdmin": "Your admin chose this provider. Settings > AI shows it at any time.",
     "noticeOk": "Got it"
+  },
+  "missingIncome": {
+    "title": "No income planned for {months}.",
+    "body": "Add your salary as recurring income.",
+    "action": "Add recurring income"
   }
 }

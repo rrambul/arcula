@@ -9,6 +9,8 @@ import {
   nullableString,
   plannedInvestmentDefaults,
   hasPositionDetails,
+  suggestedBenchmark,
+  benchmarkOnTypeChange,
 } from "./investment-form";
 
 const investment = (overrides: Record<string, unknown> = {}) =>
@@ -152,5 +154,43 @@ describe("nullableString", () => {
   it("keeps a chosen value", () => {
     expect(nullableString("DAILY")).toBe("DAILY");
     expect(nullableString("Nubank")).toBe("Nubank");
+  });
+});
+
+describe("suggestedBenchmark", () => {
+  it("starts Tesouro Direto at 100% of CDI, the way Tesouro Selic pays", () => {
+    expect(suggestedBenchmark(InvestmentType.TREASURY)).toEqual({
+      benchmarkType: BenchmarkType.CDI,
+      benchmarkValue: 100,
+    });
+  });
+
+  it("suggests nothing for other types, poupança included", () => {
+    expect(suggestedBenchmark(InvestmentType.POUPANCA)).toBeNull();
+    expect(suggestedBenchmark(InvestmentType.STOCKS)).toBeNull();
+    expect(suggestedBenchmark(undefined)).toBeNull();
+  });
+});
+
+describe("benchmarkOnTypeChange", () => {
+  const empty = { benchmarkType: null, benchmarkValue: null };
+  const cdi100 = { benchmarkType: BenchmarkType.CDI, benchmarkValue: 100 };
+
+  it("fills an empty benchmark when the type has a suggestion", () => {
+    expect(benchmarkOnTypeChange(InvestmentType.TREASURY, empty, null)).toEqual(cdi100);
+  });
+
+  it("never overwrites a benchmark the user set", () => {
+    const ipca = { benchmarkType: BenchmarkType.IPCA, benchmarkValue: 6 };
+    expect(benchmarkOnTypeChange(InvestmentType.TREASURY, ipca, null)).toBeUndefined();
+    expect(benchmarkOnTypeChange(InvestmentType.STOCKS, ipca, cdi100)).toBeUndefined();
+  });
+
+  it("takes its own suggestion back when the type moves to one without", () => {
+    expect(benchmarkOnTypeChange(InvestmentType.STOCKS, cdi100, cdi100)).toEqual(empty);
+  });
+
+  it("leaves an empty benchmark alone for a type without a suggestion", () => {
+    expect(benchmarkOnTypeChange(InvestmentType.STOCKS, empty, null)).toBeUndefined();
   });
 });

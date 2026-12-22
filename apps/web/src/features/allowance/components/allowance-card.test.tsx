@@ -80,6 +80,45 @@ describe("AllowanceCard", () => {
     expect(screen.getByText("−R$8000")).toBeInTheDocument();
   });
 
+  it("sets the results apart and writes a negative result as a shortfall, not a minus", async () => {
+    mockUse.mockReturnValue(
+      query({
+        data: data({ allowance: -400, variableSpent: 770.77, stillAvailable: -1170.77 }),
+      }) as any,
+    );
+    const { user } = renderWithUser(<AllowanceCard />);
+    await user.click(screen.getByRole("button", { name: "Show the breakdown" }));
+
+    const budget = screen.getByText("Variable budget").closest("div")!;
+    expect(budget).toHaveClass("border-t");
+    expect(budget).toHaveTextContent(/^=/);
+    expect(screen.getByText("R$400 short")).toHaveClass("text-negative");
+    expect(screen.getByText("R$1170.77 short")).toHaveClass("text-negative");
+    // The line taken off keeps its minus sign.
+    expect(screen.getByText("−R$770.77")).toBeInTheDocument();
+  });
+
+  it("writes a positive result plainly", async () => {
+    mockUse.mockReturnValue(query({ data: data() }) as any);
+    const { user } = renderWithUser(<AllowanceCard />);
+    await user.click(screen.getByRole("button", { name: "Show the breakdown" }));
+
+    const still = screen.getByText("Still available").closest("div")!;
+    expect(still).toHaveClass("border-t");
+    expect(still).not.toHaveTextContent("short");
+  });
+
+  it("opens the breakdown when the dashboard is reached through its anchor", () => {
+    window.history.replaceState(null, "", "/#allowance-breakdown");
+    try {
+      mockUse.mockReturnValue(query({ data: data() }) as any);
+      render(<AllowanceCard />);
+      expect(screen.getByText("Expected income")).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("is headed by its title, so heading navigation reaches the page's main figure", () => {
     mockUse.mockReturnValue(query({ data: data() }) as any);
     render(<AllowanceCard />);

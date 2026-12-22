@@ -22,11 +22,14 @@ export function BudgetGroupStats({
   totals,
   loading,
   anyOver,
+  planShort = false,
 }: {
   totals: BudgetTotals;
   loading: boolean;
-  /** A spending budget went past its target: "Left to spend" must not read as all clear. */
+  /** A spending budget went past its target: the unused target must not read as all clear. */
   anyOver: boolean;
+  /** The month's plan leaves less to spend than the unused target: not all clear either. */
+  planShort?: boolean;
 }) {
   const t = useTranslations("budgetGroups");
   const statCount = (totals.spending ? 3 : 0) + (totals.savings ? 1 : 0);
@@ -47,7 +50,7 @@ export function BudgetGroupStats({
   }
 
   const leftTone = (left: number) =>
-    left < 0 ? "text-negative" : anyOver ? "text-warning" : "text-positive";
+    left < 0 ? "text-negative" : anyOver || planShort ? "text-warning" : "text-positive";
 
   return (
     <div className={`grid gap-3 ${GRID_CLASS[statCount] ?? "grid-cols-1"}`}>

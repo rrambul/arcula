@@ -263,6 +263,15 @@ describe("InvestmentList", () => {
     expect(screen.getByText("Withdrawal")).toBeInTheDocument();
   });
 
+  it("offers to set a benchmark on a position that could project its yield, opening the edit form", async () => {
+    const { user } = renderWithUser(<InvestmentList />);
+    const buttons = screen.getAllByRole("button", { name: "Set a benchmark to project yield" });
+    expect(buttons.length).toBeGreaterThan(0);
+    await user.click(buttons[0]!);
+    expect(screen.getByText("Edit investment")).toBeInTheDocument();
+    expect(screen.getByLabelText("Benchmark (optional)")).toBeInTheDocument();
+  });
+
   it("shows investment notes", () => {
     render(<InvestmentList />);
     expect(screen.getByText("Government bonds")).toBeInTheDocument();

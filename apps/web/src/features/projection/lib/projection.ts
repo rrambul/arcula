@@ -17,11 +17,22 @@ export interface ProjectionMonth {
   wishlist: number;
   /** Contingency buffer set aside for the month (a % of income). */
   contingency: number;
-  /** Month net added to savings: income − expenses − wishlist − contingency. */
+  /**
+   * Money the month's investments, aportes and goal deposits take out of the
+   * account, less its resgates. It leaves the account but stays saved.
+   */
+  movedToSavings: number;
+  /**
+   * The month's balance: income − expenses − wishlist − contingency −
+   * movedToSavings. Without wishlist and buffer it is the dashboard's
+   * projected balance for the month.
+   */
   net: number;
-  /** Running accumulated savings, no yield. */
+  /** No income is entered for the month: its net counts only what goes out. */
+  incomeMissing: boolean;
+  /** Running accumulated savings (each month's net plus what it moved into savings), no yield. */
   cumulative: number;
-  /** Running accumulated savings with monthly CDI compounding. */
+  /** As `cumulative`, with monthly CDI compounding on a positive balance only. */
   cumulativeWithYield: number;
 }
 
@@ -51,14 +62,23 @@ export interface ProjectionResult {
   finalCumulativeWithYield: number;
   /** finalCumulative − goalTotal (how much clears the goals, no yield). */
   surplusVsGoals: number;
+  /** The months (`YYYY-MM`) with no income entered: the projection is incomplete for them. */
+  monthsWithoutIncome: string[];
+  /** Some month started below zero, so it earned no yield (a debt does not earn CDI). */
+  yieldPaused: boolean;
 }
 
 /**
  * Month-by-month accumulated-savings projection, starting from `initialAmount`
  * (money already saved) at the first trend month. Each month adds
- * `income − expenses − plannedWishlist` to the running total; the CDI variant
- * additionally compounds the prior balance — the initial amount included — at
- * `monthlyRate` before adding the month's net.
+ * `income − expenses − plannedWishlist − contingency` to the running total;
+ * the CDI variant additionally compounds the prior balance — the initial
+ * amount included — at `monthlyRate` before adding the month, but only while
+ * that balance is above zero: money owed earns no CDI.
+ *
+ * The month's `net` is its balance as the dashboard shows it: the money put
+ * into investments and goals (`movedToSavings`) comes off it, because it
+ * leaves the account. It is still saved, so the running total adds it back.
  *
  * `trend` should come from `GET /api/summary/trend` (forward-looking, deterministic,
  * includes planned transactions). Wishlist items are matched to months by their
@@ -93,21 +113,29 @@ export function computeProjection(
 
   let cumulative = initialAmount;
   let cumulativeWithYield = initialAmount;
+  let yieldPaused = false;
   const months: ProjectionMonth[] = trend.map((m) => {
     const wishlistSpend = wishlistByMonth.get(m.month) ?? 0;
     // Contingency buffer for the unforeseen — a share of the month's income,
     // rounded to cents.
     const contingency = Math.round(m.totalIncome * (contingencyPct / 100) * 100) / 100;
-    const net = m.totalIncome - m.totalExpenses - wishlistSpend - contingency;
-    cumulative += net;
-    cumulativeWithYield = cumulativeWithYield * (1 + monthlyRate) + net;
+    const saved = m.totalIncome - m.totalExpenses - wishlistSpend - contingency;
+    const net = roundCents(saved - m.movedToSavings);
+    cumulative += saved;
+    // A balance below zero is money owed: it earns no yield.
+    if (cumulativeWithYield < 0 && monthlyRate > 0) yieldPaused = true;
+    const yieldBase =
+      cumulativeWithYield > 0 ? cumulativeWithYield * (1 + monthlyRate) : cumulativeWithYield;
+    cumulativeWithYield = yieldBase + saved;
     return {
       month: m.month,
       income: m.totalIncome,
       expenses: m.totalExpenses,
       wishlist: wishlistSpend,
       contingency,
+      movedToSavings: m.movedToSavings,
       net,
+      incomeMissing: m.totalIncome <= 0,
       cumulative,
       cumulativeWithYield,
     };
@@ -139,6 +167,8 @@ export function computeProjection(
     finalCumulative,
     finalCumulativeWithYield,
     surplusVsGoals: finalCumulative - goalTotal,
+    monthsWithoutIncome: months.filter((m) => m.incomeMissing).map((m) => m.month),
+    yieldPaused,
   };
 }
 
@@ -149,13 +179,20 @@ export type ProjectionGoalStatus =
   /** The savings reach the goals' total in `month` and end `surplus` above it. */
   | { kind: "reached"; month: string; surplus: number }
   /** The savings end `shortfall` below the goals' total. */
-  | { kind: "short"; shortfall: number };
+  | { kind: "short"; shortfall: number }
+  /**
+   * The savings end below the goals' total, but some months have no income
+   * entered: the projection can't tell yet, so it does not say "short".
+   */
+  | { kind: "incomplete"; months: string[] };
 
 export interface ProjectionHeadline {
   /** The last projected month (`YYYY-MM`), or null when there is none. */
   lastMonth: string | null;
   /** Savings at the end of the horizon, without yield. */
   final: number;
+  /** Some months have no income entered, so `final` is not a forecast yet. */
+  incomplete: boolean;
   goal: ProjectionGoalStatus;
 }
 
@@ -163,12 +200,20 @@ export interface ProjectionHeadline {
  * The answer at the top of the page, from figures `computeProjection` already
  * worked out: how much there will be at the end, and whether and when that
  * passes the goals' total. Uses the no-yield curve, as the surplus does.
+ *
+ * Months with no income entered make a shortfall unknowable: adding their
+ * income can only raise the savings, so "reached" still holds, but "short"
+ * becomes "incomplete".
  */
 export function projectionHeadline(result: ProjectionResult): ProjectionHeadline {
   const lastMonth = result.months[result.months.length - 1]?.month ?? null;
-  const base = { lastMonth, final: result.finalCumulative };
+  const incomplete = result.monthsWithoutIncome.length > 0;
+  const base = { lastMonth, final: result.finalCumulative, incomplete };
   if (result.goals.length === 0) return { ...base, goal: { kind: "none" } };
   if (result.surplusVsGoals < 0) {
+    if (incomplete) {
+      return { ...base, goal: { kind: "incomplete", months: result.monthsWithoutIncome } };
+    }
     return { ...base, goal: { kind: "short", shortfall: -result.surplusVsGoals } };
   }
   const first = result.months.find((m) => m.cumulative >= result.goalTotal);

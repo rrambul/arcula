@@ -9,6 +9,14 @@ export interface TrendTransactionRow {
   status: TransactionStatus;
 }
 
+/** A transaction an investment, an aporte, a resgate or a goal deposit wrote. Decimals already numbers. */
+export interface TrendLinkedRow {
+  /** Date-only, at UTC midnight: bucket it by month with `toUtcMonth`. */
+  date: Date;
+  amount: number;
+  type: TransactionType;
+}
+
 /** A position started, or an aporte made, in the range. Decimals already numbers. */
 export interface TrendInvestmentRow {
   /** Date-only, at UTC midnight: bucket it by month with `toUtcMonth`. */
@@ -32,6 +40,16 @@ export interface ITrendSummaryDao {
     userId: string,
     range: { start: Date; end: Date },
   ): Promise<TrendTransactionRow[]>;
+  /**
+   * Only the transactions an investment, an aporte, a resgate or a goal
+   * deposit wrote: the money they moved out of (or back into) the account,
+   * which the monthly summary's balance counts and the trend's income and
+   * expenses leave out.
+   */
+  listLinkedTransactions(
+    userId: string,
+    range: { start: Date; end: Date },
+  ): Promise<TrendLinkedRow[]>;
   /**
    * Every investment row dated in the range, planned ones flagged. Child
    * positions (contributions) are included, unlike the monthly summary's

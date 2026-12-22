@@ -42,7 +42,8 @@ export function ProjectionHero({
           <p
             className={cn(
               "font-display mt-1 text-3xl font-bold tabular-nums sm:text-4xl",
-              headline.final < 0 && NEGATIVE,
+              // Without some months' income the total is not a forecast: no alarm colour.
+              headline.final < 0 && !headline.incomplete && NEGATIVE,
             )}
           >
             {formatCurrency(headline.final)}
@@ -52,11 +53,12 @@ export function ProjectionHero({
               "mt-1 text-sm",
               goal.kind === "reached" && POSITIVE,
               goal.kind === "short" && SHORT,
-              goal.kind === "none" && "text-muted-foreground",
+              (goal.kind === "none" || goal.kind === "incomplete") && "text-muted-foreground",
             )}
           >
             {goal.kind === "reached" && t("heroReached", { month: month(goal.month) })}
             {goal.kind === "short" && t("heroShort")}
+            {goal.kind === "incomplete" && t("heroIncomplete")}
             {goal.kind === "none" &&
               t.rich("heroNoGoals", {
                 link: (chunks) => (
@@ -83,6 +85,9 @@ export function ProjectionHero({
                 rate: cdiRate,
               })}
             </dd>
+            {result.yieldPaused && (
+              <dd className="text-xs text-muted-foreground">{t("yieldPaused")}</dd>
+            )}
           </div>
           {goal.kind !== "none" && (
             <>
@@ -92,21 +97,23 @@ export function ProjectionHero({
                   {formatCurrency(result.goalTotal)}
                 </dd>
               </div>
-              <div>
-                {/* "Folga" is spare money: a shortfall gets its own label and a
+              {goal.kind !== "incomplete" && (
+                <div>
+                  {/* "Folga" is spare money: a shortfall gets its own label and a
                     positive amount, never a negative slack. */}
-                <dt className="text-xs text-muted-foreground">
-                  {goal.kind === "short" ? t("shortOfGoals") : t("surplusVsGoals")}
-                </dt>
-                <dd
-                  className={cn(
-                    "text-base font-semibold tabular-nums",
-                    goal.kind === "short" ? SHORT : POSITIVE,
-                  )}
-                >
-                  {formatCurrency(goal.kind === "short" ? goal.shortfall : goal.surplus)}
-                </dd>
-              </div>
+                  <dt className="text-xs text-muted-foreground">
+                    {goal.kind === "short" ? t("shortOfGoals") : t("surplusVsGoals")}
+                  </dt>
+                  <dd
+                    className={cn(
+                      "text-base font-semibold tabular-nums",
+                      goal.kind === "short" ? SHORT : POSITIVE,
+                    )}
+                  >
+                    {formatCurrency(goal.kind === "short" ? goal.shortfall : goal.surplus)}
+                  </dd>
+                </div>
+              )}
             </>
           )}
         </dl>

@@ -12,7 +12,9 @@ import { IconChartPie as PieChartIcon } from "@tabler/icons-react";
 import { InfoHint } from "@/components/ui/info-hint";
 import { DEFAULT_COLORS } from "../lib/dashboard-colors";
 import { overIncomeBy } from "../lib/budget-totals";
+import { planGap, unusedSpendingTarget } from "../lib/plan-gap";
 import { BudgetGroupOverIncomeWarning } from "./budget-group-over-income-warning";
+import { BudgetGroupPlanGapNote } from "./budget-group-plan-gap-note";
 
 /** The slice of a budget that says how its target is set, for the badges. */
 type TargetRule = Pick<BudgetGroup, "id" | "incomePct" | "stretchTarget">;
@@ -25,13 +27,15 @@ interface Props {
   groups?: TargetRule[];
   /** Lets the dashboard's plan status link straight to the card. */
   id?: string;
+  /** What the month's plan still leaves to spend (the allowance); null while it loads. */
+  stillAvailable?: number | null;
 }
 
 /**
  * Each budget's spend against its target, one row each. No donut beside the
  * bars: it drew the same numbers a second time.
  */
-export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
+export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvailable }: Props) {
   const t = useTranslations("budgetGroups");
 
   if (data.length === 0) return null;
@@ -45,6 +49,14 @@ export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
   // month — you've planned to spend more than you earn.
   const overIncome = overIncomeBy(totalTarget, income);
   const isOverIncome = overIncome > 0;
+  // The budgets' room against what the plan leaves: when the targets promise
+  // more than that, say so here instead of calling the room "left to spend".
+  const gap = planGap(
+    unusedSpendingTarget(
+      data.map((g) => ({ sourceType: g.sourceType, target: g.monthlyTarget, actual: g.actual })),
+    ),
+    stillAvailable,
+  );
 
   return (
     <Card id={id} className="scroll-mt-28">
@@ -205,6 +217,7 @@ export function BudgetGroupDashboardCard({ data, income, groups, id }: Props) {
           {isOverIncome && income != null && (
             <BudgetGroupOverIncomeWarning overBy={overIncome} income={income} />
           )}
+          {gap && <BudgetGroupPlanGapNote gap={gap} />}
         </div>
       </CardContent>
     </Card>
