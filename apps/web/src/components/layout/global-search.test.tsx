@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GlobalSearch } from "./global-search";
+import { GlobalSearchTrigger } from "./global-search-trigger";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -24,8 +25,17 @@ vi.mock("@/features/purchase-wishlist", () => ({
 
 beforeEach(() => vi.clearAllMocks());
 
+function renderSearch() {
+  return render(
+    <>
+      <GlobalSearchTrigger />
+      <GlobalSearch />
+    </>,
+  );
+}
+
 async function openSearch(user: ReturnType<typeof userEvent.setup>) {
-  render(<GlobalSearch />);
+  renderSearch();
   await user.click(screen.getByRole("button", { name: /search/i }));
 }
 
@@ -66,6 +76,13 @@ describe("GlobalSearch", () => {
     expect(screen.queryByPlaceholderText(/search categories/i)).not.toBeInTheDocument();
     await user.keyboard("{Meta>}k{/Meta}");
     expect(screen.getByPlaceholderText(/search categories/i)).toBeInTheDocument();
+  });
+
+  it("opens with Ctrl+K too", async () => {
+    const user = userEvent.setup();
+    render(<GlobalSearch />);
+    await user.keyboard("{Control>}k{/Control}");
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
   });
 
   it("shows a Learn entry per guide that routes to its page with ?guide=", async () => {

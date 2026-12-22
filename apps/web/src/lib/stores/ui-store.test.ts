@@ -48,6 +48,16 @@ describe("ui store", () => {
     expect(useUiStore.getState().newTransaction.prefill).toBeUndefined();
   });
 
+  it("opens, closes and toggles the search dialog", () => {
+    expect(useUiStore.getState().searchOpen).toBe(false);
+    useUiStore.getState().toggleSearch();
+    expect(useUiStore.getState().searchOpen).toBe(true);
+    useUiStore.getState().toggleSearch();
+    expect(useUiStore.getState().searchOpen).toBe(false);
+    useUiStore.getState().setSearchOpen(true);
+    expect(useUiStore.getState().searchOpen).toBe(true);
+  });
+
   it("counts monthly review requests and keeps the last one's mode", () => {
     useUiStore.getState().requestMonthlyReview();
     expect(useUiStore.getState().reviewRequest).toEqual({ count: 1, mode: "missing" });

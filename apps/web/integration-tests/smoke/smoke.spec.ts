@@ -66,6 +66,13 @@ test.describe("smoke", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
+  test("⌘K opens one search dialog", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+  });
+
   test("settings say AI is off", async ({ page }) => {
     await page.goto("/settings");
     await expect(page.getByText(/AI features are off/i)).toBeVisible();

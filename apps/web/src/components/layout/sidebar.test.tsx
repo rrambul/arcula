@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Sidebar } from "./sidebar";
+import { GlobalSearch } from "./global-search";
 import { LATEST_CHANGELOG_VERSION } from "@/features/changelog";
 import { signOut } from "@/lib/auth/auth-api";
 import { clearLocalUserData } from "@/lib/clear-user-data";
@@ -31,6 +32,9 @@ vi.mock("@/features/notifications", () => ({
 vi.mock("@/features/feedback", () => ({
   FeedbackMenuItem: () => null,
 }));
+
+// The results query five features; this file only counts dialogs.
+vi.mock("./global-search-results", () => ({ GlobalSearchResults: () => null }));
 
 vi.mock("@/features/profile", () => ({
   useProfile: () => ({ data: { displayName: "Sam Doe" } }),
@@ -239,6 +243,26 @@ describe("Sidebar", () => {
       expect(mockPush).not.toHaveBeenCalled();
     },
   );
+
+  // The rail and the phone drawer both render the nav: a dialog in each used
+  // to stack two on one keypress.
+  it("opens exactly one search dialog on ⌘K, and one from the search field", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Sidebar />
+        <GlobalSearch />
+      </>,
+    );
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Search" })[0]!);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
 
   it("renders a mobile bottom nav with quick-add, more, and top destinations", () => {
     render(<Sidebar />);

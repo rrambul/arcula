@@ -34,6 +34,13 @@ interface UiState {
    */
   openNewTransaction: (type?: TransactionType, prefill?: NewTransactionPrefill) => void;
   closeNewTransaction: () => void;
+  /**
+   * The global search dialog (mounted once in the dashboard layout, opened by
+   * the sidebar's search button and by ⌘K / Ctrl+K).
+   */
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+  toggleSearch: () => void;
   /** The type the current page is showing, if it has one (the Transactions tab). */
   pageTransactionType?: TransactionType;
   setPageTransactionType: (type: TransactionType | undefined) => void;
@@ -65,6 +72,9 @@ export const useUiStore = create<UiState>()((set) => ({
       },
     })),
   closeNewTransaction: () => set((s) => ({ newTransaction: { ...s.newTransaction, open: false } })),
+  searchOpen: false,
+  setSearchOpen: (open) => set({ searchOpen: open }),
+  toggleSearch: () => set((s) => ({ searchOpen: !s.searchOpen })),
   pageTransactionType: undefined,
   setPageTransactionType: (type) => set({ pageTransactionType: type }),
   reviewRequest: { count: 0, mode: "missing" },
