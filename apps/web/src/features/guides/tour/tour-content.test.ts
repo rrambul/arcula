@@ -101,4 +101,19 @@ describe("TOURS content", () => {
 
     expect([...literalAnchors].filter((anchor) => !referenced.has(anchor))).toEqual([]);
   });
+
+  it("gives the import tour as many steps as the import page's stepper shows", () => {
+    // The page numbers three steps (choose, review, import); a tour reading
+    // "Step 1 of 4" next to it read as a different, longer flow.
+    const stepper = readFileSync(
+      join("src", "features", "import", "components", "import-steps.tsx"),
+      "utf8",
+    );
+    const steps = /const STEPS = \[([^\]]*)\]/
+      .exec(stepper)?.[1]
+      ?.split(",")
+      .filter((s) => s.trim());
+    expect(steps).toHaveLength(3);
+    expect(TOURS.import!.en.steps).toHaveLength(steps!.length);
+  });
 });

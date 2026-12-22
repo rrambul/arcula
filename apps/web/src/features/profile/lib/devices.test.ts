@@ -24,6 +24,8 @@ const UA = {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/115.0.0.0",
   chromeOs:
     "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  headlessMac:
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
 };
 
 describe("deviceParts", () => {
@@ -39,6 +41,7 @@ describe("deviceParts", () => {
     [UA.samsungAndroid, "Samsung Internet", "Android"],
     [UA.operaWindows, "Opera", "Windows"],
     [UA.chromeOs, "Chrome", "ChromeOS"],
+    [UA.headlessMac, "Chrome", "macOS"],
   ])("reads %s", (userAgent, browser, os) => {
     expect(deviceParts(userAgent)).toEqual({ browser, os });
   });

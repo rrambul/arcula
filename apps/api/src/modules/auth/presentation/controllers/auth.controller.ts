@@ -52,6 +52,7 @@ import { ChangePasswordUseCase } from "../../application/commands/change-passwor
 import { RequestPasswordResetUseCase } from "../../application/commands/request-password-reset.use-case";
 import { ConfirmPasswordResetUseCase } from "../../application/commands/confirm-password-reset.use-case";
 import { RevokeSessionUseCase } from "../../application/commands/revoke-session.use-case";
+import { RevokeOtherSessionsUseCase } from "../../application/commands/revoke-other-sessions.use-case";
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "../refresh-cookie";
 
 /** Password guessing: 5 tries a minute per address on every route that checks a secret. */
@@ -77,6 +78,7 @@ export class AuthController {
     private readonly requestReset: RequestPasswordResetUseCase,
     private readonly confirmReset: ConfirmPasswordResetUseCase,
     private readonly revokeSession: RevokeSessionUseCase,
+    private readonly revokeOtherSessions: RevokeOtherSessionsUseCase,
   ) {}
 
   @Public()
@@ -190,6 +192,13 @@ export class AuthController {
   @Get("sessions")
   sessions(@CurrentUserId() userId: string, @Req() req: Request): Promise<SessionInfo[]> {
     return this.listSessions.execute(userId, readRefreshCookie(req));
+  }
+
+  /** Signs out every other device; the session of this request's cookie stays. */
+  @Delete("sessions")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  endOtherSessions(@CurrentUserId() userId: string, @Req() req: Request): Promise<void> {
+    return this.revokeOtherSessions.execute(userId, readRefreshCookie(req));
   }
 
   @Delete("sessions/:id")

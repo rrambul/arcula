@@ -20,6 +20,7 @@ describe("SeedDefaultCategoriesUseCase", () => {
       findByUserIdAndType: jest.fn(),
       create: jest.fn(),
       createMany: jest.fn(),
+      renameMany: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     };
@@ -122,5 +123,18 @@ describe("SeedDefaultCategoriesUseCase", () => {
     const names = (mockRepository.createMany.mock.calls[0]?.[0] ?? []).map((c) => c.name);
     expect(names).toContain("Housing");
     expect(names).toContain("Salary");
+  });
+
+  it("records which starter each seeded category is", async () => {
+    mockRepository.findAllByUserId.mockResolvedValue([]);
+    mockRepository.createMany.mockResolvedValue();
+
+    await useCase.execute(mockUserId, "pt-BR");
+
+    const seeded = mockRepository.createMany.mock.calls[0]?.[0] ?? [];
+    expect(seeded).toContainEqual(
+      expect.objectContaining({ name: "Alimentação", starterKey: "food" }),
+    );
+    expect(seeded.every((c) => typeof c.starterKey === "string")).toBe(true);
   });
 });

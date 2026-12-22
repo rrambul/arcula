@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { CurrentUserId } from "../../../../infrastructure/auth/current-user.decorator";
 import { ZodValidationPipe } from "../../../../infrastructure/pipes/zod-validation.pipe";
+import { normalizeLocale } from "../../../../infrastructure/i18n/locale";
 import {
   createCategorySchema,
   updateCategorySchema,
@@ -36,15 +37,22 @@ export class CategoriesController {
     private readonly listUsage: ListCategoryUsageUseCase,
   ) {}
 
+  /**
+   * `?locale=` is the language the user reads the app in: starters are seeded
+   * in it, and the categories the app named are renamed into it (see
+   * `ListCategoriesUseCase`). Without it, starters are seeded in the
+   * browser's language and nothing is renamed.
+   */
   @Get()
   async findAll(
     @CurrentUserId() userId: string,
     @Headers("accept-language") acceptLanguage?: string,
+    @Query("locale") locale?: string,
   ) {
+    const appLocale = locale ? normalizeLocale(locale) : undefined;
     // Seed starter categories in the visitor's language (pt-BR for Brazilians).
-    const locale = acceptLanguage?.split(",")[0]?.trim();
-    await this.seedDefaults.execute(userId, locale);
-    return this.listCategories.execute(userId);
+    await this.seedDefaults.execute(userId, appLocale ?? acceptLanguage?.split(",")[0]?.trim());
+    return this.listCategories.execute(userId, appLocale);
   }
 
   /** How many transactions each category holds, for the delete and type-change warnings. */

@@ -63,8 +63,12 @@ export function SidebarNav({ groups, pathname, showLabels, onQuickAdd }: Sidebar
       <nav
         ref={navRef}
         // The fade at the bottom says the list goes on below the fold on short
-        // screens, where the last group sits hidden with no other cue.
-        className="flex-1 scroll-py-8 space-y-4 overflow-y-auto p-2 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
+        // screens, where the last group sits hidden with no other cue. The one
+        // at the top keeps a scrolled group label from running flush into the
+        // "Quick add" button: it fades out over the top padding, so at rest
+        // nothing is dimmed. Never squeezed below a few rows by an open
+        // account fold.
+        className="min-h-24 flex-1 scroll-py-8 space-y-3 overflow-y-auto px-2 pb-6 pt-3 [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem,black_calc(100%-1.5rem),transparent)]"
         role="navigation"
         aria-label={t("mainNavAria")}
       >

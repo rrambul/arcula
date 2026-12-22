@@ -437,6 +437,70 @@ describe("sign-out and sessions", () => {
   });
 });
 
+describe("signing out every other device", () => {
+  it("revokes every other session and its access token, and keeps this one", async () => {
+    const { accessToken, refresh } = await setupAdmin();
+    const phone = await client().post("/auth/login").set("User-Agent", "Phone").send(ADMIN);
+    const laptop = await client().post("/auth/login").set("User-Agent", "Laptop").send(ADMIN);
+    const phoneToken = phone.body.accessToken as string;
+    expect((await client().get("/profile").set(bearer(phoneToken))).status).toBe(200);
+    await nextSecond();
+
+    const res = await client()
+      .delete("/auth/sessions")
+      .set(bearer(accessToken))
+      .set("Cookie", `arcula_refresh=${refresh}`);
+    expect(res.status).toBe(204);
+
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
+    expect((await client().get("/profile").set(bearer(phoneToken))).status).toBe(401);
+    for (const other of [phone, laptop]) {
+      const again = await client()
+        .post("/auth/refresh")
+        .set("Cookie", `arcula_refresh=${refreshCookie(other)!}`);
+      expect(again.status).toBe(401);
+    }
+    // This device refreshes once and is back in, alone in the list.
+    const refreshed = await client()
+      .post("/auth/refresh")
+      .set("Cookie", `arcula_refresh=${refresh}`);
+    expect(refreshed.status).toBe(200);
+    const list = await client()
+      .get("/auth/sessions")
+      .set(bearer(refreshed.body.accessToken as string))
+      .set("Cookie", `arcula_refresh=${refreshCookie(refreshed)!}`);
+    expect(list.body).toEqual([expect.objectContaining({ current: true })]);
+  });
+
+  it("revokes nothing without this device's own session cookie", async () => {
+    const { accessToken } = await setupAdmin();
+    await client().post("/auth/login").send(ADMIN);
+
+    const res = await client().delete("/auth/sessions").set(bearer(accessToken));
+    expect(res.status).toBe(400);
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(2);
+  });
+
+  it("never touches another user's sessions", async () => {
+    const { accessToken, refresh } = await setupAdmin();
+    await prisma.instanceSettings.create({ data: { id: 1, signupMode: "OPEN" } });
+    const signup = await client()
+      .post("/auth/signup")
+      .send({ email: "bia@home.test", password: "long enough pw", displayName: "Bia" });
+    expect(signup.status).toBe(201);
+
+    const res = await client()
+      .delete("/auth/sessions")
+      .set(bearer(accessToken))
+      .set("Cookie", `arcula_refresh=${refresh}`);
+    expect(res.status).toBe(204);
+    const member = await client()
+      .post("/auth/refresh")
+      .set("Cookie", `arcula_refresh=${refreshCookie(signup)!}`);
+    expect(member.status).toBe(200);
+  });
+});
+
 describe("sign-up", () => {
   it("needs an invite while sign-up is invite-only", async () => {
     await setupAdmin();

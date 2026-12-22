@@ -39,6 +39,7 @@ import { ChangePasswordUseCase } from "./application/commands/change-password.us
 import { RequestPasswordResetUseCase } from "./application/commands/request-password-reset.use-case";
 import { ConfirmPasswordResetUseCase } from "./application/commands/confirm-password-reset.use-case";
 import { RevokeSessionUseCase } from "./application/commands/revoke-session.use-case";
+import { RevokeOtherSessionsUseCase } from "./application/commands/revoke-other-sessions.use-case";
 import { PurgeExpiredTokensUseCase } from "./application/commands/purge-expired-tokens.use-case";
 
 /**
@@ -73,6 +74,7 @@ import { PurgeExpiredTokensUseCase } from "./application/commands/purge-expired-
     RequestPasswordResetUseCase,
     ConfirmPasswordResetUseCase,
     RevokeSessionUseCase,
+    RevokeOtherSessionsUseCase,
     PurgeExpiredTokensUseCase,
     ListUsersUseCase,
     UpdateUserUseCase,

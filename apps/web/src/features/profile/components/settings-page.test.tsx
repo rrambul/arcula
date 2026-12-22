@@ -28,6 +28,14 @@ vi.mock("../api/use-profile", () => ({
 vi.mock("../api/use-sessions", () => ({
   useSessions: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useRevokeSession: () => ({ mutate: vi.fn(), isPending: false }),
+  useRevokeOtherSessions: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+const { applyCategoryLanguage } = vi.hoisted(() => ({
+  applyCategoryLanguage: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/features/categories", () => ({
+  useApplyCategoryLanguage: () => applyCategoryLanguage,
 }));
 
 // The Drive card has its own hooks and tests; here it only has to be on the page.
@@ -141,7 +149,12 @@ describe("SettingsPage", () => {
     expect(refresh).not.toHaveBeenCalled();
     await user.click(portuguese);
     expect(document.cookie).toContain("locale=pt-BR");
-    expect(refresh).toHaveBeenCalled();
+    // The categories the app named are renamed into Portuguese first.
+    expect(applyCategoryLanguage).toHaveBeenCalledWith("pt-BR");
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(applyCategoryLanguage.mock.invocationCallOrder[0]).toBeLessThan(
+      refresh.mock.invocationCallOrder[0]!,
+    );
     document.cookie = "locale=;path=/;max-age=0";
   });
 
@@ -195,6 +208,17 @@ describe("SettingsPage", () => {
     });
     await user.click(toggle);
     expect(window.localStorage.getItem("arcula:guides:nudges")).toBe("false");
+  });
+
+  it("turns the feature tours off from the tips card, defaulting to on", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    render(<SettingsPage />);
+    const toggle = screen.getByRole("switch", { name: "Show feature tours" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(window.localStorage.getItem("arcula:guides:tours")).toBe("false");
   });
 
   it("lists the signed-in devices for everyone, linked from the jump nav", () => {

@@ -26,7 +26,9 @@ describe("PrismaCategoryRepository", () => {
         update: jest.fn().mockResolvedValue(mockRecord),
         delete: jest.fn().mockResolvedValue(mockRecord),
         createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
     };
     repo = new PrismaCategoryRepository(new PrismaUnitOfWork(mockPrisma));
   });
@@ -102,5 +104,26 @@ describe("PrismaCategoryRepository", () => {
     ];
     await repo.createMany(data);
     expect(mockPrisma.category.createMany).toHaveBeenCalledWith({ data });
+  });
+
+  it("renameMany renames each of the user's categories in one batch", async () => {
+    await repo.renameMany("user-1", [
+      { id: "cat-1", name: "Alimentação" },
+      { id: "cat-2", name: "Cofrinhos" },
+    ]);
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.category.updateMany).toHaveBeenCalledWith({
+      where: { id: "cat-1", userId: "user-1" },
+      data: { name: "Alimentação" },
+    });
+    expect(mockPrisma.category.updateMany).toHaveBeenCalledWith({
+      where: { id: "cat-2", userId: "user-1" },
+      data: { name: "Cofrinhos" },
+    });
+  });
+
+  it("renameMany with nothing to rename writes nothing", async () => {
+    await repo.renameMany("user-1", []);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 });

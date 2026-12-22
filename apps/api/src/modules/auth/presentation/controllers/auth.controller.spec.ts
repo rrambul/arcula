@@ -40,6 +40,7 @@ describe("AuthController", () => {
       "requestReset",
       "confirmReset",
       "revokeSession",
+      "revokeOtherSessions",
     ];
     useCases = Object.fromEntries(
       names.map((name) => [name, { execute: jest.fn().mockResolvedValue(undefined) }]),
@@ -63,6 +64,7 @@ describe("AuthController", () => {
       u.requestReset,
       u.confirmReset,
       u.revokeSession,
+      u.revokeOtherSessions,
     );
   });
 
@@ -184,6 +186,11 @@ describe("AuthController", () => {
     useCases.listSessions!.execute.mockResolvedValue([]);
     await expect(controller.sessions("user-1", request({ cookie: "tok" }))).resolves.toEqual([]);
     expect(useCases.listSessions!.execute).toHaveBeenCalledWith("user-1", "tok");
+  });
+
+  it("ends every other session, keeping the one of the current cookie", async () => {
+    await controller.endOtherSessions("user-1", request({ cookie: "tok" }));
+    expect(useCases.revokeOtherSessions!.execute).toHaveBeenCalledWith("user-1", "tok");
   });
 
   it("ends a session", async () => {

@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+import { useLocale } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import type { Category, CategoryUsage } from "@arcula/shared-types";
@@ -6,11 +8,41 @@ import type { CreateCategoryInput, UpdateCategoryInput } from "@arcula/shared-va
 const CATEGORIES_KEY = ["categories"];
 const USAGE_KEY = ["categories", "usage"];
 
+/**
+ * The category list in the language the user reads the app in: the API seeds
+ * starters in it and renames the categories it named (system ones, starters
+ * never renamed) into it before answering.
+ */
+function categoriesPath(locale: string): string {
+  return `/categories?locale=${encodeURIComponent(locale)}`;
+}
+
 export function useCategories() {
+  const locale = useLocale();
   return useQuery({
     queryKey: CATEGORIES_KEY,
-    queryFn: () => apiClient.get<Category[]>("/categories"),
+    queryFn: () => apiClient.get<Category[]>(categoriesPath(locale)),
   });
+}
+
+/**
+ * For a language switch: has the API rename the app-named categories into
+ * the new language, then refetches every query, since category names show up
+ * in most of them (transactions, summaries, budgets…).
+ */
+export function useApplyCategoryLanguage(): (locale: string) => Promise<void> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (locale: string) => {
+      try {
+        await apiClient.get<Category[]>(categoriesPath(locale));
+      } catch {
+        // The next categories load renames them anyway; the switch goes on.
+      }
+      await queryClient.invalidateQueries();
+    },
+    [queryClient],
+  );
 }
 
 /**
@@ -41,9 +73,10 @@ export function useCreateCategory() {
  */
 export function useSeedCategories() {
   const queryClient = useQueryClient();
+  const locale = useLocale();
   return useMutation({
     mutationFn: async (categories: CreateCategoryInput[]) => {
-      const existing = await apiClient.get<Category[]>("/categories");
+      const existing = await apiClient.get<Category[]>(categoriesPath(locale));
       const have = new Set(existing.map((c) => `${c.type}:${c.name}`));
       const missing = categories.filter((c) => !have.has(`${c.type}:${c.name}`));
       await Promise.all(missing.map((c) => apiClient.post<Category>("/categories", c)));

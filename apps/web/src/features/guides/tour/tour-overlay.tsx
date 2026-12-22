@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { IconX } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -99,19 +98,11 @@ export function TourOverlay({ steps, stepIndex, onNext, onBack, onEnd }: TourOve
           "motion-safe:transition-all motion-safe:duration-200",
         )}
       >
-        <div className="mb-2 flex items-start justify-between gap-3">
-          <h2 id={titleId} className="text-sm font-semibold leading-tight">
-            {step.title}
-          </h2>
-          <button
-            type="button"
-            onClick={onEnd}
-            aria-label={t("skip")}
-            className="-mr-1 -mt-1 rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <IconX className="size-4" />
-          </button>
-        </div>
+        {/* One way out: the "Skip tour" button below (and Escape). A second,
+            icon-only "Skip tour" up here read twice to a screen reader. */}
+        <h2 id={titleId} className="mb-2 text-sm font-semibold leading-tight">
+          {step.title}
+        </h2>
 
         <p className="text-sm text-muted-foreground">{step.body}</p>
 

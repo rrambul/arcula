@@ -23,6 +23,7 @@ describe("UpdateCategoryUseCase", () => {
       findByUserIdAndType: jest.fn(),
       create: jest.fn(),
       createMany: jest.fn(),
+      renameMany: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     };

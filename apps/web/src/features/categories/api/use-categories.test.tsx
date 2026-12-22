@@ -9,7 +9,9 @@ import {
   useUpdateCategory,
   useDeleteCategory,
   useCategoryUsage,
+  useApplyCategoryLanguage,
 } from "./use-categories";
+import { useLocale } from "next-intl";
 import * as apiClientModule from "@/lib/api-client";
 import { createQueryWrapper } from "@/test-utils";
 import { renderMutationHook } from "@/test-utils/invalidation";
@@ -63,7 +65,17 @@ describe("useCategories", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(result.current.data).toEqual(mockCategories);
-    expect(apiClientModule.apiClient.get).toHaveBeenCalledWith("/categories");
+    // In the language the app is read in, so the API names its categories in it.
+    expect(apiClientModule.apiClient.get).toHaveBeenCalledWith("/categories?locale=en");
+  });
+
+  it("asks for the categories in the current UI language", async () => {
+    vi.mocked(useLocale).mockReturnValue("pt-BR");
+    vi.spyOn(apiClientModule.apiClient, "get").mockResolvedValue([]);
+    const { result } = renderHook(() => useCategories(), { wrapper: createQueryWrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(apiClientModule.apiClient.get).toHaveBeenCalledWith("/categories?locale=pt-BR");
+    vi.mocked(useLocale).mockReturnValue("en");
   });
 
   it("handles fetch error", async () => {
@@ -346,6 +358,7 @@ describe("useSeedCategories", () => {
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith("/categories", salary);
+    expect(apiClientModule.apiClient.get).toHaveBeenCalledWith("/categories?locale=en");
   });
 
   it("fails as one action when any category fails", async () => {
@@ -358,5 +371,34 @@ describe("useSeedCategories", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useApplyCategoryLanguage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("has the categories renamed into the new language, then refetches everything", async () => {
+    vi.spyOn(apiClientModule.apiClient, "get").mockResolvedValue([]);
+    const { result, queryClient, wasInvalidated } = renderMutationHook(() =>
+      useApplyCategoryLanguage(),
+    );
+    queryClient.setQueryData(["summary", "2026-12"], {});
+    queryClient.setQueryData(["transactions", { month: "2026-12" }], []);
+    await result.current("pt-BR");
+    expect(apiClientModule.apiClient.get).toHaveBeenCalledWith("/categories?locale=pt-BR");
+    expect(wasInvalidated(["summary", "2026-12"])).toBe(true);
+    expect(wasInvalidated(["transactions", { month: "2026-12" }])).toBe(true);
+  });
+
+  it("still refetches when the rename request fails", async () => {
+    vi.spyOn(apiClientModule.apiClient, "get").mockRejectedValue(new Error("offline"));
+    const { result, queryClient, wasInvalidated } = renderMutationHook(() =>
+      useApplyCategoryLanguage(),
+    );
+    queryClient.setQueryData(["categories"], []);
+    await expect(result.current("en")).resolves.toBeUndefined();
+    expect(wasInvalidated(["categories"])).toBe(true);
   });
 });

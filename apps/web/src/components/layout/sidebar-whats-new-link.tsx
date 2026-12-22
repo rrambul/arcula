@@ -24,7 +24,7 @@ export function SidebarWhatsNewLink({ active, collapsed, hasUnseen }: SidebarWha
       aria-current={active ? "page" : undefined}
       title={`${t("whatsNew")} · ${APP_VERSION_LABEL}`}
       className={cn(
-        "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors md:py-1.5",
         active
           ? "bg-primary/10 font-semibold text-primary"
           : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",

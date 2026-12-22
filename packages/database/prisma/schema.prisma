@@ -249,6 +249,10 @@ model Category {
   type          CategoryType
   icon          String?      @db.VarChar(50)
   color         String?      @db.VarChar(7)
+  /// The starter this category was seeded as (`DefaultCategory.key` in
+  /// shared-utils, e.g. "food"); its name follows the user's language until
+  /// they rename it, which clears this. Null for a category the user made.
+  starterKey    String?      @map("starter_key") @db.VarChar(30)
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 

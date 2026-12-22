@@ -13,7 +13,8 @@ const BROWSERS: [RegExp, string][] = [
   [/\b(OPR|Opera)\//, "Opera"],
   [/\bSamsungBrowser\//, "Samsung Internet"],
   [/\b(Firefox|FxiOS)\//, "Firefox"],
-  [/\b(Chrome|CriOS|Chromium)\//, "Chrome"],
+  // HeadlessChrome is Chrome driven by a script (an automated test, a bot).
+  [/\b(HeadlessChrome|Chrome|CriOS|Chromium)\//, "Chrome"],
   [/\bVersion\/[\d.]+.*\bSafari\//, "Safari"],
 ];
 
@@ -46,3 +47,6 @@ export function orderSessions(sessions: SessionInfo[]): SessionInfo[] {
       Date.parse(b.lastActiveAt) - Date.parse(a.lastActiveAt),
   );
 }
+
+/** How many devices the list shows before "Show all". */
+export const VISIBLE_SESSIONS = 5;

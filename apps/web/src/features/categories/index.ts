@@ -7,4 +7,5 @@ export {
   useUpdateCategory,
   useDeleteCategory,
   useCategoryUsage,
+  useApplyCategoryLanguage,
 } from "./api/use-categories";

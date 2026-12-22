@@ -47,7 +47,7 @@ export function NotificationBell({ collapsed = false }: { collapsed?: boolean })
         type="button"
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground w-full",
+          "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground w-full md:py-1.5",
           collapsed && "justify-center px-2",
         )}
         aria-label={t("title")}
