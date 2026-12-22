@@ -98,7 +98,9 @@ test.describe("Transactions - Edit", () => {
           await page.locator("button", { has: page.getByText("Food", { exact: true }) }).click();
           await transactionTitle.waitFor({ state: "visible" });
         }
-        await page.getByRole("button", { name: "Edit" }).first().click();
+        // Edit and delete live in the row's "⋯" menu.
+        await page.getByRole("button", { name: "More actions for Old description" }).click();
+        await page.getByRole("menuitem", { name: "Edit: Old description" }).click();
         await dialog.waitForOpen();
       });
 

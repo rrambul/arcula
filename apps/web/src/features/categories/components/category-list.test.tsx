@@ -92,12 +92,21 @@ describe("CategoryList", () => {
     expect(screen.getAllByText("Add category").length).toBeGreaterThan(1);
   });
 
-  it("has edit and delete buttons for each category", () => {
-    render(<CategoryList />);
-    const editButtons = screen.getAllByLabelText(/^Edit: /);
-    const deleteButtons = screen.getAllByLabelText(/^Delete: /);
-    expect(editButtons).toHaveLength(3);
-    expect(deleteButtons).toHaveLength(3);
+  it("keeps edit and delete in one menu per category, not a bin on every row", async () => {
+    const { user } = renderWithUser(<CategoryList />);
+    expect(screen.getAllByRole("button", { name: /^More actions for / })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Delete: / })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More actions for Food" }));
+    expect(screen.getByRole("menuitem", { name: "Edit: Food" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete: Food" })).toBeInTheDocument();
+  });
+
+  it("opens the edit dialog from the row's menu", async () => {
+    const { user } = renderWithUser(<CategoryList />);
+    await user.click(screen.getByRole("button", { name: "More actions for Food" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit: Food" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("renders a legacy Lucide-name icon as its emoji, not the raw name", () => {
@@ -121,7 +130,8 @@ describe("CategoryList", () => {
 
   it("opens delete confirmation dialog", async () => {
     const { user } = renderWithUser(<CategoryList />);
-    await user.click(screen.getByRole("button", { name: "Delete: Food" }));
+    await user.click(screen.getByRole("button", { name: "More actions for Food" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete: Food" }));
     expect(screen.getByText("Delete category")).toBeInTheDocument();
     expect(
       screen.getByText("Delete “Food”? No transaction uses this category."),

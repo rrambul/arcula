@@ -121,6 +121,14 @@ beforeEach(() => {
   mockUseTransactions.mockReturnValue(useQueryStub(mockTransactions) as any);
 });
 
+type RowActionUser = ReturnType<typeof userEvent.setup>;
+
+/** Edit and delete live in each row's "⋯" menu. */
+async function chooseRowAction(user: RowActionUser, title: string, action: "Edit" | "Delete") {
+  await user.click(screen.getByRole("button", { name: `More actions for ${title}` }));
+  await user.click(screen.getByRole("menuitem", { name: `${action}: ${title}` }));
+}
+
 describe("TransactionList", () => {
   it("renders page header and month selector", () => {
     render(<TransactionList />);
@@ -356,7 +364,7 @@ describe("TransactionList", () => {
   it("opens delete confirmation with recurring option", async () => {
     const user = userEvent.setup();
     render(<TransactionList />);
-    await user.click(screen.getByLabelText("Delete: Restaurant")); // has a recurringGroupId
+    await chooseRowAction(user, "Restaurant", "Delete"); // has a recurringGroupId
     expect(screen.getByText("Delete transaction")).toBeInTheDocument();
     // The series delete says it takes paid months too.
     expect(
@@ -383,7 +391,7 @@ describe("TransactionList", () => {
       ]) as any,
     );
     render(<TransactionList />);
-    await user.click(screen.getByLabelText("Delete: TV"));
+    await chooseRowAction(user, "TV", "Delete");
     expect(screen.getByText(/removes the entire purchase/i)).toBeInTheDocument();
   });
 
@@ -489,11 +497,13 @@ describe("TransactionList", () => {
       screen.getByRole("link", { name: "Open in Investments: Tesouro Selic" }),
     ).toHaveAttribute("href", "/investments");
     for (const title of ["Deposit: Japan trip", "Tesouro Selic"]) {
-      expect(screen.queryByLabelText(`Edit: ${title}`)).not.toBeInTheDocument();
-      expect(screen.getByLabelText(`Delete: ${title}`)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: `More actions for ${title}` }));
+      expect(screen.queryByRole("menuitem", { name: `Edit: ${title}` })).not.toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: `Delete: ${title}` })).toBeInTheDocument();
+      await user.keyboard("{Escape}");
     }
     // Deleting says the investment itself stays.
-    await user.click(screen.getByLabelText("Delete: Tesouro Selic"));
+    await chooseRowAction(user, "Tesouro Selic", "Delete");
     expect(screen.getByRole("note")).toHaveTextContent(
       "Deleting it only takes it out of the month: the investment stays as it is.",
     );
@@ -539,7 +549,7 @@ describe("TransactionList", () => {
   it("deletes a single non-recurring transaction", async () => {
     const user = userEvent.setup();
     render(<TransactionList />);
-    await user.click(screen.getByLabelText("Delete: Groceries")); // no recurring group
+    await chooseRowAction(user, "Groceries", "Delete"); // no recurring group
     const confirmButtons = screen.getAllByRole("button", { name: "Delete" });
     await user.click(confirmButtons[confirmButtons.length - 1]!); // dialog confirm
     expect(del.mutate).toHaveBeenCalledWith("t1", expect.any(Object));
@@ -548,7 +558,7 @@ describe("TransactionList", () => {
   it("deletes an entire recurring group", async () => {
     const user = userEvent.setup();
     render(<TransactionList />);
-    await user.click(screen.getByLabelText("Delete: Restaurant")); // recurring
+    await chooseRowAction(user, "Restaurant", "Delete"); // recurring
     await user.click(
       screen.getByRole("button", { name: "Delete the whole series (including paid months)" }),
     );
@@ -573,11 +583,15 @@ describe("TransactionList", () => {
     expect(screen.getByText("Restaurant")).toBeInTheDocument(); // restored
   });
 
-  it("names the transaction in the grouped rows' action labels", () => {
+  it("names the transaction in the grouped rows' action labels", async () => {
+    const user = userEvent.setup();
     render(<TransactionList />);
-    expect(screen.getByLabelText("Edit: Groceries")).toBeInTheDocument();
-    expect(screen.getByLabelText("Delete: Groceries")).toBeInTheDocument();
     expect(screen.getByLabelText("Mark as paid: Restaurant")).toBeInTheDocument();
+    // No bin on the row: delete is one step away, in the row's menu.
+    expect(screen.queryByRole("button", { name: /^Delete: / })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More actions for Groceries" }));
+    expect(screen.getByRole("menuitem", { name: "Edit: Groceries" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete: Groceries" })).toBeInTheDocument();
   });
 
   it("offers only the statuses the active tab can have", async () => {

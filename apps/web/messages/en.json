@@ -79,7 +79,8 @@
     "undo": "Undo",
     "generatedAt": "Generated {date}",
     "aiGenerating": "Generating… this takes a few seconds.",
-    "aiUnavailable": "AI is unavailable right now. Try again later."
+    "aiUnavailable": "AI is unavailable right now. Try again later.",
+    "actionsFor": "More actions for {title}"
   },
   "metadata": {
     "title": "Personal Finances",

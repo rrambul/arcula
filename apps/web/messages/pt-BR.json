@@ -79,7 +79,8 @@
     "undo": "Desfazer",
     "generatedAt": "Gerado em {date}",
     "aiGenerating": "Gerando… leva alguns segundos.",
-    "aiUnavailable": "A IA está indisponível no momento. Tente mais tarde."
+    "aiUnavailable": "A IA está indisponível no momento. Tente mais tarde.",
+    "actionsFor": "Mais ações para {title}"
   },
   "metadata": {
     "title": "Finanças Pessoais",

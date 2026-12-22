@@ -85,6 +85,14 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+type RowActionUser = ReturnType<typeof userEvent.setup>;
+
+/** Edit and delete live in each row's "⋯" menu. */
+async function chooseRowAction(user: RowActionUser, title: string, action: "Edit" | "Delete") {
+  await user.click(screen.getByRole("button", { name: `More actions for ${title}` }));
+  await user.click(screen.getByRole("menuitem", { name: `${action}: ${title}` }));
+}
+
 describe("TransactionTable", () => {
   it("renders a row per transaction with date, category, card and status", () => {
     renderTable();
@@ -249,13 +257,14 @@ describe("TransactionTable", () => {
   it("calls the edit and delete handlers for the right row", async () => {
     const user = userEvent.setup();
     const { onEdit, onDelete } = renderTable();
-    await user.click(screen.getByLabelText("Edit: Groceries"));
+    await chooseRowAction(user, "Groceries", "Edit");
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "tx-1" }));
-    await user.click(screen.getByLabelText("Delete: Apartment rent"));
+    await chooseRowAction(user, "Apartment rent", "Delete");
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "tx-2" }));
   });
 
-  it("replaces edit with a link to the source on a row an investment wrote, and keeps delete", () => {
+  it("replaces edit with a link to the source on a row an investment wrote, and keeps delete", async () => {
+    const user = userEvent.setup();
     const aporte = makeTransaction({
       id: "tx-6",
       title: "Tesouro Selic",
@@ -268,9 +277,10 @@ describe("TransactionTable", () => {
     expect(
       screen.getByRole("link", { name: "Open in Investments: Tesouro Selic" }),
     ).toHaveAttribute("href", "/investments");
-    expect(screen.queryByLabelText("Edit: Tesouro Selic")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Delete: Tesouro Selic")).toBeInTheDocument();
     // Marking it paid stays, as on any planned row.
     expect(screen.getByLabelText("Mark as paid: Tesouro Selic")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More actions for Tesouro Selic" }));
+    expect(screen.queryByRole("menuitem", { name: "Edit: Tesouro Selic" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete: Tesouro Selic" })).toBeInTheDocument();
   });
 });

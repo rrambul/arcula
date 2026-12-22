@@ -85,8 +85,10 @@ test.describe("Transactions - Delete", () => {
       await expect(page.getByText("Single delete")).toBeVisible();
     });
 
-    test("displays delete button for the transaction", async () => {
-      await expect(page.getByRole("button", { name: "Delete" }).first()).toBeVisible();
+    test("keeps delete in the row's menu, not as a bin on the row", async () => {
+      await expect(page.getByRole("button", { name: "Delete: Single delete" })).toHaveCount(0);
+      await page.getByRole("button", { name: "More actions for Single delete" }).click();
+      await expect(page.getByRole("menuitem", { name: "Delete: Single delete" })).toBeVisible();
     });
   });
 
