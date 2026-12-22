@@ -1,6 +1,5 @@
 import type { jsPDF } from "jspdf";
-import { formatCurrency } from "@arcula/shared-utils";
-import { pdfSafeText, type CategoryShare } from "./monthly-report";
+import { pdfMoney, pdfSafeText, type CategoryShare } from "./monthly-report";
 import {
   BORDER,
   INK,
@@ -59,9 +58,9 @@ export function drawFigure(
   setText(doc, 8.5, MUTED);
   doc.text(fitLine(doc, label, inner), x + 5, y + 7);
   setText(doc, 14, tone, "bold");
-  doc.text(formatCurrency(value), x + 5, y + 14.5);
+  doc.text(pdfMoney(value), x + 5, y + 14.5);
   setText(doc, 8, MUTED);
-  doc.text(fitLine(doc, note, inner), x + 5, y + 20);
+  doc.text(fitLine(doc, pdfSafeText(note), inner), x + 5, y + 20);
 }
 
 /** Lines of muted or red text under the figures; returns the next free y. */
@@ -73,7 +72,7 @@ export function drawNotes(
 ): number {
   for (const [note, color] of notes) {
     setText(doc, 8.5, color);
-    const lines = doc.splitTextToSize(note, width) as string[];
+    const lines = doc.splitTextToSize(pdfSafeText(note), width) as string[];
     doc.text(lines, MARGIN_X, y);
     y += lines.length * 4.2;
   }
@@ -114,7 +113,7 @@ export function drawCategories(
       c.share > 0 && c.share < 0.005 ? `<${percent.format(0.01)}` : percent.format(c.share);
     doc.text(share, barX + barW + 16, y, { align: "right" });
     setText(doc, 8.5, INK);
-    doc.text(formatCurrency(c.amount), right, y, { align: "right" });
+    doc.text(pdfMoney(c.amount), right, y, { align: "right" });
     y += 5.6;
   }
   return y;

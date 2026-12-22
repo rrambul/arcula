@@ -49,8 +49,10 @@ export function BudgetGroupStats({
     );
   }
 
+  // What is left is not income: ink, unless a budget is over (caution) or
+  // the total is below zero (a real problem).
   const leftTone = (left: number) =>
-    left < 0 ? "text-negative" : anyOver || planShort ? "text-warning" : "text-positive";
+    left < 0 ? "text-negative" : anyOver || planShort ? "text-warning" : undefined;
 
   return (
     <div className={`grid gap-3 ${GRID_CLASS[statCount] ?? "grid-cols-1"}`}>

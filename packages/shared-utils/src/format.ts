@@ -30,8 +30,22 @@ export function localeForCurrency(currency: string): string {
   }
 }
 
+/** The typographic minus (U+2212): as wide as "+", so signed columns line up. */
+export const MINUS_SIGN = "\u2212";
+
+/** Formats with `format`, writing a negative's sign as U+2212 instead of Intl's hyphen-minus. */
+function withMinusSign(format: Intl.NumberFormat, amount: number): string {
+  return format
+    .formatToParts(amount)
+    .map((part) => (part.type === "minusSign" ? MINUS_SIGN : part.value))
+    .join("");
+}
+
 /**
- * Formats a number as currency. When `currency`/`locale` are omitted, the
+ * Formats a number as currency, for display: a negative amount reads
+ * "−R$ 10,00" with the typographic minus (U+2212), in every locale, where Intl
+ * gives a hyphen-minus. Machine-readable outputs (CSV, the PDF's standard
+ * fonts) must not use it as is. When `currency`/`locale` are omitted, the
  * runtime-configured values (see `setCurrencyConfig`) are used.
  */
 export function formatCurrency(
@@ -39,10 +53,29 @@ export function formatCurrency(
   currency = configuredCurrency,
   locale = configuredLocale,
 ): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).format(amount);
+  return withMinusSign(new Intl.NumberFormat(locale, { style: "currency", currency }), amount);
+}
+
+/**
+ * A chart axis figure: compact currency in the UI locale, at most one decimal,
+ * so even steps stay apart ("R$10K", "R$2.5K" in English; "R$ 10 mil",
+ * "R$ 2,5 mil" in Portuguese). Negatives take U+2212, like `formatCurrency`.
+ */
+export function formatCompactCurrency(
+  amount: number,
+  currency = configuredCurrency,
+  locale = configuredLocale,
+): string {
+  return withMinusSign(
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 1,
+    }),
+    amount,
+  );
 }
 
 /**

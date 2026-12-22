@@ -52,7 +52,7 @@ export function FundGoalProgress({
         className="h-2"
         aria-label={t("goalProgressOf", { name })}
         aria-valuetext={t("progressValueText", { percent, saved, target })}
-        indicatorClassName={reached ? "bg-emerald-600" : undefined}
+        indicatorClassName={reached ? "bg-positive" : undefined}
       />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="tabular-nums">{percent}</span>

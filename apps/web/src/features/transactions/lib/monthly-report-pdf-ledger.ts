@@ -1,7 +1,11 @@
 import type { jsPDF } from "jspdf";
 import autoTable, { type CellInput } from "jspdf-autotable";
-import { formatCurrency } from "@arcula/shared-utils";
-import { pdfSafeText, type MonthlyReportLabels, type MonthlyReportRow } from "./monthly-report";
+import {
+  pdfMoney,
+  pdfSafeText,
+  type MonthlyReportLabels,
+  type MonthlyReportRow,
+} from "./monthly-report";
 import {
   BORDER,
   POSITIVE,
@@ -18,7 +22,7 @@ function amountCell(r: MonthlyReportRow): CellInput {
   // late and green only income that arrived, as on the transactions page.
   const color = r.overdue ? EXPENSE : r.kind === "income" && r.settled ? POSITIVE : INK;
   return {
-    content: formatCurrency(r.kind === "expense" ? -r.amount : r.amount),
+    content: pdfMoney(r.kind === "expense" ? -r.amount : r.amount),
     styles: { textColor: color },
   };
 }
@@ -66,7 +70,7 @@ export function drawLedger(
             [
               { content: labels.total, colSpan: 4 },
               {
-                content: formatCurrency(balance),
+                content: pdfMoney(balance),
                 styles: { halign: "right", textColor: balance < 0 ? EXPENSE : INK },
               },
             ],

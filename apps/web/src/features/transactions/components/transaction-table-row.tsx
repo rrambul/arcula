@@ -112,7 +112,7 @@ export function TransactionTableRow({
               disabled={isUpdating}
               onClick={() => onMarkDone(tx)}
             >
-              <CheckCircle className="h-3.5 w-3.5 text-positive" />
+              <CheckCircle className="h-3.5 w-3.5" />
             </Button>
           )}
           {linked ? (

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { Category } from "@arcula/shared-types";
 import { TransactionType } from "@arcula/shared-types";
-import { formatCurrency } from "@arcula/shared-utils";
+import { formatCurrency, MINUS_SIGN } from "@arcula/shared-utils";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -64,7 +64,7 @@ export function ImportReviewCard({
         <span
           className={cn("whitespace-nowrap font-semibold tabular-nums", reviewAmountClass(row))}
         >
-          {row.type === TransactionType.EXPENSE ? "-" : "+"}
+          {row.type === TransactionType.EXPENSE ? MINUS_SIGN : "+"}
           {formatCurrency(row.amount)}
         </span>
       </div>

@@ -1,11 +1,8 @@
-/** Fallback colors for budgets without one, shared by the card's list and its donut. */
-export const DEFAULT_COLORS = [
-  "#10b981",
-  "#0ea5e9",
-  "#f59e0b",
-  "#8b5cf6",
-  "#ef4444",
-  "#14b8a6",
-  "#ec4899",
-  "#6366f1",
-];
+import { CHART_COLORS } from "@/components/charts/chart-utils";
+
+/**
+ * Fallback colors for budgets without one, shared by the card's list and its
+ * donut: the charts' categorical fallback, so no emerald or red stands for a
+ * budget that has nothing wrong with it.
+ */
+export const DEFAULT_COLORS: readonly string[] = CHART_COLORS.expense;

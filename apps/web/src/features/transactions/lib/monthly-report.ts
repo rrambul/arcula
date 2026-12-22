@@ -1,4 +1,4 @@
-import { round2 } from "@arcula/shared-utils";
+import { formatCurrency, MINUS_SIGN, round2 } from "@arcula/shared-utils";
 
 /** One transaction as the monthly report (PDF and CSV) prints it. */
 export interface MonthlyReportRow {
@@ -120,16 +120,29 @@ export function expensesByCategory(
 // Extended) would print as garbage, so it is dropped instead.
 const WIN_ANSI_EXTRAS = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
 
-/** Text the report's font can draw: unsupported characters removed, spaces collapsed. */
+/**
+ * Text the report's font can draw: unsupported characters removed, spaces
+ * collapsed. The typographic minus of a formatted amount (U+2212, not in
+ * WinAnsi) becomes a hyphen-minus, so a negative keeps its sign.
+ */
 export function pdfSafeText(text: string): string {
   let out = "";
   for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0;
-    if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) out += ch;
+    if (ch === MINUS_SIGN) out += "-";
+    else if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) out += ch;
     else if (WIN_ANSI_EXTRAS.has(ch)) out += ch;
     else if (/\s/.test(ch)) out += " ";
   }
   return out.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * An amount as the report's font can draw it: "-R$ 80,00", with a hyphen-minus.
+ * The no-break space stays, so a narrow column never splits "R$" from the figure.
+ */
+export function pdfMoney(amount: number): string {
+  return formatCurrency(amount).replaceAll(MINUS_SIGN, "-");
 }
 
 /** Every string the report prints, already translated and filled in by the caller. */

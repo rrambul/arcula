@@ -18,6 +18,7 @@ vi.mock("@/components/charts/chart-utils", () => ({
     tooltipBg: "#ffffff",
     tooltipBorder: "#e4e7e0",
     cursorFill: "rgba(4,120,87,0.06)",
+    series: { income: "#117a46", expense: "#4a4e58", investment: "#7486a8", line: "#15171c" },
   }),
 }));
 
@@ -35,14 +36,23 @@ vi.mock("recharts", () => ({
       {children}
     </div>
   ),
-  Line: ({ dataKey, name }: any) => <div data-testid={`line-${dataKey}`} data-name={name} />,
-  Area: ({ dataKey, name }: any) => <div data-testid={`area-${dataKey}`} data-name={name} />,
+  Line: ({ dataKey, name, stroke }: any) => (
+    <div data-testid={`line-${dataKey}`} data-name={name} data-stroke={stroke} />
+  ),
+  Area: ({ dataKey, name, stroke, strokeOpacity }: any) => (
+    <div
+      data-testid={`area-${dataKey}`}
+      data-name={name}
+      data-stroke={stroke}
+      data-stroke-opacity={strokeOpacity}
+    />
+  ),
   XAxis: () => <div data-testid="x-axis" />,
   // Run the formatters the component hands recharts, so the axis/tooltip text
   // the user actually reads is assertable.
   YAxis: ({ tickFormatter, hide, domain }: any) => (
     <div data-testid="y-axis" data-hide={String(!!hide)} data-domain={JSON.stringify(domain)}>
-      {[0, 12600, 90000].map((v) => tickFormatter(v)).join("|")}
+      {[0, 12500, -5000, 90000].map((v) => tickFormatter(v)).join("|")}
     </div>
   ),
   CartesianGrid: () => <div data-testid="grid" />,
@@ -179,14 +189,12 @@ describe("ProjectionChart", () => {
     expect(screen.queryByTestId("reference-line")).not.toBeInTheDocument();
   });
 
-  it("writes the Y axis in compact BRL, kept on phones too", () => {
+  it("writes the Y axis in compact currency in the UI's language, kept on phones too", () => {
     mockUseIsMobile.mockReturnValue(true);
     render(<ProjectionChart data={[march, april]} goalTotal={0} />);
 
-    // "R$ 13 mil", not "R$13k" or "R$-5k".
-    expect(screen.getByTestId("y-axis").textContent).toMatch(
-      /^R\$\s0\|R\$\s13\smil\|R\$\s90\smil$/,
-    );
+    // English: "R$12.5K", not "R$ 13 mil" or "-R$5K".
+    expect(screen.getByTestId("y-axis").textContent).toBe("R$0|R$12.5K|\u2212R$5K|R$90K");
     expect(screen.getByTestId("y-axis").dataset.hide).toBe("false");
     mockUseIsMobile.mockReturnValue(false);
   });
@@ -195,6 +203,16 @@ describe("ProjectionChart", () => {
     render(<ProjectionChart data={[march, april]} goalTotal={0} />);
 
     expect(screen.getByTestId("tooltip")).toHaveTextContent("R$12650|March 2026");
+  });
+
+  it("draws the savings in ink and the yield band in the investments slate, never green", () => {
+    render(<ProjectionChart data={[march, april]} goalTotal={0} />);
+
+    expect(screen.getByTestId("line-cumulative").dataset.stroke).toBe("#15171c");
+    const band = screen.getByTestId("area-cumulativeWithYield");
+    expect(band.dataset.stroke).toBe("#7486a8");
+    // At full strength: at half opacity the edge disappeared on the dark card.
+    expect(band.dataset.strokeOpacity).toBeUndefined();
   });
 
   it("keeps each curve on its own series so the legend never mislabels a line", () => {

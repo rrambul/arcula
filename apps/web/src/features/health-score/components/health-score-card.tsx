@@ -18,12 +18,12 @@ const RATING_COLOR: Record<string, string> = {
 
 const BAR_COLOR = (score: number) =>
   score >= 80
-    ? "bg-green-600"
+    ? "bg-positive"
     : score >= 60
-      ? "bg-emerald-500"
+      ? "bg-positive/70"
       : score >= 40
-        ? "bg-amber-500"
-        : "bg-red-600";
+        ? "bg-warning"
+        : "bg-negative";
 
 export function HealthScoreCard() {
   const month = useSelectedMonth();

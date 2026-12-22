@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { InfoHint } from "@/components/ui/info-hint";
 import { currencySymbol } from "@/lib/money-input";
 import { ColorPicker } from "@/components/ui/color-picker";
+import { FALLBACK_COLOR } from "../lib/card-color";
 import { FieldError } from "@/components/ui/field-error";
 
 interface Props {
@@ -52,7 +53,7 @@ export function CreditCardFormDialog({ open, onOpenChange, card }: Props) {
       creditLimit: 0,
       closingDay: 1,
       dueDay: 10,
-      color: "#6366f1",
+      color: FALLBACK_COLOR,
       icon: null,
     },
   });
@@ -76,7 +77,7 @@ export function CreditCardFormDialog({ open, onOpenChange, card }: Props) {
               creditLimit: 0,
               closingDay: 1,
               dueDay: 10,
-              color: "#6366f1",
+              color: FALLBACK_COLOR,
               icon: null,
             },
       );

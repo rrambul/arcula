@@ -104,7 +104,7 @@ export function InvestmentFormValueFields({
           <Progress
             value={targetPreview.percent}
             aria-label={t("targetProgress")}
-            indicatorClassName={targetPreview.reached ? "bg-emerald-600" : undefined}
+            indicatorClassName={targetPreview.reached ? "bg-positive" : undefined}
           />
           <p className="text-xs text-muted-foreground tabular-nums">
             {targetPreview.reached

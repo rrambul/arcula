@@ -21,7 +21,7 @@ export function InvestmentCardTarget({ progress }: { progress: InvestmentTargetP
         value={progress.percent}
         className="h-2"
         aria-label={t("targetProgress")}
-        indicatorClassName={progress.reached ? "bg-emerald-600" : undefined}
+        indicatorClassName={progress.reached ? "bg-positive" : undefined}
       />
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="tabular-nums">{formatPercent(progress.percent / 100, locale, 0)}</span>

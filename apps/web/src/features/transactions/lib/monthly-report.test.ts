@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   expensesByCategory,
+  pdfMoney,
   pdfSafeText,
   summarizeReport,
   type MonthlyReportRow,
@@ -96,5 +97,16 @@ describe("pdfSafeText", () => {
   it("drops what the PDF font cannot draw and tidies the spaces", () => {
     expect(pdfSafeText("🎁 Presentes 🎄  中文 ok")).toBe("Presentes ok");
     expect(pdfSafeText("a\tb\nc")).toBe("a b c");
+  });
+
+  it("writes the typographic minus as a hyphen-minus, which the font can draw", () => {
+    expect(pdfSafeText("So far: \u2212R$ 50,00")).toBe("So far: -R$ 50,00");
+  });
+});
+
+describe("pdfMoney", () => {
+  it("formats a negative amount with a hyphen-minus and a positive one bare", () => {
+    expect(pdfMoney(-80)).toBe("-R$\u00a080,00");
+    expect(pdfMoney(80)).toBe("R$\u00a080,00");
   });
 });

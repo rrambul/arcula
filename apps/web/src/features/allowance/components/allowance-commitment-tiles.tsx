@@ -50,7 +50,7 @@ export function AllowanceCommitmentTiles({ data, model }: AllowanceCommitmentTil
         <Progress
           value={commitmentPct}
           className="mt-2 h-1.5"
-          indicatorClassName={commitmentPct >= 100 ? "bg-emerald-500" : "bg-primary"}
+          indicatorClassName={commitmentPct >= 100 ? "bg-positive" : "bg-primary"}
           aria-label={t("commitmentTitle")}
         />
         <p className="mt-2 text-xs text-muted-foreground">
@@ -75,7 +75,7 @@ export function AllowanceCommitmentTiles({ data, model }: AllowanceCommitmentTil
             <Progress
               value={stretchPct}
               className="mt-2 h-1.5"
-              indicatorClassName={stretchDone ? "bg-emerald-500" : "bg-sky-500"}
+              indicatorClassName={stretchDone ? "bg-positive" : "bg-primary"}
               aria-label={t("stretchTitle")}
             />
           )}
