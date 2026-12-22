@@ -4,6 +4,9 @@ import { toUtcMonth } from "@arcula/shared-utils";
 import { wishlistCharges } from "@/lib/wishlist-charges";
 import { getFundBalance } from "@/features/funds";
 
+// The axis ticks moved to lib/ for the other charts; imported from here still.
+export { niceTicks } from "@/lib/nice-ticks";
+
 const roundCents = (value: number) => Math.round(value * 100) / 100;
 
 export interface ProjectionMonth {
@@ -189,33 +192,4 @@ export function projectionHeadline(result: ProjectionResult): ProjectionHeadline
  */
 export function isProjectionEmpty(trend: MonthTrendItem[]): boolean {
   return trend.every((m) => m.totalIncome === 0 && m.totalExpenses === 0);
-}
-
-/**
- * Round axis ticks (steps of 1, 2, 2.5 or 5 times a power of ten) from `min`
- * to `max`, about `count` of them, always crossing zero. Null when there is no
- * range to divide. The chart sets its own ticks because its axis must reach
- * the goals' total, which Recharts then no longer rounds.
- */
-export function niceTicks(min: number, max: number, count: number): number[] | null {
-  const low = Math.min(min, 0);
-  const high = Math.max(max, 0);
-  if (!(high > low) || count < 2) return null;
-  const raw = (high - low) / (count - 1);
-  const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const residual = raw / magnitude;
-  const nice =
-    residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 2.5 ? 2.5 : residual <= 5 ? 5 : 10;
-  const step = nice * magnitude;
-  if (!Number.isFinite(step) || step <= 0) return null;
-  const start = Math.floor(low / step) * step;
-  const ticks: number[] = [];
-  // The last tick is the first one at or above `high`, so the axis always
-  // reaches it (0, 20 mil, 40 mil, 60 mil for goals of 45 mil).
-  for (let i = 0; i <= count * 4; i++) {
-    const v = start + i * step;
-    ticks.push(Math.round(v * 100) / 100);
-    if (v >= high - step * 1e-9) break;
-  }
-  return ticks;
 }

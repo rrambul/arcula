@@ -12,9 +12,10 @@ import {
 } from "recharts";
 import { IconChartBar as ChartBar } from "@tabler/icons-react";
 import { useLocale, useTranslations } from "next-intl";
-import { formatCurrency } from "@arcula/shared-utils";
+import { formatCompactCurrency, formatCurrency } from "@arcula/shared-utils";
 import type { MonthTrendItem } from "@/features/transactions/api/use-summary";
 import { formatMonthLabel, formatMonthTick } from "@/lib/month-label";
+import { niceTicks } from "@/lib/nice-ticks";
 import { useChartTheme, useIsMobile } from "./chart-utils";
 
 interface Props {
@@ -46,12 +47,20 @@ export function TrendBarChart({ data }: Props) {
     label: formatMonthTick(item.month, locale, i === 0),
     fullLabel: formatMonthLabel(item.month, locale),
   }));
-  const compact = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    notation: "compact",
-    maximumFractionDigits: 0,
-  });
+  // Even steps (0, 2.5, 5, 7.5, 10 mil), not Recharts' own, which the compact
+  // labels rounded to "0, 3, 5, 8, 10 mil".
+  const ticks = niceTicks(
+    0,
+    Math.max(
+      ...data.flatMap((item) => [
+        item.totalIncome,
+        item.totalExpenses,
+        item.totalInvestments,
+        item.plannedInvestments,
+      ]),
+    ),
+    isMobile ? 3 : 5,
+  );
   const labelFor = (label: unknown) =>
     formatted.find((item) => item.label === label)?.fullLabel ?? String(label);
 
@@ -92,14 +101,16 @@ export function TrendBarChart({ data }: Props) {
             tick={{ fill: theme.textColor, fontSize: isMobile ? 12 : 14 }}
           />
           {/* Kept on phones with fewer ticks: without a scale the bar heights
-              mean nothing. Compact BRL reads "R$ 16 mil", not "R$16k". */}
+              mean nothing. Compact currency in the UI's language: "R$ 16 mil"
+              in Portuguese, "R$16K" in English. */}
           <YAxis
-            tickFormatter={(v: number) => compact.format(v)}
+            tickFormatter={(v: number) => formatCompactCurrency(v, undefined, locale)}
             tick={{ fill: theme.textColor, fontSize: isMobile ? 12 : 14 }}
             tickLine={false}
             axisLine={false}
             tickCount={isMobile ? 3 : 5}
             width={isMobile ? 56 : 72}
+            {...(ticks && { ticks, domain: [ticks[0] ?? 0, ticks[ticks.length - 1] ?? 0] })}
           />
           <Tooltip
             cursor={{ fill: theme.cursorFill }}
@@ -118,7 +129,7 @@ export function TrendBarChart({ data }: Props) {
             labelStyle={{ color: theme.textColor, fontWeight: 600, marginBottom: 4 }}
           />
           {/* Legend text in the text colour, the series colour only on the dot:
-              amber and emerald text on white fall below 3:1. */}
+              text wears the text tokens, never a series colour. */}
           <Legend
             iconType="circle"
             wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
@@ -127,29 +138,34 @@ export function TrendBarChart({ data }: Props) {
           <Bar
             dataKey="totalIncome"
             name={t("legendIncome")}
-            fill="#10b981"
+            fill={theme.series.income}
             radius={[5, 5, 0, 0]}
             maxBarSize={48}
           />
           <Bar
             dataKey="totalExpenses"
             name={t("legendExpenses")}
-            fill={theme.inkSeries}
+            fill={theme.series.expense}
             radius={[5, 5, 0, 0]}
             maxBarSize={48}
           />
           <Bar
             dataKey="totalInvestments"
             name={t("legendInvestments")}
-            fill="#f59e0b"
+            fill={theme.series.investment}
             radius={[5, 5, 0, 0]}
             maxBarSize={48}
           />
           <Bar
             dataKey="plannedInvestments"
             name={t("legendPlannedInvestments")}
-            fill="#f59e0b"
+            fill={theme.series.investment}
             fillOpacity={0.45}
+            // The faded fill alone falls under 3:1; the dashed outline in the
+            // full colour keeps the bar visible and says "not yet".
+            stroke={theme.series.investment}
+            strokeDasharray="3 2"
+            strokeWidth={1}
             radius={[5, 5, 0, 0]}
             maxBarSize={48}
           />

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type { Investment } from "@arcula/shared-types";
 import { ChartSkeleton } from "@/components/charts/chart-skeleton";
+import { useChartTheme } from "@/components/charts/chart-utils";
 import { cn } from "@/lib/utils";
 import { investmentEvolution } from "../lib/evolution";
 
@@ -16,6 +17,7 @@ const InvestmentEvolutionChart = dynamic(
 
 /** Line swatch for the legend: same color as the chart lines, solid or dashed. */
 function LegendSwatch({ dashed }: { dashed: boolean }) {
+  const theme = useChartTheme();
   return (
     <svg width="16" height="4" aria-hidden="true" className="shrink-0">
       <line
@@ -23,7 +25,7 @@ function LegendSwatch({ dashed }: { dashed: boolean }) {
         y1="2"
         x2="16"
         y2="2"
-        stroke="#10b981"
+        stroke={theme.series.investment}
         strokeWidth="2"
         strokeDasharray={dashed ? "4 3" : undefined}
       />

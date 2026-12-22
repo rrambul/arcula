@@ -16,7 +16,6 @@ import { useChartTheme } from "@/components/charts/chart-utils";
 import { formatMonthLabel, formatMonthTick } from "@/lib/month-label";
 import type { EvolutionPoint } from "../lib/evolution";
 
-const EVOLUTION_COLOR = "#10b981";
 const EVOLUTION_CHART_HEIGHT = 160;
 
 /** A position's balance by month: realized as a solid line, planned as a dashed one, the target as a guide. */
@@ -111,7 +110,7 @@ export function InvestmentEvolutionChart({
             type="linear"
             dataKey="actual"
             name={t("evolutionActual")}
-            stroke={EVOLUTION_COLOR}
+            stroke={theme.series.investment}
             strokeWidth={2}
             dot={false}
             activeDot={{ r: 4, strokeWidth: 2, stroke: theme.tooltipBg }}
@@ -121,7 +120,7 @@ export function InvestmentEvolutionChart({
             type="linear"
             dataKey="projected"
             name={t("evolutionProjected")}
-            stroke={EVOLUTION_COLOR}
+            stroke={theme.series.investment}
             strokeWidth={2}
             strokeDasharray="5 4"
             dot={false}

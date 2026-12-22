@@ -34,9 +34,9 @@ const TONE_TEXT: Record<AllowanceTone, string> = {
 };
 
 const TONE_BAR: Record<AllowanceTone, string> = {
-  overspent: "bg-red-500",
-  tight: "bg-amber-500",
-  ok: "bg-emerald-500",
+  overspent: "bg-negative",
+  tight: "bg-warning",
+  ok: "bg-positive",
 };
 
 /**

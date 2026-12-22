@@ -14,13 +14,11 @@ import {
 } from "recharts";
 import { IconChartArrowsVertical as ChartLineUp } from "@tabler/icons-react";
 import { useLocale, useTranslations } from "next-intl";
-import { formatCurrency } from "@arcula/shared-utils";
+import { formatCompactCurrency, formatCurrency } from "@arcula/shared-utils";
 import { useChartTheme, useIsMobile } from "@/components/charts/chart-utils";
 import { formatMonthLabel, formatMonthTick } from "@/lib/month-label";
-import { niceTicks, type ProjectionMonth } from "../lib/projection";
-
-const COLOR_NO_YIELD = "#10b981"; // emerald — the conservative baseline
-const COLOR_WITH_YIELD = "#6366f1"; // indigo — with CDI yield
+import { niceTicks } from "@/lib/nice-ticks";
+import type { ProjectionMonth } from "../lib/projection";
 
 interface Props {
   data: ProjectionMonth[];
@@ -51,12 +49,6 @@ export function ProjectionChart({ data, goalTotal }: Props) {
     label: formatMonthTick(m.month, locale, i === 0),
     fullLabel: formatMonthLabel(m.month, locale),
   }));
-  const compact = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    notation: "compact",
-    maximumFractionDigits: 0,
-  });
   const labelFor = (label: unknown) =>
     formatted.find((m) => m.label === label)?.fullLabel ?? String(label);
   const fontSize = isMobile ? 12 : 13;
@@ -103,12 +95,13 @@ export function ProjectionChart({ data, goalTotal }: Props) {
             tick={{ fill: theme.textColor, fontSize }}
           />
           {/* Kept on phones with fewer ticks: without a scale the line means
-              nothing. Compact BRL reads "R$ 16 mil", not "R$16k". The ticks
+              nothing. Compact currency in the UI's language: "R$ 16 mil" in
+              Portuguese, "R$16K" in English. The ticks
               are set here (see `ticks` above): the reference line's own
               ifOverflow="extendDomain" does not reach the axis, as Recharts 2
               matches the two through default props React 19 no longer applies. */}
           <YAxis
-            tickFormatter={(v: number) => compact.format(v)}
+            tickFormatter={(v: number) => formatCompactCurrency(v, undefined, locale)}
             tick={{ fill: theme.textColor, fontSize }}
             tickLine={false}
             axisLine={false}
@@ -131,7 +124,7 @@ export function ProjectionChart({ data, goalTotal }: Props) {
             labelStyle={{ color: theme.textColor, fontWeight: 600, marginBottom: 4 }}
           />
           {/* Legend text in the text colour, the series colour only on the mark:
-              emerald text on white falls below 3:1. */}
+              text wears the text tokens, never a series colour. */}
           <Legend
             iconType="plainline"
             wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
@@ -153,16 +146,17 @@ export function ProjectionChart({ data, goalTotal }: Props) {
           )}
           {/* The CDI yield is a light band above the no-yield line rather than
               a second line: the two differ by little and a dashed line hid
-              under the solid one. The tooltip gives both values. */}
+              under the solid one. The tooltip gives both values. The yield is
+              an investment's return, so the band takes the investments slate;
+              its edge is drawn at full strength to stay 3:1 on the dark card. */}
           <Area
             type="monotone"
             dataKey="cumulativeWithYield"
             name={t("legendWithYield")}
-            stroke={COLOR_WITH_YIELD}
-            strokeOpacity={0.5}
-            strokeWidth={1}
-            fill={COLOR_WITH_YIELD}
-            fillOpacity={0.1}
+            stroke={theme.series.investment}
+            strokeWidth={1.5}
+            fill={theme.series.investment}
+            fillOpacity={0.12}
             legendType="square"
             activeDot={{ r: 3 }}
           />
@@ -170,7 +164,8 @@ export function ProjectionChart({ data, goalTotal }: Props) {
             type="monotone"
             dataKey="cumulative"
             name={t("legendNoYield")}
-            stroke={COLOR_NO_YIELD}
+            // The savings themselves, in ink: not income, so not green.
+            stroke={theme.series.line}
             strokeWidth={2.5}
             dot={false}
             activeDot={{ r: 4 }}

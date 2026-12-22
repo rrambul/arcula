@@ -11,7 +11,7 @@ vi.mock("./chart-utils", () => ({
     tooltipBg: "#ffffff",
     tooltipBorder: "#e5e5e5",
     cursorFill: "rgba(0,0,0,0.1)",
-    inkSeries: "#80858f",
+    series: { income: "#117a46", expense: "#4a4e58", investment: "#7486a8", line: "#15171c" },
   }),
 }));
 
@@ -27,21 +27,24 @@ vi.mock("recharts", () => {
       {children}
     </div>
   );
-  const MockBar = ({ dataKey, name, fill, fillOpacity }: any) => (
+  const MockBar = ({ dataKey, name, fill, fillOpacity, stroke }: any) => (
     <div
       data-testid={`bar-${dataKey}`}
       data-name={name}
       data-fill={fill}
       data-opacity={fillOpacity}
+      data-stroke={stroke}
     />
   );
   const MockXAxis = ({ tick }: any) => <div data-testid="x-axis" data-fontsize={tick?.fontSize} />;
-  const MockYAxis = ({ hide, tickCount, tickFormatter }: any) => (
+  const MockYAxis = ({ hide, tickCount, tickFormatter, ticks }: any) => (
     <div
       data-testid="y-axis"
       data-hide={String(!!hide)}
       data-tickcount={tickCount}
       data-sample={tickFormatter?.(16000)}
+      data-ticks={JSON.stringify(ticks)}
+      data-labels={ticks?.map((v: number) => tickFormatter(v)).join("|")}
     />
   );
   const MockCartesianGrid = () => <div data-testid="grid" />;
@@ -111,7 +114,26 @@ describe("TrendBarChart", () => {
     mockUseIsMobile.mockReturnValue(false);
     render(<TrendBarChart data={sampleData} />);
 
-    expect(screen.getByTestId("bar-totalExpenses").dataset.fill).toBe("#80858f");
+    expect(screen.getByTestId("bar-totalExpenses").dataset.fill).toBe("#4a4e58");
+  });
+
+  it("takes income and investments from the chart palette, planned investments outlined", () => {
+    mockUseIsMobile.mockReturnValue(false);
+    render(<TrendBarChart data={sampleData} />);
+
+    expect(screen.getByTestId("bar-totalIncome").dataset.fill).toBe("#117a46");
+    expect(screen.getByTestId("bar-totalInvestments").dataset.fill).toBe("#7486a8");
+    expect(screen.getByTestId("bar-plannedInvestments").dataset.fill).toBe("#7486a8");
+    expect(screen.getByTestId("bar-plannedInvestments").dataset.stroke).toBe("#7486a8");
+  });
+
+  it("steps the YAxis evenly up to the tallest bar", () => {
+    mockUseIsMobile.mockReturnValue(false);
+    render(<TrendBarChart data={[makeMonthTrendItem({ month: "2026-01", totalIncome: 9600 })]} />);
+
+    const yAxis = screen.getByTestId("y-axis");
+    expect(yAxis.dataset.ticks).toBe("[0,2500,5000,7500,10000]");
+    expect(yAxis.dataset.labels).toBe("R$0|R$2.5K|R$5K|R$7.5K|R$10K");
   });
 
   it("shows YAxis on desktop", () => {
@@ -131,11 +153,11 @@ describe("TrendBarChart", () => {
     expect(yAxis.dataset.tickcount).toBe("3");
   });
 
-  it("labels the YAxis in compact BRL", () => {
+  it("labels the YAxis in compact currency, in the UI's language", () => {
     mockUseIsMobile.mockReturnValue(false);
     render(<TrendBarChart data={sampleData} />);
 
-    expect(screen.getByTestId("y-axis").dataset.sample).toBe("R$\u00a016\u00a0mil");
+    expect(screen.getByTestId("y-axis").dataset.sample).toBe("R$16K");
   });
 
   it("names the months in the table in full", () => {

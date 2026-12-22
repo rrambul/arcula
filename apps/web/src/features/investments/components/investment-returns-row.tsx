@@ -94,7 +94,7 @@ export function InvestmentReturnsRow({
               value={target.percent}
               className="h-1.5"
               aria-label={t("targetProgress")}
-              indicatorClassName={target.reached ? "bg-emerald-600" : undefined}
+              indicatorClassName={target.reached ? "bg-positive" : undefined}
             />
             <span className="block text-xs tabular-nums text-muted-foreground">
               {formatPercent(target.percent / 100, locale, 0)}{" "}
