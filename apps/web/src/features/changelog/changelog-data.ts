@@ -47,6 +47,52 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.0-beta.1",
+    date: "2026-12-22",
+    items: [
+      {
+        type: "improved",
+        en: "Quick add now asks only for the amount, title, category and date. The rest is under “More details”, and on a phone the Create button stays in view.",
+        pt: "O lançamento rápido agora pede só valor, título, categoria e data. O resto fica em “Mais detalhes”, e no celular o botão Criar fica sempre à vista.",
+      },
+      {
+        type: "improved",
+        en: "A new transaction dated today or earlier starts as paid or received, and one in the future as planned. Overdue is no longer a status you pick: it comes from the date.",
+        pt: "Um lançamento com data de hoje ou anterior já começa como pago ou recebido, e um futuro como planejado. Atrasado não é mais um status que você escolhe: ele vem da data.",
+      },
+      {
+        type: "improved",
+        en: "Months with no income planned no longer show as alarms. The dashboard and the projection ask you to add your income instead, and the budgets no longer show a second “left to spend” figure.",
+        pt: "Meses sem receita planejada não aparecem mais como alerta. O painel e a projeção pedem que você cadastre a receita, e os orçamentos não mostram mais um segundo valor de “ainda pode gastar”.",
+      },
+      {
+        type: "improved",
+        en: "The projection agrees with the dashboard, earns no CDI yield while the balance is below zero, and Tesouro Direto positions project their yield.",
+        pt: "A projeção bate com o painel, não rende CDI enquanto o saldo está negativo, e posições no Tesouro Direto projetam o rendimento.",
+      },
+      {
+        type: "improved",
+        en: "Charts and amounts follow the Arcula colours: green only for income and gains, a real minus sign for negative amounts, and chart axes in your language.",
+        pt: "Gráficos e valores seguem as cores do Arcula: verde só para receitas e ganhos, sinal de menos de verdade nos valores negativos e eixos dos gráficos no seu idioma.",
+      },
+      {
+        type: "improved",
+        en: "Each page has its own tab title, the sidebar fits on one screen, feature tours start only when you ask, and Delete moved into each row’s “⋯” menu.",
+        pt: "Cada página tem seu próprio título na aba, a barra lateral cabe em uma tela, os tours só começam quando você pede, e Excluir foi para o menu “⋯” de cada linha.",
+      },
+      {
+        type: "added",
+        en: "Settings › Signed-in devices can sign out every other device at once.",
+        pt: "Em Configurações › Dispositivos conectados, dá para sair de todos os outros dispositivos de uma vez.",
+      },
+      {
+        type: "fixed",
+        en: "Categories the app created show in your language, ⌘K opens one search window instead of two, and phone pages no longer start with an empty band.",
+        pt: "As categorias criadas pelo app aparecem no seu idioma, ⌘K abre uma janela de busca em vez de duas, e as páginas no celular não começam mais com uma faixa vazia.",
+      },
+    ],
+  },
+  {
     version: "0.2.1-beta.1",
     date: "2026-12-22",
     items: [
