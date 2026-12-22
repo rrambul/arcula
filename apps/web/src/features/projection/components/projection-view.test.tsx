@@ -170,12 +170,12 @@ describe("ProjectionView", () => {
   it("shows an em dash for every % sub-line in a zero-income month", () => {
     mockTrend.mockReturnValue(useQueryStub([trendItem("2026-08", 0, 9300)]) as never);
     render(<ProjectionView />);
-    // Income 0 → a muted "—", not a green zero; expenses %, wishlist %, and
-    // net % all fall back to "—"; the buffer (4% of 0 = 0) renders "—" as its
-    // value with no % sub-line.
-    // income + expenses-pct + wishlist-pct + buffer-value + net-pct = 5 em dashes.
-    expect(screen.getAllByText("—")).toHaveLength(5);
-    expect(screen.getAllByText("—")[0]).toHaveClass("text-muted-foreground");
+    // No income planned → a muted "Not planned", not a green zero; expenses %,
+    // wishlist %, and net % all fall back to "—"; the buffer (4% of 0 = 0)
+    // renders "—" as its value with no % sub-line.
+    // expenses-pct + wishlist-pct + buffer-value + net-pct = 4 em dashes.
+    expect(screen.getByText("Not planned")).toHaveClass("text-muted-foreground");
+    expect(screen.getAllByText("—")).toHaveLength(4);
     expect(screen.queryByText("R$0")).not.toBeInTheDocument();
     expect(screen.getByText("R$-2800")).toBeInTheDocument(); // wishlist value still shown
   });
