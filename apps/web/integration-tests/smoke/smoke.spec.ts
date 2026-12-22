@@ -68,8 +68,14 @@ test.describe("smoke", () => {
 
   test("quick add opens the short form with Create in view", async ({ page }) => {
     await page.goto("/");
-    // The sidebar's button on a desktop, the centre "+" on a phone.
-    await page.getByRole("button", { name: "Quick add" }).filter({ visible: true }).first().click();
+    // The rail's button on a desktop, the centre "+" on a phone; never the
+    // closed drawer's copy, which is inert.
+    await page
+      .locator("aside:not([inert]), nav")
+      .getByRole("button", { name: "Quick add" })
+      .filter({ visible: true })
+      .first()
+      .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Amount")).toBeVisible();
     await expect(dialog.getByLabel("Tags")).toHaveCount(0);
