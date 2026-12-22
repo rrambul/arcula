@@ -1,6 +1,12 @@
 import { CategoryType } from "@arcula/shared-types";
 
 export interface DefaultCategory {
+  /**
+   * Which starter this is, stable across languages. The API stores it on the
+   * category it seeds, so the name can follow the user's language until they
+   * rename it.
+   */
+  key: string;
   name: string;
   type: CategoryType;
   icon: string;
@@ -9,6 +15,7 @@ export interface DefaultCategory {
 
 /** Bilingual starter-category definitions. `name` is resolved per locale. */
 interface DefaultCategoryDef {
+  key: string;
   nameEn: string;
   namePt: string;
   type: CategoryType;
@@ -18,6 +25,7 @@ interface DefaultCategoryDef {
 
 const EXPENSE_DEFS: DefaultCategoryDef[] = [
   {
+    key: "housing",
     nameEn: "Housing",
     namePt: "Moradia",
     type: CategoryType.EXPENSE,
@@ -25,6 +33,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#6366f1",
   },
   {
+    key: "food",
     nameEn: "Food",
     namePt: "Alimentação",
     type: CategoryType.EXPENSE,
@@ -32,6 +41,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#f97316",
   },
   {
+    key: "transport",
     nameEn: "Transport",
     namePt: "Transporte",
     type: CategoryType.EXPENSE,
@@ -39,6 +49,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#06b6d4",
   },
   {
+    key: "entertainment",
     nameEn: "Entertainment",
     namePt: "Lazer",
     type: CategoryType.EXPENSE,
@@ -46,6 +57,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#a855f7",
   },
   {
+    key: "health",
     nameEn: "Health",
     namePt: "Saúde",
     type: CategoryType.EXPENSE,
@@ -53,6 +65,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#ef4444",
   },
   {
+    key: "education",
     nameEn: "Education",
     namePt: "Educação",
     type: CategoryType.EXPENSE,
@@ -60,6 +73,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#3b82f6",
   },
   {
+    key: "shopping",
     nameEn: "Shopping",
     namePt: "Compras",
     type: CategoryType.EXPENSE,
@@ -67,6 +81,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
     color: "#ec4899",
   },
   {
+    key: "other-expense",
     nameEn: "Other",
     namePt: "Outros",
     type: CategoryType.EXPENSE,
@@ -77,6 +92,7 @@ const EXPENSE_DEFS: DefaultCategoryDef[] = [
 
 const RECEIVABLE_DEFS: DefaultCategoryDef[] = [
   {
+    key: "salary",
     nameEn: "Salary",
     namePt: "Salário",
     type: CategoryType.RECEIVABLE,
@@ -84,6 +100,7 @@ const RECEIVABLE_DEFS: DefaultCategoryDef[] = [
     color: "#22c55e",
   },
   {
+    key: "freelance",
     nameEn: "Freelance",
     namePt: "Freelance",
     type: CategoryType.RECEIVABLE,
@@ -91,6 +108,7 @@ const RECEIVABLE_DEFS: DefaultCategoryDef[] = [
     color: "#14b8a6",
   },
   {
+    key: "bonus",
     nameEn: "Bonus",
     namePt: "Bônus",
     type: CategoryType.RECEIVABLE,
@@ -98,6 +116,7 @@ const RECEIVABLE_DEFS: DefaultCategoryDef[] = [
     color: "#f59e0b",
   },
   {
+    key: "investment-income",
     nameEn: "Investment Income",
     namePt: "Rendimentos",
     type: CategoryType.RECEIVABLE,
@@ -105,6 +124,7 @@ const RECEIVABLE_DEFS: DefaultCategoryDef[] = [
     color: "#8b5cf6",
   },
   {
+    key: "other-income",
     nameEn: "Other",
     namePt: "Outros",
     type: CategoryType.RECEIVABLE,
@@ -118,6 +138,7 @@ const ALL_DEFS = [...EXPENSE_DEFS, ...RECEIVABLE_DEFS];
 function localize(defs: DefaultCategoryDef[], locale?: string): DefaultCategory[] {
   const pt = !!locale && locale.toLowerCase().startsWith("pt");
   return defs.map((d) => ({
+    key: d.key,
     name: pt ? d.namePt : d.nameEn,
     type: d.type,
     icon: d.icon,
@@ -132,6 +153,16 @@ function localize(defs: DefaultCategoryDef[], locale?: string): DefaultCategory[
  */
 export function getDefaultCategories(locale?: string): DefaultCategory[] {
   return localize(ALL_DEFS, locale);
+}
+
+/**
+ * The name of a starter category in `locale` (Portuguese for a `pt` locale,
+ * English otherwise), or null for a key that is not a starter's.
+ */
+export function starterCategoryName(key: string, locale?: string): string | null {
+  const def = ALL_DEFS.find((d) => d.key === key);
+  if (!def) return null;
+  return !!locale && locale.toLowerCase().startsWith("pt") ? def.namePt : def.nameEn;
 }
 
 // English exports kept for backward compatibility.

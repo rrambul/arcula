@@ -24,6 +24,7 @@ describe("CreateCategoryUseCase", () => {
       update: jest.fn(),
       delete: jest.fn(),
       createMany: jest.fn(),
+      renameMany: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

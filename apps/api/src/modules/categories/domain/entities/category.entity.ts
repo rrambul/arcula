@@ -17,6 +17,8 @@ export interface CategoryPatch {
   icon?: string;
   color?: string;
   budgetGroupId?: null;
+  /** A rename makes a starter category the user's own: its name stops following the language. */
+  starterKey?: null;
 }
 
 export interface CategoryProps {
@@ -27,6 +29,8 @@ export interface CategoryProps {
   type: CategoryType;
   icon: string | null;
   color: string | null;
+  /** The starter this was seeded as (see `starterCategoryName`); null once renamed or for the user's own. */
+  starterKey?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -35,6 +39,7 @@ export class CategoryEntity {
   readonly id: string;
   readonly userId: string;
   readonly budgetGroupId: string | null;
+  readonly starterKey: string | null;
   private _name: string;
   private _type: CategoryType;
   private _icon: string | null;
@@ -46,6 +51,7 @@ export class CategoryEntity {
     this.id = props.id;
     this.userId = props.userId;
     this.budgetGroupId = props.budgetGroupId;
+    this.starterKey = props.starterKey ?? null;
     this._name = props.name;
     this._type = props.type;
     this._icon = props.icon;
@@ -87,12 +93,19 @@ export class CategoryEntity {
       this.type !== CategoryType.RECEIVABLE &&
       this.budgetGroupId !== null;
 
+    const name = locked ? undefined : input.name;
+    // A starter renamed is the user's own from then on: its name no longer
+    // follows the language. The same name sent back (an edit of the icon) is
+    // no rename.
+    const renamesStarter = this.starterKey !== null && name !== undefined && name !== this._name;
+
     return {
-      name: locked ? undefined : input.name,
+      name,
       type,
       icon: input.icon ?? undefined,
       color: input.color ?? undefined,
       ...(leavesBudget && { budgetGroupId: null }),
+      ...(renamesStarter && { starterKey: null }),
     };
   }
 
@@ -130,6 +143,7 @@ export class CategoryEntity {
       type: this._type,
       icon: this._icon,
       color: this._color,
+      starterKey: this.starterKey,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getDefaultCategories, DEFAULT_CATEGORIES } from "./constants";
+import { getDefaultCategories, starterCategoryName, DEFAULT_CATEGORIES } from "./constants";
 import { resolveCategoryIcon } from "./category-icon";
 
 describe("default categories", () => {
@@ -22,5 +22,19 @@ describe("default categories", () => {
   it("defaults to English when no/other locale is given", () => {
     expect(getDefaultCategories().find((c) => c.icon === "🏠")?.name).toBe("Housing");
     expect(getDefaultCategories("en").find((c) => c.icon === "💼")?.name).toBe("Salary");
+  });
+
+  it("gives every starter a unique key that stays the same in both languages", () => {
+    const keys = DEFAULT_CATEGORIES.map((c) => c.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(getDefaultCategories("pt-BR").map((c) => c.key)).toEqual(keys);
+  });
+
+  it("names a starter by its key in either language", () => {
+    expect(starterCategoryName("food", "pt-BR")).toBe("Alimentação");
+    expect(starterCategoryName("food", "en")).toBe("Food");
+    expect(starterCategoryName("other-income")).toBe("Other");
+    expect(starterCategoryName("other-expense", "pt")).toBe("Outros");
+    expect(starterCategoryName("nope", "en")).toBeNull();
   });
 });

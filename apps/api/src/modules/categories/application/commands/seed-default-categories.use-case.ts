@@ -23,6 +23,7 @@ export class SeedDefaultCategoriesUseCase {
         type: cat.type,
         icon: cat.icon,
         color: cat.color,
+        starterKey: cat.key,
       })),
     );
   }

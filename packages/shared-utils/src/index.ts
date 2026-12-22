@@ -22,6 +22,7 @@ export {
 
 export {
   getDefaultCategories,
+  starterCategoryName,
   DEFAULT_CATEGORIES,
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_RECEIVABLE_CATEGORIES,

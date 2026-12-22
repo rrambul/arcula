@@ -12,6 +12,7 @@ export const CategoryMapper = {
       type: CATEGORY_TYPE_FROM_DB[raw.type],
       icon: raw.icon,
       color: raw.color,
+      starterKey: raw.starterKey,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

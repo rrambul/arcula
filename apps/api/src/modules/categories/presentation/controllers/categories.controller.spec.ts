@@ -28,8 +28,20 @@ describe("CategoriesController", () => {
     const result = await controller.findAll("user-1");
 
     expect(mockSeedDefaults.execute).toHaveBeenCalledWith("user-1", undefined);
-    expect(mockListCategories.execute).toHaveBeenCalledWith("user-1");
+    expect(mockListCategories.execute).toHaveBeenCalledWith("user-1", undefined);
     expect(result).toEqual([{ id: "cat-1" }]);
+  });
+
+  it("findAll seeds in the browser's language and renames nothing without ?locale=", async () => {
+    await controller.findAll("user-1", "en-US,en;q=0.9");
+    expect(mockSeedDefaults.execute).toHaveBeenCalledWith("user-1", "en-US");
+    expect(mockListCategories.execute).toHaveBeenCalledWith("user-1", undefined);
+  });
+
+  it("findAll seeds and names in the app's language when ?locale= is given", async () => {
+    await controller.findAll("user-1", "en-US,en;q=0.9", "pt-BR");
+    expect(mockSeedDefaults.execute).toHaveBeenCalledWith("user-1", "pt-BR");
+    expect(mockListCategories.execute).toHaveBeenCalledWith("user-1", "pt-BR");
   });
 
   it("create delegates to createCategory use case", async () => {

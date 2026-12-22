@@ -10,6 +10,7 @@ describe("CategoryEntity", () => {
     type: "EXPENSE" as any,
     icon: "utensils",
     color: "#FF6B6B",
+    starterKey: null,
     createdAt: new Date("2026-01-01"),
     updatedAt: new Date("2026-01-01"),
   };
@@ -94,6 +95,28 @@ describe("CategoryEntity", () => {
       expect(
         system.edit({ name: "Other", type: "RECEIVABLE" as any, icon: "chart", color: "#111111" }),
       ).toEqual({ name: undefined, type: undefined, icon: "chart", color: "#111111" });
+    });
+
+    it("makes a renamed starter the user's own: its name stops following the language", () => {
+      const starter = new CategoryEntity({ ...baseProps, starterKey: "food" });
+      expect(starter.edit({ name: "Groceries" })).toEqual(
+        expect.objectContaining({ name: "Groceries", starterKey: null }),
+      );
+    });
+
+    it("keeps a starter a starter when the edit sends its name back unchanged", () => {
+      const starter = new CategoryEntity({ ...baseProps, starterKey: "food" });
+      expect(starter.edit({ name: "Food", icon: "🥗" })).not.toHaveProperty("starterKey");
+      expect(starter.edit({ icon: "🥗" })).not.toHaveProperty("starterKey");
+    });
+
+    it("reads a missing starter key as none", () => {
+      const withoutKey: CategoryProps = { ...baseProps };
+      delete withoutKey.starterKey;
+      expect(new CategoryEntity(withoutKey).starterKey).toBeNull();
+      expect(new CategoryEntity(withoutKey).edit({ name: "Meals" })).not.toHaveProperty(
+        "starterKey",
+      );
     });
 
     it("takes a category that becomes income out of its budget", () => {

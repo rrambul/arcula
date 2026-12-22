@@ -118,6 +118,7 @@ erDiagram
         enum type "EXPENSE | RECEIVABLE"
         varchar_50 icon "nullable"
         varchar_7 color "nullable"
+        varchar_30 starter_key "nullable"
     }
 
     BUDGET_GROUP {

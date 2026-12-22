@@ -53,6 +53,7 @@ export class PrismaCategoryRepository implements ICategoryRepository {
       icon: string | null;
       color: string | null;
       budgetGroupId: null;
+      starterKey: null;
     }>,
   ): Promise<CategoryEntity | null> {
     const record = await nullIfMissing(
@@ -81,8 +82,18 @@ export class PrismaCategoryRepository implements ICategoryRepository {
       type: CategoryType;
       icon: string | null;
       color: string | null;
+      starterKey?: string | null;
     }>,
   ): Promise<void> {
     await this.uow.client.category.createMany({ data });
+  }
+
+  async renameMany(userId: string, renames: Array<{ id: string; name: string }>): Promise<void> {
+    if (renames.length === 0) return;
+    await this.uow.batch((db) =>
+      renames.map(({ id, name }) =>
+        db.category.updateMany({ where: { id, userId }, data: { name } }),
+      ),
+    );
   }
 }
