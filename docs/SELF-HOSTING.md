@@ -15,8 +15,8 @@ from outside. Everything stays on your server. Nothing is sent anywhere unless y
 
    ```bash
    mkdir arcula && cd arcula
-   curl -LO https://github.com/rrambul/arcula/releases/latest/download/compose.yml
-   curl -L -o .env https://github.com/rrambul/arcula/releases/latest/download/.env.example
+   curl -fLO https://github.com/rrambul/arcula/releases/latest/download/compose.yml
+   curl -fL -o .env https://github.com/rrambul/arcula/releases/latest/download/env.example
    ```
 
 2. Edit `.env`. Three values are required:
@@ -39,7 +39,7 @@ from outside. Everything stays on your server. Nothing is sent anywhere unless y
 4. Find the setup code the API printed when it started:
 
    ```bash
-   docker compose logs api | grep "setup code"
+   until docker compose logs api | grep "setup code"; do sleep 3; done
    ```
 
    Open `APP_URL`: the first visit asks for that code and creates the admin account. The code
