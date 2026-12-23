@@ -97,12 +97,15 @@ docker compose up -d</span></code></pre>
               <path class="out" data-out="offsite" d="M560 346 H588" />
               <path class="out" data-out="drive" d="M560 436 H588" />
             </svg>
-            <span class="fence-label">{{netFence}}</span>
-            <div class="dev d1"><b>{{dev1}}</b><span>{{dev1Sub}}</span></div>
-            <div class="dev d2"><b>{{dev2}}</b><span>{{dev2Sub}}</span></div>
-            <div class="dev d3"><b>{{dev3}}</b><span>{{dev3Sub}}</span></div>
-            <div class="box">{{markBox}}<b>Arcula</b><span>{{boxSub}}</span></div>
-            <div class="localai" data-local><b>{{localAi}}</b><span>{{localAiSub}}</span></div>
+            <div class="inside">
+              <span class="fence-label">{{netFence}}</span>
+              <div class="dev d1"><b>{{dev1}}</b><span>{{dev1Sub}}</span></div>
+              <div class="dev d2"><b>{{dev2}}</b><span>{{dev2Sub}}</span></div>
+              <div class="dev d3"><b>{{dev3}}</b><span>{{dev3Sub}}</span></div>
+              <div class="box">{{markBox}}<b>Arcula</b><span>{{boxSub}}</span></div>
+              <div class="localai" data-local><b>{{localAi}}</b><span>{{localAiSub}}</span></div>
+            </div>
+            <span class="outside-label" aria-hidden="true">{{netOutside}}</span>
             <ul class="switches" aria-label="{{switchesLabel}}">
               <li class="s1" data-service="ai">
                 <button type="button" role="switch" aria-checked="false" data-switch="ai">
@@ -278,43 +281,43 @@ docker compose up -d</span></code></pre>
           <tbody>
             <tr>
               <th scope="row">{{pr1}}</th>
-              <td><span class="pill none">{{never}}</span></td>
-              <td>{{pr1d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill none">{{never}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr1d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr2}}</th>
-              <td><span class="pill none">{{builtIn}}</span></td>
-              <td>{{pr2d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill none">{{builtIn}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr2d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr3}}</th>
-              <td><span class="pill off">{{off}}</span></td>
-              <td>{{pr3d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill off">{{off}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr3d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr4}}</th>
-              <td><span class="pill off">{{off}}</span></td>
-              <td>{{pr4d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill off">{{off}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr4d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr5}}</th>
-              <td><span class="pill on">{{onLocal}}</span></td>
-              <td>{{pr5d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill on">{{onLocal}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr5d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr6}}</th>
-              <td><span class="pill off">{{off}}</span></td>
-              <td>{{pr6d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill off">{{off}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr6d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr8}}</th>
-              <td><span class="pill off">{{off}}</span></td>
-              <td>{{pr8d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill off">{{off}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr8d}}</td>
             </tr>
             <tr>
               <th scope="row">{{pr7}}</th>
-              <td><span class="pill public">{{onPublic}}</span></td>
-              <td>{{pr7d}}</td>
+              <td data-label="{{privColDefault}}"><span class="pill public">{{onPublic}}</span></td>
+              <td data-label="{{privColWhen}}">{{pr7d}}</td>
             </tr>
           </tbody>
         </table>

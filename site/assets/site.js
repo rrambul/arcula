@@ -49,7 +49,7 @@
   }
 
   // The four outside services. Turning one on draws its whole path, from the Arcula box
-  // through the switch to where the data goes; the AI also lights the local Ollama box.
+  // through the switch to where the data goes.
   const caption = document.querySelector("[data-caption]");
   const local = document.querySelector("[data-local]");
   const order = ["ai", "email", "offsite", "drive"];
@@ -64,12 +64,16 @@
       const service = button.dataset.switch;
       const next = button.getAttribute("aria-checked") !== "true";
       button.setAttribute("aria-checked", String(next));
-      button.closest("li").classList.toggle("on", next);
-      document.querySelector(`[data-lead="${service}"]`)?.classList.toggle("on", next);
-      document.querySelector(`[data-out="${service}"]`)?.classList.toggle("on", next);
       if (service === "ai") {
+        // AI is a choice: lit, it shows the local model (Ollama, inside the fence);
+        // the hosted model outside stays dashed as the alternative.
+        button.closest("li").classList.toggle("alt", next);
         document.querySelector('[data-lead="local"]')?.classList.toggle("on", next);
         local?.classList.toggle("on", next);
+      } else {
+        button.closest("li").classList.toggle("on", next);
+        document.querySelector(`[data-lead="${service}"]`)?.classList.toggle("on", next);
+        document.querySelector(`[data-out="${service}"]`)?.classList.toggle("on", next);
       }
       if (next) on.add(service);
       else on.delete(service);
