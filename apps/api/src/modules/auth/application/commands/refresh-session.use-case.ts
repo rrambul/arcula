@@ -32,6 +32,12 @@ export const REUSE_GRACE_MS = 10_000;
  * good. Keep it well under the browser's timeout: the gap covers the time the
  * request waits before it reaches this use case, the last two writes, the
  * commit and the answer's way back.
+ *
+ * It covers the browser's own timeout only. If the connection drops or a proxy
+ * cancels the request while it waits, the rotation can still commit; the
+ * answer is lost, the retry is refused as a race, and the browser keeps the
+ * old cookie until it signs in again (the "lost answer" case, older than this
+ * deadline).
  */
 export const REFRESH_DEADLINE_MS = 12_000;
 

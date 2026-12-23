@@ -91,7 +91,8 @@ const RETRY_DELAYS_MS = [500, 1_500, 3_000];
  * No retry starts later than this after the first attempt, whatever the waits
  * add up to. It stays inside the server's 10-second grace for a token sent
  * twice, so a retry of a token that was rotated after all (its answer lost) is
- * refused as a race rather than taken for theft.
+ * refused as a race rather than taken for theft. That retry still cannot get
+ * the lost cookie back; the browser signs in again later.
  */
 const RETRY_BUDGET_MS = 7_000;
 
@@ -165,10 +166,10 @@ async function attemptRefresh(): Promise<Attempt> {
     await clearDataCache();
     return { kind: "done", session: null };
   }
-  // The server failed (a 503 from a busy database). What it did is unknown,
-  // but it kept the cookie and a retry is safe (a rotation that went through
-  // after all is refused as a race), so the session is still there. Never a
-  // sign-out.
+  // The server failed (a 503 from a busy database). It kept the cookie and a
+  // retry is safe, so this is never a sign-out. One case it cannot fix: if a
+  // rotation did commit and only its answer was lost, the retry is refused as
+  // a race and this browser keeps the old cookie until it signs in again.
   if (response.status >= 500) {
     return { kind: "retry", error: await toApiError(response), retryAfterMs: serverWait };
   }
