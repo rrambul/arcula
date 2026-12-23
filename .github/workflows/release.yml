@@ -53,7 +53,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Publish the release with compose.yml and .env.example attached
+      # GitHub renames a release asset whose name starts with a dot (.env.example would be
+      # served as default.env.example), so the settings file ships as env.example.
+      - name: Publish the release with compose.yml and env.example attached
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" compose.yml .env.example --generate-notes --verify-tag
+        run: |
+          cp .env.example env.example
+          gh release create "$GITHUB_REF_NAME" compose.yml env.example --generate-notes --verify-tag

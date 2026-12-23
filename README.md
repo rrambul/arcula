@@ -57,11 +57,11 @@ You need Docker with Compose. Full guide, with HTTPS, phones, backups and AI:
 
 ```bash
 mkdir arcula && cd arcula
-curl -LO https://github.com/rrambul/arcula/releases/latest/download/compose.yml
-curl -L -o .env https://github.com/rrambul/arcula/releases/latest/download/.env.example
+curl -fLO https://github.com/rrambul/arcula/releases/latest/download/compose.yml
+curl -fL -o .env https://github.com/rrambul/arcula/releases/latest/download/env.example
 # edit .env: APP_URL, AUTH_SECRET (openssl rand -hex 32), POSTGRES_PASSWORD
 docker compose up -d
-docker compose logs api | grep "setup code"
+until docker compose logs api | grep "setup code"; do sleep 3; done
 ```
 
 Open `APP_URL`, enter the setup code, and create the admin account. Then invite the household from
