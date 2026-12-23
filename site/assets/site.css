@@ -91,6 +91,8 @@ h3 {
 }
 p {
   margin: 0;
+  /* No one-word last lines in running text. */
+  text-wrap: pretty;
 }
 code {
   font-family: var(--mono);
