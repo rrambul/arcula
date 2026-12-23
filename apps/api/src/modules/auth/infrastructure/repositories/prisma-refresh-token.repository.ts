@@ -47,6 +47,22 @@ export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
     await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
   }
 
+  async lockUserFamilies(userId: string, exceptFamilyId?: string): Promise<void> {
+    const families = await this.uow.client.refreshToken.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(exceptFamilyId ? { familyId: { not: exceptFamilyId } } : {}),
+      },
+      distinct: ["familyId"],
+      orderBy: { familyId: "asc" },
+      select: { familyId: true },
+    });
+    // One at a time, in the order above: the advisory locks of one user's
+    // families are always taken in the same order, so two callers never deadlock.
+    for (const { familyId } of families) await this.lockFamily(familyId);
+  }
+
   async revokeUserFamily(userId: string, familyId: string, at: Date): Promise<boolean> {
     const { count } = await this.uow.client.refreshToken.updateMany({
       where: { userId, familyId, revokedAt: null },

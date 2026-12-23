@@ -3,18 +3,35 @@ import type { ActiveUsers } from "../../../../infrastructure/auth/active-users";
 import { RevokeSessionUseCase } from "./revoke-session.use-case";
 
 describe("RevokeSessionUseCase", () => {
-  let refreshTokens: { revokeUserFamily: jest.Mock };
+  let refreshTokens: { lockFamily: jest.Mock; revokeUserFamily: jest.Mock };
   let users: { invalidateAccessTokens: jest.Mock };
   let activeUsers: { forget: jest.Mock };
+  let uow: { run: jest.Mock };
+  let inside: boolean;
   let useCase: RevokeSessionUseCase;
 
   beforeEach(() => {
-    refreshTokens = { revokeUserFamily: jest.fn().mockResolvedValue(true) };
+    refreshTokens = {
+      lockFamily: jest.fn().mockResolvedValue(undefined),
+      revokeUserFamily: jest.fn().mockResolvedValue(true),
+    };
     users = { invalidateAccessTokens: jest.fn().mockResolvedValue(undefined) };
     activeUsers = { forget: jest.fn() };
+    inside = false;
+    uow = {
+      run: jest.fn(async (work: () => Promise<unknown>) => {
+        inside = true;
+        try {
+          return await work();
+        } finally {
+          inside = false;
+        }
+      }),
+    };
     useCase = new RevokeSessionUseCase(
       refreshTokens as any,
       users as any,
+      uow,
       activeUsers as unknown as ActiveUsers,
     );
   });
@@ -26,6 +43,24 @@ describe("RevokeSessionUseCase", () => {
       "fam-1",
       expect.any(Date),
     );
+  });
+
+  it("revokes under the session family's lock, in one unit of work", async () => {
+    const seen: string[] = [];
+    refreshTokens.lockFamily.mockImplementation(() => seen.push(`lock:${inside}`));
+    refreshTokens.revokeUserFamily.mockImplementation(() => {
+      seen.push(`revoke:${inside}`);
+      return Promise.resolve(true);
+    });
+    users.invalidateAccessTokens.mockImplementation(() => seen.push(`access:${inside}`));
+    activeUsers.forget.mockImplementation(() => seen.push(`forget:${inside}`));
+
+    await useCase.execute("user-1", "fam-1");
+
+    expect(uow.run).toHaveBeenCalledTimes(1);
+    expect(refreshTokens.lockFamily).toHaveBeenCalledWith("fam-1");
+    // The lock first: a rotation in flight stores its token before the revoke reads.
+    expect(seen).toEqual(["lock:true", "revoke:true", "access:true", "forget:false"]);
   });
 
   it("refuses the user's access tokens issued so far, then forgets the cached cut-off", async () => {

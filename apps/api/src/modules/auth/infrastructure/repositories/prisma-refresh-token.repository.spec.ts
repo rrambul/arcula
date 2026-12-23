@@ -81,6 +81,36 @@ describe("PrismaRefreshTokenRepository", () => {
     expect(familyId).toBe("fam-1");
   });
 
+  it("locks each of the user's live sessions, in the order of their ids", async () => {
+    db.refreshToken.findMany.mockResolvedValue([{ familyId: "fam-a" }, { familyId: "fam-b" }]);
+
+    await expect(repo.lockUserFamilies("user-1")).resolves.toBeUndefined();
+
+    expect(db.refreshToken.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", revokedAt: null },
+      distinct: ["familyId"],
+      orderBy: { familyId: "asc" },
+      select: { familyId: true },
+    });
+    expect(db.$executeRaw.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+      "fam-a",
+      "fam-b",
+    ]);
+  });
+
+  it("leaves the kept session unlocked, and takes no lock when there is nothing to revoke", async () => {
+    db.refreshToken.findMany.mockResolvedValue([]);
+
+    await repo.lockUserFamilies("user-1", "fam-here");
+
+    expect(db.refreshToken.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", revokedAt: null, familyId: { not: "fam-here" } },
+      }),
+    );
+    expect(db.$executeRaw).not.toHaveBeenCalled();
+  });
+
   it("revokes one of the user's sessions and reports whether it had one", async () => {
     db.refreshToken.updateMany.mockResolvedValue({ count: 2 });
     await expect(repo.revokeUserFamily("user-1", "fam-1", now)).resolves.toBe(true);

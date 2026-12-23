@@ -5,7 +5,7 @@ import { ConfirmPasswordResetUseCase } from "./confirm-password-reset.use-case";
 
 describe("ConfirmPasswordResetUseCase", () => {
   let users: { updatePasswordHash: jest.Mock; invalidateAccessTokens: jest.Mock };
-  let refreshTokens: { revokeAllForUser: jest.Mock };
+  let refreshTokens: { lockUserFamilies: jest.Mock; revokeAllForUser: jest.Mock };
   let resetTokens: { consume: jest.Mock; isUsable: jest.Mock; revokeAllForUser: jest.Mock };
   let activeUsers: { forget: jest.Mock };
   let hasher: { hash: jest.Mock; verify: jest.Mock };
@@ -16,7 +16,7 @@ describe("ConfirmPasswordResetUseCase", () => {
 
   beforeEach(() => {
     users = { updatePasswordHash: jest.fn(), invalidateAccessTokens: jest.fn() };
-    refreshTokens = { revokeAllForUser: jest.fn() };
+    refreshTokens = { lockUserFamilies: jest.fn(), revokeAllForUser: jest.fn() };
     resetTokens = {
       consume: jest.fn().mockResolvedValue("user-1"),
       isUsable: jest.fn().mockResolvedValue(true),
@@ -43,6 +43,16 @@ describe("ConfirmPasswordResetUseCase", () => {
     const now = resetTokens.consume.mock.calls[0][1];
     expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith("user-1", now);
     expect(uow.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("locks every session of the user before it writes the password and revokes them", async () => {
+    await useCase.execute(input);
+
+    expect(refreshTokens.lockUserFamilies).toHaveBeenCalledWith("user-1");
+    const lockedAt = refreshTokens.lockUserFamilies.mock.invocationCallOrder[0]!;
+    expect(resetTokens.consume.mock.invocationCallOrder[0]).toBeLessThan(lockedAt);
+    expect(users.updatePasswordHash.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+    expect(refreshTokens.revokeAllForUser.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
   });
 
   it("kills the user's other reset links and access tokens inside the unit of work", async () => {

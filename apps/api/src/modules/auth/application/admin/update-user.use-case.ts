@@ -68,6 +68,10 @@ export class UpdateUserUseCase {
         throw new NotFoundException("User not found");
       }
 
+      // Waits for every rotation in flight, so the tokens they store are
+      // revoked below too. Taken before the user's row is written, in the
+      // same order as a revocation of one session.
+      if (input.disabled) await this.refreshTokens.lockUserFamilies(targetId);
       const now = new Date();
       if (input.role !== undefined) await this.users.setRole(targetId, input.role);
       if (input.disabled !== undefined) {

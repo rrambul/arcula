@@ -62,7 +62,7 @@ describe("ListUsersUseCase", () => {
 
 describe("UpdateUserUseCase", () => {
   let users: ReturnType<typeof makeUsers>;
-  let refreshTokens: { revokeAllForUser: jest.Mock };
+  let refreshTokens: { lockUserFamilies: jest.Mock; revokeAllForUser: jest.Mock };
   let resetTokens: { revokeAllForUser: jest.Mock };
   let invites: { deletePendingCreatedBy: jest.Mock };
   let uow: { run: jest.Mock };
@@ -85,7 +85,10 @@ describe("UpdateUserUseCase", () => {
       order.push("lock");
       return Promise.resolve();
     });
-    refreshTokens = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
+    refreshTokens = {
+      lockUserFamilies: jest.fn().mockResolvedValue(undefined),
+      revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+    };
     resetTokens = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
     invites = { deletePendingCreatedBy: jest.fn().mockResolvedValue(undefined) };
     uow = {
@@ -169,8 +172,18 @@ describe("UpdateUserUseCase", () => {
     expect(invites.deletePendingCreatedBy).toHaveBeenCalledWith("bia");
   });
 
+  it("locks the user's sessions before it disables the account and revokes them", async () => {
+    await useCase.execute("ana", "bia", { role: UserRole.MEMBER, disabled: true });
+    expect(refreshTokens.lockUserFamilies).toHaveBeenCalledWith("bia");
+    const lockedAt = refreshTokens.lockUserFamilies.mock.invocationCallOrder[0]!;
+    expect(users.setRole.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+    expect(users.setDisabledAt.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+    expect(refreshTokens.revokeAllForUser.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+  });
+
   it("enables the account without touching sessions, reset links or invites", async () => {
     await useCase.execute("ana", "bia", { disabled: false });
+    expect(refreshTokens.lockUserFamilies).not.toHaveBeenCalled();
     expect(users.setDisabledAt).toHaveBeenCalledWith("bia", null);
     expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
     expect(resetTokens.revokeAllForUser).not.toHaveBeenCalled();

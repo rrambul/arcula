@@ -46,6 +46,10 @@ export class ConfirmPasswordResetUseCase {
       if (!userId) {
         throw new BadRequestException("This reset link is not valid or has expired.");
       }
+      // Waits for every rotation in flight, so the tokens they store are
+      // revoked too. Taken before the user's row is written, in the same
+      // order as a revocation of one session.
+      await this.refreshTokens.lockUserFamilies(userId);
       await this.users.updatePasswordHash(userId, passwordHash);
       await this.refreshTokens.revokeAllForUser(userId, now);
       // Any other link (an admin's, an older email) dies with this reset.

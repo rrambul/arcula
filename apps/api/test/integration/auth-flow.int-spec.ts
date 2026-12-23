@@ -1,4 +1,5 @@
-import { prisma, resetDatabase } from "./database";
+import { randomBytes } from "node:crypto";
+import { prisma, resetDatabase, waitForLockWaiters } from "./database";
 import {
   ADMIN,
   bootHttpApp,
@@ -535,6 +536,96 @@ describe("signing out every other device", () => {
       .post("/auth/refresh")
       .set("Cookie", `arcula_refresh=${refreshCookie(signup)!}`);
     expect(member.status).toBe(200);
+  });
+});
+
+describe("a sign-out that races a rotation", () => {
+  /**
+   * Plays a rotation of the family that is in flight: the old token revoked and
+   * the next one stored, under the family's lock, not committed yet. The
+   * revocation starts meanwhile, and the rotation commits only once it waits on
+   * a lock. Without the family lock the revocation waits on the old token's row
+   * only, never sees the new token, and leaves it alive.
+   */
+  async function whileRotating<T>(familyId: string, revocation: () => Promise<T>): Promise<T> {
+    let result!: Promise<T>;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
+        const old = await tx.refreshToken.findFirstOrThrow({
+          where: { familyId, revokedAt: null },
+        });
+        await tx.refreshToken.update({ where: { id: old.id }, data: { revokedAt: new Date() } });
+        await tx.refreshToken.create({
+          data: {
+            userId: old.userId,
+            familyId,
+            tokenHash: randomBytes(32).toString("hex"),
+            expiresAt: new Date(Date.now() + 86_400_000),
+          },
+        });
+        result = revocation();
+        await waitForLockWaiters(1);
+      },
+      { timeout: 15_000 },
+    );
+    return result;
+  }
+
+  /** Signs in a second device; returns the family of its session. */
+  async function phoneFamily(): Promise<string> {
+    const phone = await client().post("/auth/login").set("User-Agent", "Phone").send(ADMIN);
+    expect(phone.status).toBe(200);
+    const row = await prisma.refreshToken.findFirstOrThrow({ where: { userAgent: "Phone" } });
+    return row.familyId;
+  }
+
+  const liveTokens = (familyId: string) =>
+    prisma.refreshToken.count({ where: { familyId, revokedAt: null } });
+
+  it("signing one device out revokes the token its rotation stores", async () => {
+    const { accessToken } = await setupAdmin();
+    const familyId = await phoneFamily();
+
+    const res = await whileRotating(familyId, async () =>
+      client().delete(`/auth/sessions/${familyId}`).set(bearer(accessToken)),
+    );
+
+    expect(res.status).toBe(204);
+    expect(await liveTokens(familyId)).toBe(0);
+  });
+
+  it("signing out every other device revokes the token a rotation stores", async () => {
+    const { accessToken, refresh } = await setupAdmin();
+    const familyId = await phoneFamily();
+
+    const res = await whileRotating(familyId, async () =>
+      client()
+        .delete("/auth/sessions")
+        .set(bearer(accessToken))
+        .set("Cookie", `arcula_refresh=${refresh}`),
+    );
+
+    expect(res.status).toBe(204);
+    expect(await liveTokens(familyId)).toBe(0);
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
+  });
+
+  it("changing the password revokes the token another device's rotation stores", async () => {
+    const { accessToken, refresh } = await setupAdmin();
+    const familyId = await phoneFamily();
+
+    const res = await whileRotating(familyId, async () =>
+      client()
+        .post("/auth/password")
+        .set(bearer(accessToken))
+        .set("Cookie", `arcula_refresh=${refresh}`)
+        .send({ currentPassword: ADMIN.password, newPassword: "a brand new passphrase" }),
+    );
+
+    expect(res.status).toBe(204);
+    expect(await liveTokens(familyId)).toBe(0);
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
   });
 });
 
