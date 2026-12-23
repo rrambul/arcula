@@ -44,8 +44,8 @@ import { SetupUseCase } from "../../application/commands/setup.use-case";
 import { SignupUseCase } from "../../application/commands/signup.use-case";
 import { LoginUseCase } from "../../application/commands/login.use-case";
 import {
-  RefreshRaceException,
   RefreshSessionUseCase,
+  SessionEndedException,
 } from "../../application/commands/refresh-session.use-case";
 import { LogoutUseCase } from "../../application/commands/logout.use-case";
 import { ChangePasswordUseCase } from "../../application/commands/change-password.use-case";
@@ -136,8 +136,10 @@ export class AuthController {
       );
     } catch (error) {
       // A cookie that no longer works is dropped, so the next page load goes to
-      // /login. After a race the browser already holds the newer cookie: keep it.
-      if (!(error instanceof RefreshRaceException)) {
+      // /login. After a race the browser already holds the newer cookie, and
+      // after a server failure (a busy database answers 503) the old one is
+      // still valid: keep it, so the browser can retry.
+      if (error instanceof SessionEndedException) {
         clearRefreshCookie(res, this.config.secureCookies);
       }
       throw error;

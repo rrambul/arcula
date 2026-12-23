@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { setSession } from "@/lib/auth/session";
+import { getUser, setSession } from "@/lib/auth/session";
 import { jsonResponse, makeAuthSession, restoreWebLocks, stubWebLocks } from "@/test-utils";
 import { apiClient } from "./api-client";
 import { ApiError } from "./api-error";
@@ -115,6 +115,80 @@ describe("apiClient tokens", () => {
 
     expect(error).toMatchObject({ statusCode: 401, isUnauthorized: true });
     expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("apiClient when the refresh meets a busy server", () => {
+  const busy = () => jsonResponse({ message: "The server is busy. Try again in a moment." }, 503);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits out a 503 on the refresh, then sends the request with the new token", async () => {
+    setSession(makeAuthSession({ accessToken: "old", expiresIn: 0 }));
+    mockFetch
+      .mockResolvedValueOnce(busy())
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "after-retry" })))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }));
+
+    const pending = apiClient.get("/test");
+    await vi.runAllTimersAsync();
+
+    await expect(pending).resolves.toEqual({ ok: 1 });
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/auth/refresh",
+      "/api/auth/refresh",
+      "/api/test",
+    ]);
+    expect(headers(2).Authorization).toBe("Bearer after-retry");
+  });
+
+  it("fails the request with the 503, and keeps the user signed in, when the server stays busy", async () => {
+    setSession(makeAuthSession({ accessToken: "old", expiresIn: 0 }));
+    mockFetch.mockImplementation(() => Promise.resolve(busy()));
+
+    const pending = apiClient.get("/test").catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    const error = await pending;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ statusCode: 503, isUnauthorized: false });
+    expect(getUser()).not.toBeNull();
+    // Only refresh attempts: the request itself never went out without a token.
+    expect(mockFetch.mock.calls.every(([url]) => url === "/api/auth/refresh")).toBe(true);
+  });
+
+  it("fails the next request at once, with no new refresh, while the failed one cools down", async () => {
+    setSession(makeAuthSession({ accessToken: "old", expiresIn: 0 }));
+    mockFetch.mockImplementation(() => Promise.resolve(busy()));
+    const first = apiClient.get("/test").catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    await first;
+    mockFetch.mockClear();
+
+    // A React Query retry a second later: it must not start a new round of refreshes.
+    const second = await apiClient.get("/test").catch((e: unknown) => e);
+
+    expect(second).toMatchObject({ statusCode: 503 });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(getUser()).not.toBeNull();
+  });
+
+  it("keeps the user signed in when the refresh after a 401 fails on the network", async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ message: "Unauthorized" }, 401))
+      .mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const pending = apiClient.get("/test").catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+
+    await expect(pending).resolves.toBeInstanceOf(TypeError);
+    expect(getUser()).not.toBeNull();
   });
 });
 

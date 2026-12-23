@@ -5,8 +5,8 @@ import { ConfirmPasswordResetUseCase } from "./confirm-password-reset.use-case";
 
 describe("ConfirmPasswordResetUseCase", () => {
   let users: { updatePasswordHash: jest.Mock; invalidateAccessTokens: jest.Mock };
-  let refreshTokens: { revokeAllForUser: jest.Mock };
-  let resetTokens: { consume: jest.Mock; isUsable: jest.Mock; revokeAllForUser: jest.Mock };
+  let refreshTokens: { lockUserFamilies: jest.Mock; revokeAllForUser: jest.Mock };
+  let resetTokens: { consume: jest.Mock; findUsableUserId: jest.Mock; revokeAllForUser: jest.Mock };
   let activeUsers: { forget: jest.Mock };
   let hasher: { hash: jest.Mock; verify: jest.Mock };
   let uow: { run: jest.Mock };
@@ -16,10 +16,10 @@ describe("ConfirmPasswordResetUseCase", () => {
 
   beforeEach(() => {
     users = { updatePasswordHash: jest.fn(), invalidateAccessTokens: jest.fn() };
-    refreshTokens = { revokeAllForUser: jest.fn() };
+    refreshTokens = { lockUserFamilies: jest.fn(), revokeAllForUser: jest.fn() };
     resetTokens = {
       consume: jest.fn().mockResolvedValue("user-1"),
-      isUsable: jest.fn().mockResolvedValue(true),
+      findUsableUserId: jest.fn().mockResolvedValue("user-1"),
       revokeAllForUser: jest.fn(),
     };
     activeUsers = { forget: jest.fn() };
@@ -43,6 +43,46 @@ describe("ConfirmPasswordResetUseCase", () => {
     const now = resetTokens.consume.mock.calls[0][1];
     expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith("user-1", now);
     expect(uow.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("locks every session of the user before it spends the link and writes the password", async () => {
+    await useCase.execute(input);
+
+    expect(refreshTokens.lockUserFamilies).toHaveBeenCalledWith("user-1");
+    const lockedAt = refreshTokens.lockUserFamilies.mock.invocationCallOrder[0]!;
+    // The user comes from a read of the link, which spends nothing.
+    expect(resetTokens.findUsableUserId.mock.invocationCallOrder[0]).toBeLessThan(lockedAt);
+    expect(resetTokens.consume.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+    expect(users.updatePasswordHash.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+    expect(refreshTokens.revokeAllForUser.mock.invocationCallOrder[0]).toBeGreaterThan(lockedAt);
+  });
+
+  it("takes the cut-off time once the sessions are locked, which can take seconds", async () => {
+    // A rotation that won a family's lock first signed its access token before
+    // this reset got the lock: the cut-off must come after it to end that token.
+    jest.useFakeTimers({ now: new Date("2026-03-01T12:00:00Z") });
+    try {
+      refreshTokens.lockUserFamilies.mockImplementation(() => {
+        jest.setSystemTime(new Date("2026-03-01T12:00:05Z"));
+        return Promise.resolve();
+      });
+
+      await useCase.execute(input);
+
+      const lockedAt = new Date("2026-03-01T12:00:05Z");
+      expect(resetTokens.consume).toHaveBeenCalledWith(hashToken("raw-token"), lockedAt);
+      expect(users.invalidateAccessTokens).toHaveBeenCalledWith("user-1", lockedAt);
+      expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith("user-1", lockedAt);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("answers 400 if the link turns out to belong to another user once spent", async () => {
+    resetTokens.consume.mockResolvedValue("user-2");
+    await expect(useCase.execute(input)).rejects.toThrow(BadRequestException);
+    expect(users.updatePasswordHash).not.toHaveBeenCalled();
+    expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
   });
 
   it("kills the user's other reset links and access tokens inside the unit of work", async () => {
@@ -69,11 +109,15 @@ describe("ConfirmPasswordResetUseCase", () => {
   });
 
   it("answers 400 for a link that is not usable, before hashing or writing", async () => {
-    resetTokens.isUsable.mockResolvedValue(false);
+    resetTokens.findUsableUserId.mockResolvedValue(null);
     await expect(useCase.execute(input)).rejects.toThrow(BadRequestException);
-    expect(resetTokens.isUsable).toHaveBeenCalledWith(hashToken("raw-token"), expect.any(Date));
+    expect(resetTokens.findUsableUserId).toHaveBeenCalledWith(
+      hashToken("raw-token"),
+      expect.any(Date),
+    );
     expect(hasher.hash).not.toHaveBeenCalled();
     expect(uow.run).not.toHaveBeenCalled();
+    expect(resetTokens.consume).not.toHaveBeenCalled();
     expect(activeUsers.forget).not.toHaveBeenCalled();
   });
 

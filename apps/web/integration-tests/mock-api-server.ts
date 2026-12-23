@@ -100,7 +100,12 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
         return;
       }
       {
-        json(res, 401, { message: "Your session has ended." }, { "Set-Cookie": clearCookie });
+        json(
+          res,
+          401,
+          { message: "Your session has ended.", code: "SIGNED_OUT" },
+          { "Set-Cookie": clearCookie },
+        );
         return;
       }
     case "POST /api/auth/logout": {

@@ -13,7 +13,13 @@ describe("ChangePasswordUseCase", () => {
   };
   let resetTokens: { revokeAllForUser: jest.Mock };
   let activeUsers: { forget: jest.Mock };
-  let refreshTokens: { findByHash: jest.Mock; revokeAllForUser: jest.Mock };
+  let refreshTokens: {
+    findByHash: jest.Mock;
+    lockUserFamilies: jest.Mock;
+    revokeAllForUser: jest.Mock;
+  };
+  let uow: { run: jest.Mock };
+  let inside: boolean;
   let hasher: { hash: jest.Mock; verify: jest.Mock };
   let useCase: ChangePasswordUseCase;
 
@@ -37,7 +43,19 @@ describe("ChangePasswordUseCase", () => {
     activeUsers = { forget: jest.fn() };
     refreshTokens = {
       findByHash: jest.fn().mockResolvedValue({ userId: "user-1", familyId: "fam-1" }),
+      lockUserFamilies: jest.fn().mockResolvedValue(undefined),
       revokeAllForUser: jest.fn(),
+    };
+    inside = false;
+    uow = {
+      run: jest.fn(async (work: () => Promise<unknown>) => {
+        inside = true;
+        try {
+          return await work();
+        } finally {
+          inside = false;
+        }
+      }),
     };
     hasher = {
       hash: jest.fn().mockResolvedValue("new-hash"),
@@ -48,6 +66,7 @@ describe("ChangePasswordUseCase", () => {
       refreshTokens as any,
       hasher,
       resetTokens as any,
+      uow,
       activeUsers as unknown as ActiveUsers,
     );
   });
@@ -76,6 +95,36 @@ describe("ChangePasswordUseCase", () => {
     expect(activeUsers.forget.mock.invocationCallOrder[0]).toBeGreaterThan(
       users.invalidateAccessTokens.mock.invocationCallOrder[0]!,
     );
+  });
+
+  it("locks the other sessions before it writes, and writes in one unit of work", async () => {
+    const seen: string[] = [];
+    hasher.hash.mockImplementation(() => {
+      seen.push(`hash:${inside}`);
+      return Promise.resolve("new-hash");
+    });
+    refreshTokens.lockUserFamilies.mockImplementation(() => seen.push(`lock:${inside}`));
+    users.updatePasswordHash.mockImplementation(() => seen.push(`password:${inside}`));
+    refreshTokens.revokeAllForUser.mockImplementation(() => seen.push(`revoke:${inside}`));
+    users.invalidateAccessTokens.mockImplementation(() => seen.push(`access:${inside}`));
+    resetTokens.revokeAllForUser.mockImplementation(() => seen.push(`links:${inside}`));
+    activeUsers.forget.mockImplementation(() => seen.push(`forget:${inside}`));
+
+    await useCase.execute("user-1", input, "raw");
+
+    expect(uow.run).toHaveBeenCalledTimes(1);
+    expect(refreshTokens.lockUserFamilies).toHaveBeenCalledWith("user-1", "fam-1");
+    // The slow hash runs outside the transaction; the family locks come before
+    // the user's row, as in a revocation of one session.
+    expect(seen).toEqual([
+      "hash:false",
+      "lock:true",
+      "password:true",
+      "revoke:true",
+      "access:true",
+      "links:true",
+      "forget:false",
+    ]);
   });
 
   it("signs out every session without a cookie", async () => {
@@ -112,6 +161,7 @@ describe("ChangePasswordUseCase", () => {
     hasher.verify.mockResolvedValue(false);
     await expect(useCase.execute("user-1", input, "raw")).rejects.toThrow(ForbiddenException);
     expect(users.updatePasswordHash).not.toHaveBeenCalled();
+    expect(uow.run).not.toHaveBeenCalled();
     expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
     expect(users.invalidateAccessTokens).not.toHaveBeenCalled();
     expect(resetTokens.revokeAllForUser).not.toHaveBeenCalled();

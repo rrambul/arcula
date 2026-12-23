@@ -25,11 +25,12 @@ export class PrismaPasswordResetTokenRepository implements IPasswordResetTokenRe
     });
   }
 
-  async isUsable(tokenHash: string, now: Date): Promise<boolean> {
-    const count = await this.uow.client.passwordResetToken.count({
+  async findUsableUserId(tokenHash: string, now: Date): Promise<string | null> {
+    const row = await this.uow.client.passwordResetToken.findFirst({
       where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+      select: { userId: true },
     });
-    return count > 0;
+    return row?.userId ?? null;
   }
 
   async revokeAllForUser(userId: string, at: Date): Promise<void> {

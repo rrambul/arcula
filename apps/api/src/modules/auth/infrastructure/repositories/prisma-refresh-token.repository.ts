@@ -43,8 +43,36 @@ export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
     });
   }
 
+  async hasActiveToken(familyId: string, now: Date): Promise<boolean> {
+    const active = await this.uow.client.refreshToken.findFirst({
+      where: { familyId, revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    return active !== null;
+  }
+
   async lockFamily(familyId: string): Promise<void> {
-    await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
+    // The key hashes the text, but a UUID has two spellings: an uppercase id
+    // from a URL would take another lock than the lowercase one Postgres
+    // returns, and wait on nothing.
+    const key = familyId.toLowerCase();
+    await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+  }
+
+  async lockUserFamilies(userId: string, exceptFamilyId?: string): Promise<void> {
+    const families = await this.uow.client.refreshToken.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(exceptFamilyId ? { familyId: { not: exceptFamilyId } } : {}),
+      },
+      distinct: ["familyId"],
+      orderBy: { familyId: "asc" },
+      select: { familyId: true },
+    });
+    // One at a time, in the order above: the advisory locks of one user's
+    // families are always taken in the same order, so two callers never deadlock.
+    for (const { familyId } of families) await this.lockFamily(familyId);
   }
 
   async revokeUserFamily(userId: string, familyId: string, at: Date): Promise<boolean> {

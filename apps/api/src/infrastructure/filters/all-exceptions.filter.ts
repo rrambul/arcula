@@ -10,6 +10,11 @@ import type { Request, Response } from "express";
 import { PinoLogger } from "nestjs-pino";
 import * as Sentry from "@sentry/nestjs";
 import { DomainRuleViolation } from "../../shared/domain/domain-rule-violation";
+import { isTransientDatabaseError } from "../prisma/transient-error";
+import { SERVER_BUSY_MESSAGE, ServerBusyException } from "./server-busy.exception";
+
+/** Seconds a client should wait before it retries after a 503 from a busy database. */
+const RETRY_AFTER_SECONDS = 2;
 
 @Injectable()
 @Catch()
@@ -27,6 +32,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = "Internal server error";
     let errors: Record<string, string[]> | undefined;
+    // A machine-readable reason a client may act on (e.g. "SIGNED_OUT").
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -43,12 +50,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
         if (resp.errors) {
           errors = resp.errors as Record<string, string[]>;
         }
+        if (typeof resp.code === "string") {
+          code = resp.code;
+        }
+      }
+      // A use case that gave up on a slow server: retry like a busy database.
+      if (exception instanceof ServerBusyException) {
+        response.setHeader("Retry-After", String(RETRY_AFTER_SECONDS));
       }
     } else if (exception instanceof DomainRuleViolation) {
       // An entity refused the change (ADR 0007): the request asked for
       // something the rules forbid, which is the client's to fix.
       status = HttpStatus.BAD_REQUEST;
       message = exception.message;
+    } else if (isTransientDatabaseError(exception)) {
+      // The database was busy or out of reach (a transaction past its timeout
+      // on an overloaded server, a full pool). What the request did is unknown,
+      // but the same request a moment later usually works and is safe to send
+      // again. 503 tells the client to retry.
+      this.logger.error({ err: describeError(exception) }, "Database busy or unreachable");
+      Sentry.captureException(exception);
+      status = HttpStatus.SERVICE_UNAVAILABLE;
+      message = SERVER_BUSY_MESSAGE;
+      response.setHeader("Retry-After", String(RETRY_AFTER_SECONDS));
     } else {
       // Log a trimmed shape rather than the raw object: Prisma (and other
       // client) errors carry the query arguments — i.e. user data — on the
@@ -73,6 +97,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         .join(" "),
       message,
       ...(errors && { errors }),
+      ...(code && { code }),
       requestId: request.id ?? null,
       timestamp: new Date().toISOString(),
     });
