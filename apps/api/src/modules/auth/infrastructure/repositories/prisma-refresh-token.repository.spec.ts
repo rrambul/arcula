@@ -103,10 +103,7 @@ describe("PrismaRefreshTokenRepository", () => {
       orderBy: { familyId: "asc" },
       select: { familyId: true },
     });
-    expect(db.$executeRaw.mock.calls.map((call: unknown[]) => call[1])).toEqual([
-      "fam-a",
-      "fam-b",
-    ]);
+    expect(db.$executeRaw.mock.calls.map((call: unknown[]) => call[1])).toEqual(["fam-a", "fam-b"]);
   });
 
   it("leaves the kept session unlocked, and takes no lock when there is nothing to revoke", async () => {
