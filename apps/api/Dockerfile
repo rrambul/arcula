@@ -1,5 +1,7 @@
 # ── Stage 1: Install dependencies ───────────────────────
 FROM node:24-alpine AS deps
+# No Prisma CLI update check (checkpoint.prisma.io) from any pnpm or prisma step.
+ENV CHECKPOINT_DISABLE=1
 RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
 WORKDIR /app
 
@@ -14,6 +16,8 @@ RUN pnpm install --frozen-lockfile
 
 # ── Stage 2: Generate Prisma client & build ─────────────
 FROM node:24-alpine AS builder
+# No Prisma CLI update check (checkpoint.prisma.io) from any pnpm or prisma step.
+ENV CHECKPOINT_DISABLE=1
 RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
 WORKDIR /app
 

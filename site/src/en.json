@@ -39,7 +39,7 @@
   "destEmail": "your mail server",
   "destOffsite": "your S3 bucket",
   "destDrive": "your Google Drive",
-  "capNone": "All four are off, as they ship. Your data stays on your network. The only requests out are public lookups of the CDI and IPCA rates, with no account data; MARKET_RATES=off stops those too. The images ship with the Prisma and Next.js telemetry off.",
+  "capNone": "All four are off, as they ship. Your data stays on your network. The only requests the app makes out are public lookups of the CDI and IPCA rates, with no account data; MARKET_RATES=off stops those too. The images ship with the Prisma and Next.js telemetry off.",
   "capAi": "AI on: the question and the figures it needs (transactions, categories, budgets) go to the model you set. Run Ollama on your own network and they never leave it; pick a hosted API instead and they do.",
   "capEmail": "Email on: password-reset emails go out through your SMTP server.",
   "capOffsite": "Off-site backup on: each daily snapshot goes to your S3-compatible bucket, encrypted first when you set a backup key.",

@@ -10,7 +10,11 @@
 import { readFileSync } from "node:fs";
 
 const REQUIRED = [
+  { file: "apps/api/Dockerfile", stage: "deps", line: "ENV CHECKPOINT_DISABLE=1" },
+  { file: "apps/api/Dockerfile", stage: "builder", line: "ENV CHECKPOINT_DISABLE=1" },
   { file: "apps/api/Dockerfile", stage: "runner", line: "ENV CHECKPOINT_DISABLE=1" },
+  { file: "apps/web/Dockerfile", stage: "deps", line: "ENV CHECKPOINT_DISABLE=1" },
+  { file: "apps/web/Dockerfile", stage: "builder", line: "ENV CHECKPOINT_DISABLE=1" },
   { file: "apps/api/entrypoint.sh", line: "export CHECKPOINT_DISABLE=1", before: "prisma migrate" },
   { file: "apps/web/Dockerfile", stage: "builder", line: "ENV NEXT_TELEMETRY_DISABLED=1" },
   { file: "apps/web/Dockerfile", stage: "runner", line: "ENV NEXT_TELEMETRY_DISABLED=1" },
