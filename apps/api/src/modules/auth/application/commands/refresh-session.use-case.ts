@@ -36,6 +36,8 @@ export class SessionEndedException extends UnauthorizedException {
 /**
  * Refused because another request rotated the same token a moment ago. That
  * request's answer holds the new cookie, so this answer must not clear it.
+ * Sent only while the session lives on: a token revoked by a sign-out, even a
+ * moment ago, gets `SessionEndedException`.
  */
 export class RefreshRaceException extends UnauthorizedException {
   constructor() {
@@ -65,16 +67,17 @@ export class RefreshSessionUseCase {
   async execute(rawToken: string | undefined, userAgent: string | null): Promise<IssuedSession> {
     if (!rawToken) throw new SessionEndedException();
 
-    const now = new Date();
     const token = await this.refreshTokens.findByHash(hashToken(rawToken));
     if (!token) throw new SessionEndedException();
+    // Read after the lookup, which can take seconds on a busy server.
+    const now = new Date();
 
     if (token.revokedAt) {
       if (now.getTime() - token.revokedAt.getTime() <= REUSE_GRACE_MS) {
-        throw new RefreshRaceException();
+        throw await this.refusalOfRevoked(token.familyId, now);
       }
       this.logger.warn(`Refresh token reused; signing out session family ${token.familyId}`);
-      await this.refreshTokens.revokeFamily(token.familyId, now);
+      await this.endFamily(token.familyId);
       throw new SessionEndedException();
     }
 
@@ -82,7 +85,7 @@ export class RefreshSessionUseCase {
 
     const user = await this.users.findById(token.userId);
     if (!user || user.isDisabled) {
-      await this.refreshTokens.revokeFamily(token.familyId, now);
+      await this.endFamily(token.familyId);
       throw new SessionEndedException();
     }
 
@@ -97,11 +100,35 @@ export class RefreshSessionUseCase {
     // one alive). Conditional: when two requests race on one token, only one rotates it.
     await this.uow.run(async () => {
       await this.refreshTokens.lockFamily(token.familyId);
-      if (!(await this.refreshTokens.revokeIfActive(token.id, now))) {
-        throw new RefreshRaceException();
+      // Read once the lock is held, which can take seconds: the grace for a
+      // token sent twice counts from the moment the rotation really happens.
+      const rotatedAt = new Date();
+      if (!(await this.refreshTokens.revokeIfActive(token.id, rotatedAt))) {
+        throw await this.refusalOfRevoked(token.familyId, rotatedAt);
       }
       await this.sessions.store(next);
     });
     return this.sessions.issued(next);
+  }
+
+  /**
+   * The refusal for a token revoked a moment ago. A rotation revoked it when
+   * the session still has a live token, the one that rotation's answer set: a
+   * race, and the browser retries with the newer cookie. Any other revocation
+   * (a sign-out here or on another device, a password change, the user
+   * disabled) revoked the whole family, so the session is over.
+   */
+  private async refusalOfRevoked(familyId: string, now: Date): Promise<UnauthorizedException> {
+    return (await this.refreshTokens.hasActiveToken(familyId, now))
+      ? new RefreshRaceException()
+      : new SessionEndedException();
+  }
+
+  /** Revokes the whole family, under its lock, so a rotation in flight cannot leave a token alive. */
+  private async endFamily(familyId: string): Promise<void> {
+    await this.uow.run(async () => {
+      await this.refreshTokens.lockFamily(familyId);
+      await this.refreshTokens.revokeFamily(familyId, new Date());
+    });
   }
 }

@@ -322,6 +322,20 @@ describe("refresh", () => {
     expect(stillFine.status).toBe(200);
   });
 
+  it("ends, not races, a rotated token whose session was then signed out", async () => {
+    const { refresh } = await setupAdmin();
+    const rotated = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
+    await client()
+      .post("/auth/logout")
+      .set("Cookie", `arcula_refresh=${refreshCookie(rotated)!}`);
+
+    // The old token was revoked by a rotation a moment ago, but no token of its
+    // session is left: retrying would not help, so the browser signs out.
+    const late = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
+    expect(late.status).toBe(401);
+    expect(late.body.code).toBe("SIGNED_OUT");
+  });
+
   it("rotates only once when two requests send the same token at the same moment", async () => {
     const { refresh } = await setupAdmin();
     const results = await Promise.all([
@@ -374,6 +388,8 @@ describe("sign-out and sessions", () => {
     expect((res.headers["set-cookie"] as unknown as string[])[0]).toMatch(/arcula_refresh=;/);
     const after = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
     expect(after.status).toBe(401);
+    // Revoked a moment ago, but by a sign-out: the session is over, not in a race.
+    expect(after.body.code).toBe("SIGNED_OUT");
   });
 
   it("lists sessions with the current one marked, and revokes another", async () => {
@@ -465,6 +481,10 @@ describe("sign-out and sessions", () => {
       .post("/auth/refresh")
       .set("Cookie", `arcula_refresh=${refreshCookie(phone)!}`);
     expect(phoneRefresh.status).toBe(401);
+    expect(phoneRefresh.body.code).toBe("SIGNED_OUT");
+    expect((phoneRefresh.headers["set-cookie"] as unknown as string[])[0]).toMatch(
+      /arcula_refresh=;/,
+    );
     // This device keeps its session: one refresh and it is back in.
     const refreshed = await client()
       .post("/auth/refresh")

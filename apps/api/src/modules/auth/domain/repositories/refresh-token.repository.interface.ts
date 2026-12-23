@@ -23,6 +23,13 @@ export interface IRefreshTokenRepository {
   revokeIfActive(id: string, at: Date): Promise<boolean>;
   revokeFamily(familyId: string, at: Date): Promise<void>;
   /**
+   * True while the session still has a token that is neither revoked nor
+   * expired. A rotation revokes one token and stores the next; every other
+   * revocation (sign-out, password change, disabling the user) revokes the
+   * whole family.
+   */
+  hasActiveToken(familyId: string, now: Date): Promise<boolean>;
+  /**
    * Holds a lock on one session family until the open unit of work ends, so a
    * rotation and a sign-out of the same session happen one after the other.
    */

@@ -43,6 +43,14 @@ export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
     });
   }
 
+  async hasActiveToken(familyId: string, now: Date): Promise<boolean> {
+    const active = await this.uow.client.refreshToken.findFirst({
+      where: { familyId, revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    return active !== null;
+  }
+
   async lockFamily(familyId: string): Promise<void> {
     await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
   }

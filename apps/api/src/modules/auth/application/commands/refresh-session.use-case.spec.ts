@@ -16,6 +16,7 @@ describe("RefreshSessionUseCase", () => {
     revokeFamily: jest.Mock;
     revokeIfActive: jest.Mock;
     lockFamily: jest.Mock;
+    hasActiveToken: jest.Mock;
   };
   let uow: { run: jest.Mock };
   let inside: boolean;
@@ -54,6 +55,7 @@ describe("RefreshSessionUseCase", () => {
       revokeFamily: jest.fn(),
       revokeIfActive: jest.fn().mockResolvedValue(true),
       lockFamily: jest.fn().mockResolvedValue(undefined),
+      hasActiveToken: jest.fn().mockResolvedValue(true),
     };
     inside = false;
     uow = {
@@ -159,8 +161,38 @@ describe("RefreshSessionUseCase", () => {
       token({ revokedAt: new Date(now.getTime() - REUSE_GRACE_MS) }),
     );
     await expect(useCase.execute("raw", null)).rejects.toBeInstanceOf(RefreshRaceException);
+    // A rotation revoked it: the session still has the token that rotation stored.
+    expect(refreshTokens.hasActiveToken).toHaveBeenCalledWith("fam-1", now);
     expect(refreshTokens.revokeFamily).not.toHaveBeenCalled();
     expect(sessions.store).not.toHaveBeenCalled();
+  });
+
+  it("ends the session for a token a sign-out revoked a moment ago, not a race", async () => {
+    // A sign-out (here or on another device), a password change or a disabled
+    // user revokes the whole family: no live token is left, so nothing to retry for.
+    refreshTokens.findByHash.mockResolvedValue(token({ revokedAt: new Date(now.getTime() - 1) }));
+    refreshTokens.hasActiveToken.mockResolvedValue(false);
+
+    await expectSignedOut(useCase.execute("raw", null));
+
+    expect(refreshTokens.revokeFamily).not.toHaveBeenCalled();
+    expect(uow.run).not.toHaveBeenCalled();
+    expect(Logger.prototype.warn).not.toHaveBeenCalled();
+  });
+
+  it("measures the grace from after the lookup, which can be slow", async () => {
+    // Revoked 10.5 s before the request arrived, but the lookup took a second.
+    refreshTokens.findByHash.mockImplementation(() => {
+      jest.setSystemTime(now.getTime() + 1_000);
+      return Promise.resolve(token({ revokedAt: new Date(now.getTime() - 10_500) }));
+    });
+
+    await expectSignedOut(useCase.execute("raw", null));
+
+    expect(refreshTokens.revokeFamily).toHaveBeenCalledWith(
+      "fam-1",
+      new Date(now.getTime() + 1_000),
+    );
   });
 
   it("revokes the whole family when a token is reused after the grace period", async () => {
@@ -169,6 +201,11 @@ describe("RefreshSessionUseCase", () => {
     );
     await expectSignedOut(useCase.execute("raw", null));
     expect(refreshTokens.revokeFamily).toHaveBeenCalledWith("fam-1", now);
+    // Under the family's lock, so a rotation in flight cannot leave a token alive.
+    expect(uow.run).toHaveBeenCalledTimes(1);
+    expect(refreshTokens.lockFamily.mock.invocationCallOrder[0]).toBeLessThan(
+      refreshTokens.revokeFamily.mock.invocationCallOrder[0]!,
+    );
     expect(Logger.prototype.warn).toHaveBeenCalledWith(
       "Refresh token reused; signing out session family fam-1",
     );
@@ -193,17 +230,45 @@ describe("RefreshSessionUseCase", () => {
     users.findById.mockResolvedValue(makeUser(now));
     await expectSignedOut(useCase.execute("raw", null));
     expect(refreshTokens.revokeFamily).toHaveBeenCalledWith("fam-1", now);
+    expect(refreshTokens.lockFamily).toHaveBeenCalledWith("fam-1");
+  });
+
+  it("revokes the old token at the time the lock was granted, not when the request came", async () => {
+    // A busy server: another request holds the family's lock for 12 s. The
+    // revocation time starts the grace for a token sent twice, so it must be
+    // the real rotation time, or a retry right after the commit looks like theft.
+    refreshTokens.lockFamily.mockImplementation(() => {
+      jest.setSystemTime(now.getTime() + 12_000);
+      return Promise.resolve();
+    });
+
+    await useCase.execute("raw", null);
+
+    expect(refreshTokens.revokeIfActive).toHaveBeenCalledWith(
+      "rt-1",
+      new Date(now.getTime() + 12_000),
+    );
   });
 
   it("answers 401 to the request that lost a rotation race", async () => {
     refreshTokens.revokeIfActive.mockResolvedValue(false);
     await expect(useCase.execute("raw", null)).rejects.toBeInstanceOf(RefreshRaceException);
+    expect(refreshTokens.hasActiveToken).toHaveBeenCalledWith("fam-1", now);
     // The loser waited on the lock first, then found the token already rotated.
     expect(refreshTokens.lockFamily.mock.invocationCallOrder[0]).toBeLessThan(
       refreshTokens.revokeIfActive.mock.invocationCallOrder[0]!,
     );
     expect(sessions.store).not.toHaveBeenCalled();
     expect(refreshTokens.revokeFamily).not.toHaveBeenCalled();
+  });
+
+  it("ends the session when a sign-out, not a rotation, revoked the token while it waited", async () => {
+    refreshTokens.revokeIfActive.mockResolvedValue(false);
+    refreshTokens.hasActiveToken.mockResolvedValue(false);
+
+    await expectSignedOut(useCase.execute("raw", null));
+
+    expect(sessions.store).not.toHaveBeenCalled();
   });
 
   it("takes no lock when it refuses the token before rotating", async () => {

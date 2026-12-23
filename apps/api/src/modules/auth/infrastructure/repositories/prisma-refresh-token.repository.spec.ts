@@ -30,6 +30,7 @@ describe("PrismaRefreshTokenRepository", () => {
         create: jest.fn().mockResolvedValue(record),
         findUnique: jest.fn().mockResolvedValue(record),
         findMany: jest.fn().mockResolvedValue([record]),
+        findFirst: jest.fn().mockResolvedValue(null),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         deleteMany: jest.fn().mockResolvedValue({ count: 4 }),
       },
@@ -71,6 +72,16 @@ describe("PrismaRefreshTokenRepository", () => {
       where: { familyId: "fam-1", revokedAt: null },
       data: { revokedAt: now },
     });
+  });
+
+  it("tells whether the family still has a live token", async () => {
+    await expect(repo.hasActiveToken("fam-1", now)).resolves.toBe(false);
+    expect(db.refreshToken.findFirst).toHaveBeenCalledWith({
+      where: { familyId: "fam-1", revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    db.refreshToken.findFirst.mockResolvedValue({ id: "rt-2" });
+    await expect(repo.hasActiveToken("fam-1", now)).resolves.toBe(true);
   });
 
   it("locks the family with a transaction-scoped advisory lock on its id", async () => {
