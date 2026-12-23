@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { EXPERIMENTAL_CONFIG, OPTIMIZED_PACKAGE_IMPORTS } from "./build-config";
+import { EXPERIMENTAL_CONFIG, OPTIMIZED_PACKAGE_IMPORTS, PROXY_TIMEOUT_MS } from "./build-config";
 
 describe("OPTIMIZED_PACKAGE_IMPORTS", () => {
   it("optimizes the barrel-heavy icon and chart packages", () => {
@@ -19,5 +19,10 @@ describe("EXPERIMENTAL_CONFIG", () => {
 
   it("turns off the dev segment explorer, whose wrapper broke useId hydration", () => {
     expect(EXPERIMENTAL_CONFIG.devtoolSegmentExplorer).toBe(false);
+  });
+
+  it("lets the /api proxy wait longer than a slow local model (the 30 s default cut chat off)", () => {
+    expect(EXPERIMENTAL_CONFIG.proxyTimeout).toBe(PROXY_TIMEOUT_MS);
+    expect(PROXY_TIMEOUT_MS).toBeGreaterThanOrEqual(5 * 60_000);
   });
 });

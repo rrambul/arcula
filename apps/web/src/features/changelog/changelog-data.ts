@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.1-beta.1",
+    date: "2026-12-23",
+    items: [
+      {
+        type: "fixed",
+        en: "The AI assistant no longer gives up after 30 seconds. A local model on a small server can take a few minutes to answer, and the answer now arrives.",
+        pt: "O assistente de IA não desiste mais depois de 30 segundos. Um modelo local num servidor pequeno pode levar alguns minutos para responder, e agora a resposta chega.",
+      },
+    ],
+  },
+  {
     version: "0.3.0-beta.1",
     date: "2026-12-22",
     items: [
