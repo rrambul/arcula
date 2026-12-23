@@ -65,8 +65,12 @@ export class SessionIssuer {
    * and the signed access token. A caller that stores the token inside a
    * transaction prepares it first, so the transaction holds its locks only for
    * the writes. The access token is signed here, before the token is stored:
-   * a sign-out that lands after the write sets the user's `tokensValidAfter`
-   * later than this token's issue time, so the token dies with the session.
+   * a revocation that lands after the write and sets the user's
+   * `tokensValidAfter` (signing one device out from Settings, signing out the
+   * other devices, a password change or reset) sets it later than this
+   * token's issue time, so the token dies with the session. A plain sign-out
+   * (`LogoutUseCase`) revokes only the refresh family: an access token already
+   * handed out works until it expires.
    */
   prepare(user: UserEntity, userAgent: string | null, familyId: string): PreparedSession {
     const refreshToken = newOpaqueToken();
