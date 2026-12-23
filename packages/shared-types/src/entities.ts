@@ -508,6 +508,15 @@ export interface InvestmentMovement {
   updatedAt: Date;
 }
 
+/**
+ * What the investment summary's "% of CDI" was measured against: the CDI the
+ * Banco Central says was paid over the holding period ("history"), the latest
+ * CDI rate it published, when that history could not be fetched ("current"), or
+ * the API's built-in rate, when the market-rate lookups are off or none has
+ * worked yet ("builtIn").
+ */
+export type CdiPercentBase = "history" | "current" | "builtIn";
+
 export interface Fund {
   id: string;
   userId: string;

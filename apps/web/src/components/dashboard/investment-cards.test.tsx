@@ -24,6 +24,7 @@ function summary(): InvestmentSummary {
     plannedCdiYield: makeCdiYield({ projectedYield12m: 21.3 }),
     xirr: null,
     cdiPercent: null,
+    cdiPercentBase: null,
     realReturn: null,
   };
 }
@@ -50,15 +51,33 @@ describe("InvestmentStatTiles", () => {
 describe("InvestmentStatTiles with the built-in CDI rate", () => {
   it("says in each hint that the rate is not today's", () => {
     const builtIn = summary();
-    builtIn.activeCdiYield = makeCdiYield({ annualRate: 0.1425, rateDate: "fallback" });
-    builtIn.plannedCdiYield = makeCdiYield({ annualRate: 0.1425, rateDate: "fallback" });
+    builtIn.activeCdiYield = makeCdiYield({
+      annualRate: 0.1425,
+      rateDate: "fallback",
+      isLive: false,
+    });
+    builtIn.plannedCdiYield = makeCdiYield({
+      annualRate: 0.1425,
+      rateDate: "fallback",
+      isLive: false,
+    });
     render(<InvestmentStatTiles summary={builtIn} />);
 
     for (const name of ["About Active investments", "About Planned investments"]) {
       expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
-        /\(14\.25% a year\)\. This server is not fetching today's CDI rate .*built-in estimate/,
+        /\(14\.25% a year\)\. This server has no CDI rate from the Central Bank .*built-in estimate/,
       );
     }
+  });
+
+  it("dates a rate served again after a failed lookup", () => {
+    const stale = summary();
+    stale.activeCdiYield = makeCdiYield({ rateDate: "01/06/2026", isLive: false });
+    render(<InvestmentStatTiles summary={stale} />);
+
+    expect(
+      screen.getByRole("button", { name: "About Active investments" }),
+    ).toHaveAccessibleDescription(/published Jun 1, 2026\), which may not be today's\./);
   });
 });
 

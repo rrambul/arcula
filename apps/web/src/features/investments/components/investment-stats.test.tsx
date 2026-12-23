@@ -23,6 +23,7 @@ function summary(cdi: Record<string, unknown>): InvestmentSummary {
     plannedCdiYield: makeCdiYield(),
     xirr: null,
     cdiPercent: null,
+    cdiPercentBase: null,
     realReturn: null,
   };
 }
@@ -58,7 +59,7 @@ describe("InvestmentStats", () => {
   it("says the CDI rate is built in when the API could not fetch today's", () => {
     render(
       <InvestmentStats
-        summary={summary({ rateDate: "fallback", annualRate: 0.1425 })}
+        summary={summary({ rateDate: "fallback", isLive: false, annualRate: 0.1425 })}
         totalInvested={10000}
       />,
     );
@@ -66,6 +67,20 @@ describe("InvestmentStats", () => {
       screen.getByRole("button", { name: "About CDI projection" }),
     ).toHaveAccessibleDescription(
       /\(14\.25% a year\).*so that rate is a built-in estimate, not today's\./,
+    );
+  });
+
+  it("dates the last fetched rate when the Banco Central could not be reached", () => {
+    render(
+      <InvestmentStats
+        summary={summary({ rateDate: "01/06/2026", isLive: false })}
+        totalInvested={10000}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "About CDI projection" }),
+    ).toHaveAccessibleDescription(
+      /could not be reached just now.*\(published Jun 1, 2026\), which may not be today's\./,
     );
   });
 

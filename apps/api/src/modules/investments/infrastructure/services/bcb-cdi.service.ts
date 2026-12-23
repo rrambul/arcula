@@ -21,7 +21,7 @@ const BCB_CDI_URL =
   "https://api.bcb.gov.br/dados/serie/bcdata.sgs.4189/dados/ultimos/1?formato=json";
 
 /** The `date` of a rate that is the built-in `CDI_ANNUAL_RATE`, not one BCB published. */
-const BUILT_IN_RATE_DATE = "fallback";
+export const BUILT_IN_RATE_DATE = "fallback";
 
 /** Cache TTL for the current-rate snapshot: 1 hour. */
 const CACHE_TTL_MS = 60 * 60 * 1000;

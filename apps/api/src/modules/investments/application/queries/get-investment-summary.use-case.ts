@@ -3,7 +3,8 @@ import {
   INVESTMENT_REPOSITORY,
   type IInvestmentRepository,
 } from "../../domain/repositories/investment.repository.interface";
-import { BcbCdiService } from "../../infrastructure/services/bcb-cdi.service";
+import type { CdiPercentBase } from "@arcula/shared-types";
+import { BcbCdiService, BUILT_IN_RATE_DATE } from "../../infrastructure/services/bcb-cdi.service";
 import {
   getMonthRange,
   parseMonthString,
@@ -44,6 +45,8 @@ export interface InvestmentSummaryResult {
   /** Portfolio XIRR as a multiple of the CDI actually paid over the holding period
    * (1.1 = 110% of CDI); falls back to the current CDI rate if history is unavailable. */
   cdiPercent: number | null;
+  /** What `cdiPercent` was measured against; null when `cdiPercent` is. */
+  cdiPercentBase: CdiPercentBase | null;
   /** Real (inflation-adjusted) annualized return — XIRR net of IPCA over the holding
    * period. Null until marked-to-market or when IPCA history is unavailable. */
   realReturn: number | null;
@@ -57,6 +60,7 @@ interface CdiRate {
 
 interface BenchmarkReturns {
   cdiPercent: number | null;
+  cdiPercentBase: CdiPercentBase | null;
   realReturn: number | null;
 }
 
@@ -87,7 +91,7 @@ export class GetInvestmentSummaryUseCase {
       portfolioXirr,
       portfolio.earliestActiveDate ?? now,
       now,
-      annualRate,
+      cdiData,
     );
 
     return {
@@ -103,6 +107,7 @@ export class GetInvestmentSummaryUseCase {
       plannedCdiYield: this.cdiProjection(portfolio.plannedProjection, cdiData),
       xirr: portfolioXirr,
       cdiPercent: benchmarks.cdiPercent,
+      cdiPercentBase: benchmarks.cdiPercentBase,
       realReturn: benchmarks.realReturn,
     };
   }
@@ -124,28 +129,39 @@ export class GetInvestmentSummaryUseCase {
    * Phase 2.3 — compare the money-weighted return to the CDI actually paid over
    * the holding period (not just today's rate) and to IPCA inflation. Computed
    * only when marked-to-market; degrades gracefully if BCB is unreachable.
+   * `cdiPercentBase` says which CDI the share was measured against, so the web
+   * labels it truthfully: the history can answer while today's rate is the
+   * built-in one, and the other way round.
    */
   private async benchmarkReturns(
     portfolioXirr: number | null,
     start: Date,
     now: Date,
-    annualRate: number,
+    current: CdiRate,
   ): Promise<BenchmarkReturns> {
-    if (portfolioXirr == null) return { cdiPercent: null, realReturn: null };
+    if (portfolioXirr == null) return { cdiPercent: null, cdiPercentBase: null, realReturn: null };
 
     const [cdiAcc, ipcaAcc] = await Promise.all([
       this.bcbCdiService.getCdiAccumulated(start, now),
       this.bcbCdiService.getIpcaAccumulated(start, now),
     ]);
-    const cdiAnnual =
-      cdiAcc && cdiAcc.days > 0 ? annualizeReturn(cdiAcc.accumulated, cdiAcc.days) : annualRate; // fall back to the current-rate snapshot
+    const fromHistory = cdiAcc != null && cdiAcc.days > 0;
+    // fall back to the current-rate snapshot
+    const cdiAnnual = fromHistory ? annualizeReturn(cdiAcc.accumulated, cdiAcc.days) : current.rate;
     const pct = percentOfBenchmark(portfolioXirr, cdiAnnual);
     return {
       cdiPercent: pct == null ? null : round4(pct),
+      cdiPercentBase: pct == null ? null : cdiBase(fromHistory, current),
       realReturn:
         ipcaAcc && ipcaAcc.days > 0
           ? round4(realReturn(portfolioXirr, annualizeReturn(ipcaAcc.accumulated, ipcaAcc.days)))
           : null,
     };
   }
+}
+
+/** Which CDI a "% of CDI" was measured against (see `CdiPercentBase`). */
+function cdiBase(fromHistory: boolean, current: CdiRate): CdiPercentBase {
+  if (fromHistory) return "history";
+  return current.date === BUILT_IN_RATE_DATE ? "builtIn" : "current";
 }
