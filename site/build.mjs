@@ -19,7 +19,9 @@ const mark = (size, idPrefix, body = "#15171C", accent = "#2D3AAE") =>
 const tile = (() => {
   const inner = toSvgString(
     markTree({ size: 32, body: "#F7F6F3", accent: "#9AA3FF", idPrefix: "fav" }),
-  ).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+  )
+    .replace(/^<svg[^>]*>/, "")
+    .replace(/<\/svg>$/, "");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#15171C"/>${inner}</svg>`;
 })();
 

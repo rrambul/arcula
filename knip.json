@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignore": ["site/assets/**"],
   "workspaces": {
     "apps/api": {
       "entry": ["src/main.ts", "src/cli/*.ts", "test/integration/*.ts", "src/**/*.spec.ts"],

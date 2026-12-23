@@ -5,9 +5,10 @@
   font-weight: 200 800;
   font-display: swap;
   src: url("fonts/manrope-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
-    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: "Manrope";
@@ -15,8 +16,9 @@
   font-weight: 200 800;
   font-display: swap;
   src: url("fonts/manrope-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
-    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
@@ -214,7 +216,9 @@ code {
   font-weight: 700;
   font-size: 15px;
   text-decoration: none;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease);
 }
 .btn:hover {
   background: var(--ink);
@@ -251,7 +255,9 @@ code {
   position: absolute;
   right: 12px;
   top: 12px;
-  font: 700 12px "Manrope", sans-serif;
+  font:
+    700 12px "Manrope",
+    sans-serif;
   color: #fff;
   background: var(--hasp);
   border: 0;
@@ -427,7 +433,10 @@ code {
   border-radius: 12px;
   background: var(--paper);
   color: var(--muted);
-  transition: border-color 0.3s var(--ease), color 0.3s var(--ease), background-color 0.3s var(--ease);
+  transition:
+    border-color 0.3s var(--ease),
+    color 0.3s var(--ease),
+    background-color 0.3s var(--ease);
 }
 .localai b {
   font-weight: 700;
@@ -479,14 +488,19 @@ code {
   justify-content: space-between;
   gap: 8px;
   padding: 6px 10px 6px 12px;
-  font: 600 13px/1.2 "Manrope", sans-serif;
+  font:
+    600 13px/1.2 "Manrope",
+    sans-serif;
   color: var(--muted);
   text-align: left;
   background: var(--paper);
   border: 1.5px dashed var(--outside);
   border-radius: 12px;
   cursor: pointer;
-  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background-color 0.2s var(--ease);
+  transition:
+    border-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    background-color 0.2s var(--ease);
 }
 [role="switch"]:hover {
   border-color: var(--ink);
@@ -532,7 +546,10 @@ code {
   border-radius: 10px;
   color: var(--muted);
   font-weight: 600;
-  transition: color 0.3s var(--ease), border-color 0.3s var(--ease), background-color 0.3s var(--ease);
+  transition:
+    color 0.3s var(--ease),
+    border-color 0.3s var(--ease),
+    background-color 0.3s var(--ease);
 }
 li.on .dest {
   color: var(--hasp);
@@ -595,13 +612,18 @@ h2 {
 [role="tab"] {
   min-height: 40px;
   padding: 0 16px;
-  font: 700 14px "Manrope", sans-serif;
+  font:
+    700 14px "Manrope",
+    sans-serif;
   color: var(--muted);
   background: transparent;
   border: 1.5px solid var(--line-strong);
   border-radius: 999px;
   cursor: pointer;
-  transition: color 0.2s var(--ease), border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+  transition:
+    color 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    background-color 0.2s var(--ease);
 }
 [role="tab"]:hover {
   color: var(--ink);

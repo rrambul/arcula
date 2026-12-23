@@ -38,6 +38,8 @@ export default tseslint.config(
       "eslint.config.mjs",
       // Plain Node scripts for CI checks, like the config files above.
       "scripts/**",
+      // The landing page: plain browser JS and a Node build script, outside every tsconfig.
+      "site/**",
     ],
   },
   js.configs.recommended,
