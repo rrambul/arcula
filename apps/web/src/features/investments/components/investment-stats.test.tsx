@@ -54,4 +54,25 @@ describe("InvestmentStats", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/CDI-linked positions in 12 months/)).not.toBeInTheDocument();
   });
+
+  it("says the CDI rate is built in when the API could not fetch today's", () => {
+    render(
+      <InvestmentStats
+        summary={summary({ rateDate: "fallback", annualRate: 0.1425 })}
+        totalInvested={10000}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "About CDI projection" }),
+    ).toHaveAccessibleDescription(
+      /\(14\.25% a year\).*so that rate is a built-in estimate, not today's\./,
+    );
+  });
+
+  it("adds no built-in note to a rate the Banco Central published", () => {
+    render(<InvestmentStats summary={summary({ rateDate: "01/06/2026" })} totalInvested={10000} />);
+    expect(
+      screen.getByRole("button", { name: "About CDI projection" }),
+    ).not.toHaveAccessibleDescription(/built-in/);
+  });
 });

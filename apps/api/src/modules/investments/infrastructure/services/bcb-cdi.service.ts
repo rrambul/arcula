@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { CDI_ANNUAL_RATE, accumulateReturn } from "@arcula/shared-utils";
+import { parseMarketRates } from "./market-rates-setting";
 
 /**
  * BCB (Banco Central do Brasil) SGS series:
@@ -17,6 +19,9 @@ const SGS = {
 
 const BCB_CDI_URL =
   "https://api.bcb.gov.br/dados/serie/bcdata.sgs.4189/dados/ultimos/1?formato=json";
+
+/** The `date` of a rate that is the built-in `CDI_ANNUAL_RATE`, not one BCB published. */
+const BUILT_IN_RATE_DATE = "fallback";
 
 /** Cache TTL for the current-rate snapshot: 1 hour. */
 const CACHE_TTL_MS = 60 * 60 * 1000;
@@ -51,18 +56,31 @@ function ddmmyyyy(d: Date): string {
   return `${day}/${mon}/${d.getUTCFullYear()}`;
 }
 
+const BUILT_IN_RATE = { rate: CDI_ANNUAL_RATE, date: BUILT_IN_RATE_DATE, isLive: false };
+
 @Injectable()
 export class BcbCdiService {
   private readonly logger = new Logger(BcbCdiService.name);
   private cache: CachedRate | null = null;
   private readonly rangeCache = new Map<string, CachedRange>();
+  /** False with `MARKET_RATES=off`: no request to BCB, ever. */
+  private readonly enabled: boolean;
+
+  constructor(config: ConfigService) {
+    this.enabled = parseMarketRates(config.get<string>("MARKET_RATES"));
+    if (!this.enabled) {
+      this.logger.log("MARKET_RATES=off: no market-rate lookups; using the built-in CDI rate");
+    }
+  }
 
   /**
    * Returns the current annual CDI rate as a decimal (e.g. 0.1484 for 14.84%).
    * Fetches from BCB API with 1-hour cache. Falls back to the hardcoded
-   * CDI_ANNUAL_RATE constant if the API is unreachable.
+   * CDI_ANNUAL_RATE constant if the API is unreachable or `MARKET_RATES=off`.
    */
   async getCurrentRate(): Promise<{ rate: number; date: string; isLive: boolean }> {
+    if (!this.enabled) return { ...BUILT_IN_RATE };
+
     if (this.cache && Date.now() - this.cache.fetchedAt < CACHE_TTL_MS) {
       return { rate: this.cache.rate, date: this.cache.date, isLive: true };
     }
@@ -105,24 +123,23 @@ export class BcbCdiService {
         return { rate: this.cache.rate, date: this.cache.date, isLive: false };
       }
 
-      return {
-        rate: CDI_ANNUAL_RATE,
-        date: "fallback",
-        isLive: false,
-      };
+      return { ...BUILT_IN_RATE };
     }
   }
 
   /**
    * Compounds a BCB SGS series over `[start, end]` into a holding-period return.
    * 6-hour cache per (series, range). Returns `null` when the series is empty or
-   * the API is unreachable and no cache exists, so callers can degrade gracefully.
+   * the API is unreachable and no cache exists, so callers can degrade gracefully;
+   * always `null` with `MARKET_RATES=off`.
    */
   async getAccumulated(
     seriesId: number,
     start: Date,
     end: Date,
   ): Promise<AccumulatedSeries | null> {
+    if (!this.enabled) return null;
+
     const days = Math.max(0, Math.round((end.getTime() - start.getTime()) / 86_400_000));
     const key = `${seriesId}:${ddmmyyyy(start)}:${ddmmyyyy(end)}`;
     const cached = this.rangeCache.get(key);

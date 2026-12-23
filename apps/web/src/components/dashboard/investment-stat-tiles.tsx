@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { IconPigMoney as PiggyBank, IconCalendarCheck as CalendarCheck } from "@tabler/icons-react";
 import { formatCurrency } from "@arcula/shared-utils";
-import type { InvestmentSummary } from "@/features/investments/api/use-investments";
+import { usesBuiltInCdiRate, type InvestmentSummary } from "@/features/investments";
 import { StatTile, type StatTileProps } from "@/components/ui/stat-tile";
 import { CARD_HOVER, TILE_TONES } from "./dashboard-styles";
 
@@ -11,20 +11,22 @@ import { CARD_HOVER, TILE_TONES } from "./dashboard-styles";
  * What is invested and what is planned, each with its 12-month CDI yield as the
  * footnote. Two tiles in one neutral tone: four tiles in four hues restated the
  * same two totals and the colours meant nothing. The full comparison lives on
- * the investments page.
+ * the investments page. When the API used its built-in CDI rate (market-rate
+ * lookups off or unreachable), each hint says the rate is not today's.
  */
 export function InvestmentStatTiles({ summary }: { summary: InvestmentSummary }) {
   const t = useTranslations("dashboard");
   const format = useFormatter();
   const rate = (r: number) =>
     format.number(r, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const builtIn = usesBuiltInCdiRate(summary.activeCdiYield) ? ` ${t("cdiRateBuiltIn")}` : "";
 
   const tiles: StatTileProps[] = [
     {
       icon: PiggyBank,
       tone: TILE_TONES.neutral,
       label: t("activeInvestments"),
-      hint: t("hintActiveInvestments", { rate: rate(summary.activeCdiYield.annualRate) }),
+      hint: t("hintActiveInvestments", { rate: rate(summary.activeCdiYield.annualRate) }) + builtIn,
       value: formatCurrency(summary.totalActive),
       sub: t("activeSub", {
         count: summary.activeCount,
@@ -35,7 +37,8 @@ export function InvestmentStatTiles({ summary }: { summary: InvestmentSummary })
       icon: CalendarCheck,
       tone: TILE_TONES.neutral,
       label: t("plannedInvestments"),
-      hint: t("hintPlannedInvestments", { rate: rate(summary.plannedCdiYield.annualRate) }),
+      hint:
+        t("hintPlannedInvestments", { rate: rate(summary.plannedCdiYield.annualRate) }) + builtIn,
       value: formatCurrency(summary.totalAllPlanned),
       sub: t("plannedSub", {
         count: summary.allPlannedCount,

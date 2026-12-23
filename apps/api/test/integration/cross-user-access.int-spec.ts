@@ -42,6 +42,7 @@ Object.assign(process.env, {
   GOOGLE_REDIRECT_URI: "",
   GOOGLE_TOKEN_ENCRYPTION_KEY: "",
   BACKUP_ENCRYPTION_KEY: "",
+  MARKET_RATES: "off",
   SENTRY_DSN: "",
 });
 

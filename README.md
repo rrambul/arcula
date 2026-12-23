@@ -17,7 +17,9 @@ full English translation.
 ## Why
 
 - **Private by default.** No analytics, no tracking, no third-party sign-in. AI, email, off-site
-  backups and Google Drive are all off until the admin turns them on.
+  backups and Google Drive are all off until the admin turns them on. The one request on by
+  default fetches the public CDI and IPCA rates from the Banco Central do Brasil, with none of your
+  data; `MARKET_RATES=off` stops it, and then Arcula makes no outside request.
 - **Yours.** One `docker compose up` on a mini PC, a NAS, a Raspberry Pi or a VPS. Plain Postgres,
   daily encrypted backups, a restore command.
 - **For a household.** Everyone gets their own account and sees only their own data. The admin

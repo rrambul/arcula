@@ -776,7 +776,7 @@ A model that can write directly can be talked into writing the wrong thing. The 
 
 ### Why CDI Rate Caching?
 
-The BCB SGS API supplies the CDI rate (series 4189) for investment projections, plus daily CDI factors (series 12) and IPCA (series 433) for holding-period returns. The current-rate snapshot is cached for 1 hour and period accumulations for 6 hours; a fallback rate (`CDI_ANNUAL_RATE` = 14.25% p.a.) keeps projections working if the API is down.
+The BCB SGS API supplies the CDI rate (series 4189) for investment projections, plus daily CDI factors (series 12) and IPCA (series 433) for holding-period returns. The current-rate snapshot is cached for 1 hour and period accumulations for 6 hours; a fallback rate (`CDI_ANNUAL_RATE` = 14.25% p.a.) keeps projections working if the API is down. `MARKET_RATES=off` (`market-rates-setting.ts`; only `on` or `off`, anything else stops the API at boot) makes `BcbCdiService` send no request at all: the current rate is always the fallback (`rateDate` `"fallback"`, which the web reads through `usesBuiltInCdiRate` to say the rate is built in) and the period accumulations are `null`, so the "% of CDI" uses the fallback rate and the real return is left out.
 
 ### Why Self-Referential Relations for Contributions?
 

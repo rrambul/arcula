@@ -11,3 +11,5 @@ export {
   useUpdateMovement,
   useDeleteMovement,
 } from "./api/use-investments";
+export type { InvestmentSummary } from "./api/use-investments";
+export { usesBuiltInCdiRate } from "./lib/cdi-rate";

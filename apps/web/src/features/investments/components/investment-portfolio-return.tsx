@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import type { InvestmentSummary } from "../api/use-investments";
+import { usesBuiltInCdiRate } from "../lib/cdi-rate";
 import { formatPercent, formatSignedPercent } from "../lib/format";
 import { returnColor, returnGlyph, type PortfolioReturn } from "../lib/returns";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,7 +13,9 @@ import { signedMoney } from "@/lib/money-sign";
 /**
  * What the active portfolio is worth against what went in, and its total
  * return; under them one line with the yearly rate (XIRR) and how it compares
- * with the CDI and inflation. A plain card: the figures carry it.
+ * with the CDI and inflation. A plain card: the figures carry it. Against the
+ * API's built-in CDI rate (market-rate lookups off or unreachable) the CDI
+ * share says so, since it is not the CDI the market paid.
  */
 export function InvestmentPortfolioReturn({
   portfolio,
@@ -26,7 +29,12 @@ export function InvestmentPortfolioReturn({
 
   const comparisons: string[] = [];
   if (summary?.cdiPercent != null) {
-    comparisons.push(t("cdiShare", { percent: formatPercent(summary.cdiPercent, locale, 0) }));
+    const percent = formatPercent(summary.cdiPercent, locale, 0);
+    comparisons.push(
+      usesBuiltInCdiRate(summary.activeCdiYield)
+        ? t("cdiShareBuiltIn", { percent })
+        : t("cdiShare", { percent }),
+    );
   }
   if (summary?.realReturn != null) {
     const percent = formatPercent(Math.abs(summary.realReturn), locale);

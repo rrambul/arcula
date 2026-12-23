@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.4.0-beta.1",
+    date: "2026-12-23",
+    items: [
+      {
+        type: "added",
+        en: "A new server setting, MARKET_RATES=off, stops the CDI and IPCA lookups at the Banco Central, so Arcula makes no request outside your server. The investments page and the dashboard then say when a CDI figure uses the built-in rate instead of today's.",
+        pt: "Uma nova configuração do servidor, MARKET_RATES=off, desliga as consultas de CDI e IPCA no Banco Central, e o Arcula não faz nenhuma requisição para fora do seu servidor. A página de investimentos e o painel passam a avisar quando um número do CDI usa a taxa embutida em vez da de hoje.",
+      },
+    ],
+  },
+  {
     version: "0.3.1-beta.1",
     date: "2026-12-23",
     items: [

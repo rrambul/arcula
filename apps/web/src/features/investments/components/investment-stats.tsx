@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { formatCurrency } from "@arcula/shared-utils";
 import type { InvestmentSummary } from "../api/use-investments";
+import { usesBuiltInCdiRate } from "../lib/cdi-rate";
 import { signedMoney } from "@/lib/money-sign";
 import { Card, CardContent } from "@/components/ui/card";
 import { FigureTile } from "@/components/ui/figure-tile";
@@ -22,6 +23,8 @@ const WIDE_ON_PHONE = "col-span-2 sm:col-span-1";
  * planned, dated up to the end of the month, so it also counts planned
  * entries from earlier months that were never confirmed. The CDI line covers
  * only the positions whose benchmark is CDI; with none, a short note says so.
+ * When the API used its built-in CDI rate (market-rate lookups off or the
+ * Banco Central unreachable), the hint says the rate is not today's.
  */
 export function InvestmentStats({
   summary,
@@ -38,6 +41,9 @@ export function InvestmentStats({
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+  const hint = usesBuiltInCdiRate(cdi)
+    ? `${t("cdiFootnoteHint", { rate })} ${t("cdiRateBuiltIn")}`
+    : t("cdiFootnoteHint", { rate });
 
   return (
     <div className="space-y-2">
@@ -59,7 +65,7 @@ export function InvestmentStats({
               yield: signedMoney(cdi.projectedYield12m),
             })
           : t("cdiFootnoteNone")}
-        <InfoHint text={t("cdiFootnoteHint", { rate })} label={t("cdiFootnoteLabel")} />
+        <InfoHint text={hint} label={t("cdiFootnoteLabel")} />
       </p>
     </div>
   );
