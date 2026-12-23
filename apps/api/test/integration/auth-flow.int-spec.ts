@@ -282,6 +282,8 @@ describe("refresh", () => {
     const bad = await client().post("/auth/refresh").set("Cookie", "arcula_refresh=nope");
     expect(bad.status).toBe(401);
     expect((bad.headers["set-cookie"] as unknown as string[])[0]).toMatch(/arcula_refresh=;/);
+    // The code tells the browser the session really ended (a race or a busy server does not).
+    expect(bad.body.code).toBe("SIGNED_OUT");
   });
 
   it("revokes the whole family when an old token is used after the grace period", async () => {
@@ -311,6 +313,8 @@ describe("refresh", () => {
       .post("/auth/refresh")
       .set("Cookie", `arcula_refresh=${refresh}`);
     expect(sameMoment.status).toBe(401);
+    expect(sameMoment.body.code).toBe("REFRESH_RACE");
+    expect(sameMoment.headers["set-cookie"]).toBeUndefined();
     const stillFine = await client()
       .post("/auth/refresh")
       .set("Cookie", `arcula_refresh=${current}`);
@@ -326,6 +330,39 @@ describe("refresh", () => {
     expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
     expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
   });
+
+  it("answers 503 and keeps the session when the rotation runs past its transaction timeout", async () => {
+    // What an overloaded server does: the rotation's transaction cannot finish
+    // in time. Here another transaction holds the family's lock until the
+    // 15-second timeout has passed. The rotation must roll back, answer a
+    // retryable 503 and leave the cookie and the old token alone, so the retry
+    // signs nobody out.
+    const { refresh } = await setupAdmin();
+    const { familyId } = await prisma.refreshToken.findFirstOrThrow({ where: { revokedAt: null } });
+    let locked: () => void = () => undefined;
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
+        locked();
+        await new Promise((resolve) => setTimeout(resolve, 16_000));
+      },
+      { timeout: 60_000 },
+    );
+    await isLocked;
+
+    const stuck = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
+    await holder;
+
+    expect(stuck.status).toBe(503);
+    expect(stuck.headers["retry-after"]).toBe("2");
+    expect(stuck.headers["set-cookie"]).toBeUndefined();
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
+
+    const retry = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
+    expect(retry.status).toBe(200);
+    expect(refreshCookie(retry)).toBeDefined();
+  }, 60_000);
 });
 
 describe("sign-out and sessions", () => {

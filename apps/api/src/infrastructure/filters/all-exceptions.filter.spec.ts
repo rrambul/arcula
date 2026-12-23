@@ -1,4 +1,5 @@
-import { HttpException, HttpStatus } from "@nestjs/common";
+import { HttpException, HttpStatus, UnauthorizedException } from "@nestjs/common";
+import { Prisma } from "@arcula/database";
 import * as Sentry from "@sentry/nestjs";
 import { AllExceptionsFilter, describeError } from "./all-exceptions.filter";
 import { DomainRuleViolation } from "../../shared/domain/domain-rule-violation";
@@ -10,7 +11,7 @@ jest.mock("@sentry/nestjs", () => ({
 describe("AllExceptionsFilter", () => {
   let filter: AllExceptionsFilter;
   let mockLogger: { setContext: jest.Mock; error: jest.Mock };
-  let mockResponse: { status: jest.Mock; json: jest.Mock };
+  let mockResponse: { status: jest.Mock; json: jest.Mock; setHeader: jest.Mock };
   let mockRequest: { id: string };
   let mockHost: any;
 
@@ -21,6 +22,7 @@ describe("AllExceptionsFilter", () => {
     mockResponse = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn(),
+      setHeader: jest.fn(),
     };
     mockRequest = { id: "req-123" };
     mockHost = {
@@ -160,6 +162,55 @@ describe("AllExceptionsFilter", () => {
     expect(mockResponse.status).toHaveBeenCalledWith(499);
     const jsonArg = mockResponse.json.mock.calls[0][0];
     expect(jsonArg.error).toBe("Error");
+  });
+
+  it("passes a string code of an HttpException's body through", () => {
+    filter.catch(new UnauthorizedException({ message: "Ended", code: "SIGNED_OUT" }), mockHost);
+
+    const jsonArg = mockResponse.json.mock.calls[0][0];
+    expect(jsonArg).toMatchObject({ statusCode: 401, message: "Ended", code: "SIGNED_OUT" });
+  });
+
+  it("sends no code when the body has none", () => {
+    filter.catch(new HttpException({ message: "Bad", code: 7 }, HttpStatus.BAD_REQUEST), mockHost);
+
+    expect(mockResponse.json.mock.calls[0][0]).not.toHaveProperty("code");
+  });
+
+  it("answers 503 with Retry-After for a transaction that ran past its timeout", () => {
+    jest.mocked(Sentry.captureException).mockClear();
+    const exception = new Prisma.PrismaClientKnownRequestError(
+      "Transaction API error: Transaction already closed",
+      { code: "P2028", clientVersion: "6" },
+    );
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(503);
+    expect(mockResponse.setHeader).toHaveBeenCalledWith("Retry-After", "2");
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "The server is busy. Try again in a moment.",
+      }),
+    );
+    // Still reported: a server this busy is the admin's to look at.
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ code: "P2028" }) },
+      "Database busy or unreachable",
+    );
+    expect(Sentry.captureException).toHaveBeenCalledWith(exception);
+  });
+
+  it("answers 500 for a database error that retrying would not fix", () => {
+    const exception = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+      code: "P2002",
+      clientVersion: "6",
+    });
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(500);
+    expect(mockResponse.setHeader).not.toHaveBeenCalled();
   });
 
   it("includes timestamp in response", () => {

@@ -1,11 +1,13 @@
-import { UnauthorizedException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { AuthConfig } from "../../../../infrastructure/auth/auth-config";
 import { REFRESH_COOKIE } from "../refresh-cookie";
 import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { SameOriginGuard } from "../../../../infrastructure/auth/same-origin.guard";
 import { AuthController } from "./auth.controller";
-import { RefreshRaceException } from "../../application/commands/refresh-session.use-case";
+import {
+  RefreshRaceException,
+  SessionEndedException,
+} from "../../application/commands/refresh-session.use-case";
 
 describe("AuthController", () => {
   const issued = {
@@ -132,12 +134,21 @@ describe("AuthController", () => {
     expect(res.clearCookie).not.toHaveBeenCalled();
   });
 
-  it("clears the cookie and rethrows when the refresh fails", async () => {
-    const error = new UnauthorizedException("ended");
+  it("clears the cookie and rethrows when the session has ended", async () => {
+    const error = new SessionEndedException();
     useCases.refreshSession!.execute.mockRejectedValue(error);
     await expect(controller.refresh(request(), response())).rejects.toBe(error);
     expect(useCases.refreshSession!.execute).toHaveBeenCalledWith(undefined, null);
     expect(res.clearCookie).toHaveBeenCalledWith(REFRESH_COOKIE, cookieOptions);
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+
+  it("keeps the cookie when the refresh fails for a server reason", async () => {
+    // A busy database: the old token is still valid, so the browser retries with it.
+    const error = new Error("Transaction already closed");
+    useCases.refreshSession!.execute.mockRejectedValue(error);
+    await expect(controller.refresh(request(), response())).rejects.toBe(error);
+    expect(res.clearCookie).not.toHaveBeenCalled();
     expect(res.cookie).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { ApiError } from "./api-error";
+import { jsonResponse } from "@/test-utils";
+import { ApiError, toApiError } from "./api-error";
 
 describe("ApiError", () => {
   it("creates an error with correct properties", () => {
@@ -81,5 +82,24 @@ describe("ApiError", () => {
       const error = new ApiError("Not found", 404, null);
       expect(error.isServer).toBe(false);
     });
+  });
+});
+
+describe("toApiError", () => {
+  it("keeps the API's code, message and request id", async () => {
+    const error = await toApiError(
+      jsonResponse({ message: "Ended", code: "SIGNED_OUT" }, 401, { "x-request-id": "req-1" }),
+    );
+    expect(error).toMatchObject({
+      message: "Ended",
+      statusCode: 401,
+      requestId: "req-1",
+      code: "SIGNED_OUT",
+    });
+  });
+
+  it("has no code when the body has none or a non-string one", async () => {
+    expect((await toApiError(jsonResponse({ message: "x" }, 401))).code).toBeUndefined();
+    expect((await toApiError(jsonResponse({ code: 7 }, 400))).code).toBeUndefined();
   });
 });

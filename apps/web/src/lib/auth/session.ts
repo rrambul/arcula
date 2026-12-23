@@ -75,19 +75,65 @@ export function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-async function requestRefresh(): Promise<AuthSession | null> {
-  const response = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
+/**
+ * The waits before each retry of a refresh that failed without an answer about
+ * the session: a 5xx (a busy or restarting server), a network error, or a race
+ * with another request. The waits add up to 5 s, inside the server's 10-second
+ * grace for a token sent twice, so a quick retry of a token that was rotated
+ * after all is refused as a race rather than taken for theft.
+ */
+const RETRY_DELAYS_MS = [500, 1_500, 3_000];
+
+/** The 401 `code` of a refresh that lost a race: the browser already holds the newer cookie. */
+const REFRESH_RACE = "REFRESH_RACE";
+
+type Attempt = { kind: "done"; session: AuthSession | null } | { kind: "retry"; error: unknown };
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function attemptRefresh(): Promise<Attempt> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
+  } catch (error) {
+    // Offline, or the server dropped the connection: the cookie may still be good.
+    return { kind: "retry", error };
+  }
   if (response.status === 401) {
+    const error = await toApiError(response);
+    // Another request rotated this cookie a moment ago, and its answer set
+    // the newer one: the session goes on, so ask again with that one.
+    if (error.code === REFRESH_RACE) return { kind: "retry", error };
     forget();
     // The session ended while the app was closed (expired, signed out from
     // another device, account disabled): drop the offline copy of its data too.
     await clearDataCache();
-    return null;
+    return { kind: "done", session: null };
   }
+  // The server failed (a 503 from a busy database): it changed nothing and
+  // kept the cookie, so the session is still there. Never a sign-out.
+  if (response.status >= 500) return { kind: "retry", error: await toApiError(response) };
   if (!response.ok) throw await toApiError(response);
   const session = (await response.json()) as AuthSession;
   setSession(session);
-  return session;
+  return { kind: "done", session };
+}
+
+/**
+ * One refresh, retried with a short backoff while the server is busy or out of
+ * reach. Only a 401 that ends the session signs out; when the retries run out
+ * the last error is thrown and the session is left as it was.
+ */
+async function requestRefresh(): Promise<AuthSession | null> {
+  for (let retry = 0; ; retry++) {
+    const attempt = await attemptRefresh();
+    if (attempt.kind === "done") return attempt.session;
+    const delay = RETRY_DELAYS_MS[retry];
+    if (delay === undefined) throw attempt.error;
+    await wait(delay);
+  }
 }
 
 /**

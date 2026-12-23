@@ -159,7 +159,7 @@ describe("refreshSession", () => {
   it("keeps the offline data on a refresh that works or fails for another reason", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession()));
     await refreshSession();
-    mockFetch.mockResolvedValueOnce(jsonResponse({ message: "Boom" }, 503));
+    mockFetch.mockResolvedValueOnce(jsonResponse({ message: "Slow down" }, 429));
     await refreshSession().catch(() => undefined);
 
     expect(deleteCache).not.toHaveBeenCalled();
@@ -176,19 +176,184 @@ describe("refreshSession", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it("throws an ApiError on any other failure, keeps the session unknown and can retry", async () => {
+  it("throws an ApiError at once on a 4xx other than 401, keeps the session unknown and can retry", async () => {
     mockFetch.mockResolvedValueOnce(
-      jsonResponse({ message: "Boom" }, 503, { "x-request-id": "req-1" }),
+      jsonResponse({ message: "Slow down" }, 429, { "x-request-id": "req-1" }),
     );
 
     const error = await refreshSession().catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ statusCode: 503, message: "Boom", requestId: "req-1" });
+    expect(error).toMatchObject({ statusCode: 429, message: "Slow down", requestId: "req-1" });
     expect(isSessionKnown()).toBe(false);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
 
     mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession()));
     await expect(refreshSession()).resolves.not.toBeNull();
+  });
+});
+
+describe("refreshSession on a busy or unreachable server", () => {
+  const busy = () =>
+    jsonResponse({ message: "The server is busy. Try again in a moment." }, 503, {
+      "x-request-id": "req-busy",
+    });
+  const race = () =>
+    jsonResponse({ message: "Refreshed by another request.", code: "REFRESH_RACE" }, 401);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+  });
+
+  /** Starts a refresh and plays every backoff wait to its end. */
+  async function refreshThroughRetries(): Promise<unknown> {
+    const pending = refreshSession().catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    return pending;
+  }
+
+  it("retries a 503 after a short wait and keeps the session it then gets", async () => {
+    mockFetch
+      .mockResolvedValueOnce(busy())
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "after-retry" })));
+
+    const pending = refreshSession();
+    await vi.advanceTimersByTimeAsync(499);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(pending).resolves.toMatchObject({ accessToken: "after-retry" });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(getUser()).not.toBeNull();
+  });
+
+  it("waits longer before each retry", async () => {
+    mockFetch.mockResolvedValue(busy());
+
+    void refreshSession().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1_499);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("retries a network error", async () => {
+    mockFetch
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "back-online" })));
+
+    await expect(refreshThroughRetries()).resolves.toMatchObject({ accessToken: "back-online" });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("after the last retry throws the server's error and signs nobody out", async () => {
+    setSession(makeAuthSession({ user: makeAuthUser({ id: "u1" }), expiresIn: 0 }));
+    const listener = vi.fn();
+    subscribe(listener);
+    mockFetch.mockImplementation(() => Promise.resolve(busy()));
+
+    const error = await refreshThroughRetries();
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ statusCode: 503, requestId: "req-busy" });
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(getUser()).toMatchObject({ id: "u1" });
+    expect(listener).not.toHaveBeenCalled();
+    expect(deleteCache).not.toHaveBeenCalled();
+    expect(FakeChannel.instances[0]!.posted).toEqual([]);
+  });
+
+  it("after the last retry of a network error throws it and signs nobody out", async () => {
+    setSession(makeAuthSession({ user: makeAuthUser({ id: "u1" }), expiresIn: 0 }));
+    const offline = new TypeError("Failed to fetch");
+    mockFetch.mockRejectedValue(offline);
+
+    await expect(refreshThroughRetries()).resolves.toBe(offline);
+    expect(getUser()).toMatchObject({ id: "u1" });
+    expect(deleteCache).not.toHaveBeenCalled();
+  });
+
+  it("on a page load leaves the session unknown, not signed out, when the server stays busy", async () => {
+    mockFetch.mockImplementation(() => Promise.resolve(busy()));
+
+    await refreshThroughRetries();
+
+    expect(isSessionKnown()).toBe(false);
+  });
+
+  it("retries every kind of 5xx", async () => {
+    mockFetch
+      .mockResolvedValueOnce(new Response("<html>Bad gateway</html>", { status: 502 }))
+      .mockResolvedValueOnce(jsonResponse({ message: "Internal server error" }, 500))
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "third" })));
+
+    await expect(refreshThroughRetries()).resolves.toMatchObject({ accessToken: "third" });
+  });
+
+  it("retries a refresh that lost a race, since the browser then holds the newer cookie", async () => {
+    setSession(makeAuthSession({ expiresIn: 0 }));
+    const listener = vi.fn();
+    subscribe(listener);
+    mockFetch
+      .mockResolvedValueOnce(race())
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "newer" })));
+
+    await expect(refreshThroughRetries()).resolves.toMatchObject({ accessToken: "newer" });
+    expect(deleteCache).not.toHaveBeenCalled();
+    // Only the new session's notice: the user never looked signed out.
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getUser()).not.toBeNull();
+  });
+
+  it("throws, without signing out, when every retry loses the race", async () => {
+    setSession(makeAuthSession({ user: makeAuthUser({ id: "u1" }), expiresIn: 0 }));
+    mockFetch.mockImplementation(() => Promise.resolve(race()));
+
+    const error = await refreshThroughRetries();
+
+    expect(error).toMatchObject({ statusCode: 401, code: "REFRESH_RACE" });
+    expect(getUser()).toMatchObject({ id: "u1" });
+    expect(deleteCache).not.toHaveBeenCalled();
+  });
+
+  it("signs out at once, without a retry, on a 401 that ends the session", async () => {
+    setSession(makeAuthSession());
+    mockFetch.mockResolvedValue(
+      jsonResponse({ message: "Your session has ended.", code: "SIGNED_OUT" }, 401),
+    );
+
+    await expect(refreshSession()).resolves.toBeNull();
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(getUser()).toBeNull();
+    expect(deleteCache).toHaveBeenCalledWith(DATA_CACHE);
+  });
+
+  it("keeps the Web Lock through the retries, so no other tab sends the cookie meanwhile", async () => {
+    mockFetch.mockResolvedValueOnce(busy()).mockResolvedValueOnce(jsonResponse(makeAuthSession()));
+
+    await refreshThroughRetries();
+
+    expect(lockRequest).toHaveBeenCalledTimes(1);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares the retrying request with every caller", async () => {
+    mockFetch
+      .mockResolvedValueOnce(busy())
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "shared" })));
+
+    const first = refreshSession();
+    const second = refreshSession();
+    await vi.runAllTimersAsync();
+
+    await expect(first).resolves.toMatchObject({ accessToken: "shared" });
+    await expect(second).resolves.toMatchObject({ accessToken: "shared" });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
 

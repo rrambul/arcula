@@ -4,6 +4,8 @@ export class ApiError extends Error {
     public readonly statusCode: number,
     public readonly requestId: string | null,
     public readonly errors?: Record<string, string[]>,
+    /** The API's machine-readable reason, when it sent one (e.g. "SIGNED_OUT"). */
+    public readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -30,6 +32,7 @@ export class ApiError extends Error {
 interface ErrorBody {
   message?: string | string[];
   errors?: Record<string, string[]>;
+  code?: unknown;
 }
 
 /** Turns a failed response into an ApiError, keeping the request id for support. */
@@ -39,5 +42,6 @@ export async function toApiError(response: Response): Promise<ApiError> {
   const message = Array.isArray(body.message)
     ? body.message.join(", ")
     : (body.message ?? `HTTP ${response.status}`);
-  return new ApiError(message, response.status, requestId, body.errors);
+  const code = typeof body.code === "string" ? body.code : undefined;
+  return new ApiError(message, response.status, requestId, body.errors, code);
 }

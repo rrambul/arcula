@@ -75,4 +75,50 @@ describe("SessionIssuer", () => {
     await issuer.issue(user, "x".repeat(800));
     expect(refreshTokens.create.mock.calls[0][0].userAgent).toBe("x".repeat(500));
   });
+
+  describe("prepare, store and issued", () => {
+    it("prepares a session without touching the database", () => {
+      const prepared = issuer.prepare(user, "Firefox", "fam-1");
+
+      expect(refreshTokens.create).not.toHaveBeenCalled();
+      expect(accessTokens.sign).toHaveBeenCalledWith("user-1");
+      expect(prepared.record).toEqual({
+        userId: "user-1",
+        tokenHash: hashToken(prepared.refreshToken),
+        familyId: "fam-1",
+        expiresAt: new Date("2026-03-01T12:00:01Z"),
+        userAgent: "Firefox",
+      });
+      expect(prepared.accessToken).toBe("access");
+    });
+
+    it("stores the prepared token and answers the same session issue would", async () => {
+      const prepared = issuer.prepare(user, null, "fam-1");
+      await issuer.store(prepared);
+
+      expect(refreshTokens.create).toHaveBeenCalledWith(prepared.record);
+      expect(issuer.issued(prepared)).toEqual({
+        session: {
+          accessToken: "access",
+          expiresIn: 900,
+          user: { id: "user-1", email: "ana@example.com", role: UserRole.MEMBER },
+        },
+        refreshToken: prepared.refreshToken,
+        refreshExpiresAt: new Date("2026-03-01T12:00:01Z"),
+      });
+    });
+
+    it("leaves the time spent storing the token out of expiresIn", () => {
+      const prepared = issuer.prepare(user, null, "fam-1");
+      // A slow server took 14.5 s to store the token.
+      jest.advanceTimersByTime(14_500);
+      expect(issuer.issued(prepared).session.expiresIn).toBe(886);
+    });
+
+    it("never answers a negative expiresIn", () => {
+      const prepared = issuer.prepare(user, null, "fam-1");
+      jest.advanceTimersByTime(1_000_000);
+      expect(issuer.issued(prepared).session.expiresIn).toBe(0);
+    });
+  });
 });
