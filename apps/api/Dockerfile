@@ -41,6 +41,10 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+# The Prisma CLI runs "migrate deploy" at every start (entrypoint.sh) and would
+# otherwise send a version check to checkpoint.prisma.io. Nothing may leave the
+# server unless the admin turns it on (scripts/check-no-telemetry.mjs checks this).
+ENV CHECKPOINT_DISABLE=1
 
 # Create non-root user
 RUN addgroup --system --gid 1001 nodejs && \

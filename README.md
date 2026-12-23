@@ -7,7 +7,7 @@
 
 A personal finance app you run on your own server. Track spending, income, credit cards,
 installment purchases (parcelas), budgets, savings goals and investments month by month, for one
-person or a whole household, with nothing leaving your server unless you choose to.
+person or a whole household, with none of your data leaving your server unless you choose to.
 
 Built for Brazil first: Portuguese and BRL by default, parcelas and the CDI rate built in, with a
 full English translation.
@@ -19,7 +19,8 @@ full English translation.
 - **Private by default.** No analytics, no tracking, no third-party sign-in. AI, email, off-site
   backups and Google Drive are all off until the admin turns them on. The one request on by
   default fetches the public CDI and IPCA rates from the Banco Central do Brasil, with none of your
-  data; `MARKET_RATES=off` stops it, and then Arcula makes no outside request.
+  data; `MARKET_RATES=off` stops it. The images turn off the telemetry of the tools inside them
+  (Prisma, Next.js), so with that setting the app makes no outside request.
 - **Yours.** One `docker compose up` on a mini PC, a NAS, a Raspberry Pi or a VPS. Plain Postgres,
   daily encrypted backups, a restore command.
 - **For a household.** Everyone gets their own account and sees only their own data. The admin

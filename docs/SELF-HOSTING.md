@@ -1,7 +1,9 @@
 # Self-hosting Arcula
 
 Arcula runs as four containers: Postgres, the API, the web app and Caddy, the only one reachable
-from outside. Everything stays on your server. Nothing of yours is sent anywhere unless you turn it on (email, AI, off-site backups, Google Drive, error reports). One request is on by default and carries no data of yours: the API asks the Banco Central do Brasil for the public CDI and IPCA rates. `MARKET_RATES=off` stops it, and then Arcula makes no request outside your server (see [Market rates](#market-rates-on-by-default); Caddy still asks Let's Encrypt for a certificate when it serves a domain over HTTPS).
+from outside. Everything stays on your server. Nothing of yours is sent anywhere unless you turn it on (email, AI, off-site backups, Google Drive, error reports). One request is on by default and carries no data of yours: the API asks the Banco Central do Brasil for the public CDI and IPCA rates. `MARKET_RATES=off` stops it, and then the API and web containers make no request outside your server (see [Market rates](#market-rates-on-by-default)). There is no analytics, and the images turn off the telemetry and update checks of the tools inside them: the Prisma CLI, which migrates the database at every API start, and Next.js.
+
+What still reaches outside is not the app: Caddy asks Let's Encrypt for a certificate when it serves a domain over HTTPS, `docker compose pull` downloads the images from GitHub's registry, and building the images yourself downloads packages from npm and the app's font from Google Fonts.
 
 ## Requirements
 

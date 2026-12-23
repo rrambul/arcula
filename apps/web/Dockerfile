@@ -24,6 +24,9 @@ COPY --from=deps /app/packages/shared-validators/node_modules ./packages/shared-
 
 COPY . .
 
+# No Next.js telemetry from a self-built image (scripts/check-no-telemetry.mjs).
+ENV NEXT_TELEMETRY_DISABLED=1
+
 # Build-time settings (override with --build-arg).
 # API_INTERNAL_URL: where the Next server reaches the API. Next writes the
 # /api/* rewrite into the build, so the default is the compose service name.
@@ -39,6 +42,7 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 # The middleware asks the API whether setup is needed; it reads this at run time.
 ARG API_INTERNAL_URL=http://api:3001
 ENV API_INTERNAL_URL=$API_INTERNAL_URL

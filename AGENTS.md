@@ -19,8 +19,8 @@ Arcula is a self-hosted, privacy-first personal finance app for the Brazilian ma
 - No `@ts-ignore` or `@ts-expect-error`. `as any` is for test mocks only.
 - Use cases never inject `PrismaService` (only the backup snapshot and the profile export do); data access goes through repositories and DAOs.
 - Icons come from `@tabler/icons-react`, not lucide or Phosphor.
-- Nothing leaves the server unless the admin turns it on: no analytics, no outside service called by default.
+- No user data leaves the server unless the admin turns it on: no analytics, and no outside service called by default except the public CDI/IPCA rates (`MARKET_RATES=off` stops them). The images keep the Prisma and Next.js telemetry off (`pnpm check:telemetry`).
 
 ## Commands
 
-`pnpm install` · `pnpm db:generate` · `pnpm dev` · `pnpm build` · `pnpm lint` (tsc) · `pnpm eslint` · `pnpm depcruise` · `pnpm check:size` · `pnpm check:layout` · `pnpm knip` · `pnpm test`. Per-workspace coverage, integration and E2E commands are in `CLAUDE.md`.
+`pnpm install` · `pnpm db:generate` · `pnpm dev` · `pnpm build` · `pnpm lint` (tsc) · `pnpm eslint` · `pnpm depcruise` · `pnpm check:size` · `pnpm check:layout` · `pnpm check:telemetry` · `pnpm knip` · `pnpm test`. Per-workspace coverage, integration and E2E commands are in `CLAUDE.md`.

@@ -41,6 +41,9 @@ const nextConfig: NextConfig = {
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 export default withSentryConfig(withNextIntl(nextConfig), {
+  // The Sentry build plugin reports usage to sentry.io on every `next build`
+  // unless told not to; a self-built image sends nothing (scripts/check-no-telemetry.mjs).
+  telemetry: false,
   silent: true,
   widenClientFileUpload: true,
   sourcemaps: { deleteSourcemapsAfterUpload: true },
