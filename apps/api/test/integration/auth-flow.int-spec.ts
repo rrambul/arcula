@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { hashToken } from "../../src/modules/auth/application/tokens";
 import { prisma, resetDatabase, waitForLockWaiters } from "./database";
 import {
   ADMIN,
@@ -378,6 +379,41 @@ describe("refresh", () => {
     expect(retry.status).toBe(200);
     expect(refreshCookie(retry)).toBeDefined();
   }, 60_000);
+
+  it("rolls back a rotation whose lock comes after the deadline, before the transaction times out", async () => {
+    // The browser gives up on a refresh after 20 seconds. A rotation that
+    // committed after that would revoke the cookie the browser still holds.
+    // Here the family's lock comes 13 seconds in: past the 12-second deadline,
+    // inside the 15-second transaction timeout, so only the deadline stops it.
+    const { refresh } = await setupAdmin();
+    const { familyId } = await prisma.refreshToken.findFirstOrThrow({ where: { revokedAt: null } });
+    let locked: () => void = () => undefined;
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
+        locked();
+        await new Promise((resolve) => setTimeout(resolve, 13_000));
+      },
+      { timeout: 60_000 },
+    );
+    await isLocked;
+
+    const late = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
+    await holder;
+
+    expect(late.status).toBe(503);
+    expect(late.body.code).toBe("SERVER_BUSY");
+    expect(late.headers["retry-after"]).toBe("2");
+    expect(late.headers["set-cookie"]).toBeUndefined();
+    // Nothing changed: the old token is the session's only one, still live.
+    const tokens = await prisma.refreshToken.findMany({ where: { familyId } });
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0]!.revokedAt).toBeNull();
+
+    const retry = await client().post("/auth/refresh").set("Cookie", `arcula_refresh=${refresh}`);
+    expect(retry.status).toBe(200);
+  }, 60_000);
 });
 
 describe("sign-out and sessions", () => {
@@ -646,6 +682,59 @@ describe("a sign-out that races a rotation", () => {
     expect(res.status).toBe(204);
     expect(await liveTokens(familyId)).toBe(0);
     expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
+  });
+  it("signing a device out by its id in upper case still waits for its rotation", async () => {
+    // The advisory key hashes the id's text: an uppercase id from the URL
+    // must take the same lock as the lowercase one the rotation took.
+    const { accessToken } = await setupAdmin();
+    const familyId = await phoneFamily();
+
+    const res = await whileRotating(familyId, async () =>
+      client().delete(`/auth/sessions/${familyId.toUpperCase()}`).set(bearer(accessToken)),
+    );
+
+    expect(res.status).toBe(204);
+    expect(await liveTokens(familyId)).toBe(0);
+  });
+
+  it("a password reset revokes the token another device's rotation stores", async () => {
+    await setupAdmin();
+    const familyId = await phoneFamily();
+    const { userId } = await prisma.refreshToken.findFirstOrThrow({ where: { familyId } });
+    const link = randomBytes(32).toString("base64url");
+    await prisma.passwordResetToken.create({
+      data: { userId, tokenHash: hashToken(link), expiresAt: new Date(Date.now() + 3_600_000) },
+    });
+
+    const res = await whileRotating(familyId, async () =>
+      client()
+        .post("/auth/reset/confirm")
+        .send({ token: link, password: "a brand new passphrase" }),
+    );
+
+    expect(res.status).toBe(204);
+    expect(await liveTokens(familyId)).toBe(0);
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(0);
+  });
+
+  it("disabling a user revokes the token their rotation stores", async () => {
+    const { accessToken } = await setupAdmin();
+    await prisma.instanceSettings.create({ data: { id: 1, signupMode: "OPEN" } });
+    const signup = await client()
+      .post("/auth/signup")
+      .send({ email: "bia@home.test", password: "long enough pw", displayName: "Bia" });
+    expect(signup.status).toBe(201);
+    const memberId = String(signup.body.user.id);
+    const { familyId } = await prisma.refreshToken.findFirstOrThrow({
+      where: { userId: memberId },
+    });
+
+    const res = await whileRotating(familyId, async () =>
+      client().patch(`/admin/users/${memberId}`).set(bearer(accessToken)).send({ disabled: true }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(await liveTokens(familyId)).toBe(0);
   });
 });
 

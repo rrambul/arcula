@@ -97,9 +97,14 @@ const RETRY_BUDGET_MS = 7_000;
 
 /**
  * One refresh request gives up after this, so the lock it holds (shared by
- * every caller and every tab) is never held for good. Longer than the API's
- * 15-second transaction timeout: the server has usually answered or given up
- * by then.
+ * every caller and every tab) is never held for good. Keep it clearly above
+ * the API's `REFRESH_DEADLINE_MS` (12 seconds, in
+ * apps/api/src/modules/auth/application/commands/refresh-session.use-case.ts),
+ * after which the server rolls a rotation back and answers 503. A rotation
+ * that committed after the browser gave up would revoke the cookie it still
+ * holds, and its next refresh would look like theft. The gap covers the
+ * network, the time the request waits on the server before it starts, and
+ * the commit.
  */
 const REFRESH_TIMEOUT_MS = 20_000;
 

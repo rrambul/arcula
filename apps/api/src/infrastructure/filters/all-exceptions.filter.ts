@@ -11,6 +11,7 @@ import { PinoLogger } from "nestjs-pino";
 import * as Sentry from "@sentry/nestjs";
 import { DomainRuleViolation } from "../../shared/domain/domain-rule-violation";
 import { isTransientDatabaseError } from "../prisma/transient-error";
+import { SERVER_BUSY_MESSAGE, ServerBusyException } from "./server-busy.exception";
 
 /** Seconds a client should wait before it retries after a 503 from a busy database. */
 const RETRY_AFTER_SECONDS = 2;
@@ -53,6 +54,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
           code = resp.code;
         }
       }
+      // A use case that gave up on a slow server: retry like a busy database.
+      if (exception instanceof ServerBusyException) {
+        response.setHeader("Retry-After", String(RETRY_AFTER_SECONDS));
+      }
     } else if (exception instanceof DomainRuleViolation) {
       // An entity refused the change (ADR 0007): the request asked for
       // something the rules forbid, which is the client's to fix.
@@ -66,7 +71,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.error({ err: describeError(exception) }, "Database busy or unreachable");
       Sentry.captureException(exception);
       status = HttpStatus.SERVICE_UNAVAILABLE;
-      message = "The server is busy. Try again in a moment.";
+      message = SERVER_BUSY_MESSAGE;
       response.setHeader("Retry-After", String(RETRY_AFTER_SECONDS));
     } else {
       // Log a trimmed shape rather than the raw object: Prisma (and other

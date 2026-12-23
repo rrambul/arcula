@@ -11,6 +11,7 @@ import {
   UNIT_OF_WORK,
   type IUnitOfWork,
 } from "../../../../infrastructure/unit-of-work/unit-of-work";
+import { ServerBusyException } from "../../../../infrastructure/filters/server-busy.exception";
 import { SessionIssuer, type IssuedSession } from "../session-issuer";
 import { hashToken } from "../tokens";
 
@@ -20,6 +21,19 @@ import { hashToken } from "../tokens";
  * refused but not treated as theft.
  */
 export const REUSE_GRACE_MS = 10_000;
+
+/**
+ * A rotation never commits later than this after the refresh started. The
+ * browser gives up on a refresh after 20 seconds (`REFRESH_TIMEOUT_MS` in
+ * apps/web/src/lib/auth/session.ts): a rotation that committed after that
+ * would revoke the cookie the browser still holds and set one nobody reads,
+ * so its next refresh would look like theft and sign it out. Past this
+ * deadline the rotation rolls back and answers 503, and the old token stays
+ * good. Keep it well under the browser's timeout: the gap covers the time the
+ * request waits before it reaches this use case, the last two writes, the
+ * commit and the answer's way back.
+ */
+export const REFRESH_DEADLINE_MS = 12_000;
 
 /**
  * The session is over (no cookie, unknown, expired, revoked or reused token,
@@ -48,6 +62,11 @@ export class RefreshRaceException extends UnauthorizedException {
   }
 }
 
+/** Gives up with a retryable 503 once `deadline` (ms) has passed. */
+function assertBefore(deadline: number): void {
+  if (Date.now() > deadline) throw new ServerBusyException();
+}
+
 /**
  * Rotates the refresh token: the one sent is revoked and a new one in the same
  * family is issued. A token used again after its grace period means two
@@ -66,6 +85,7 @@ export class RefreshSessionUseCase {
 
   async execute(rawToken: string | undefined, userAgent: string | null): Promise<IssuedSession> {
     if (!rawToken) throw new SessionEndedException();
+    const deadline = Date.now() + REFRESH_DEADLINE_MS;
 
     const token = await this.refreshTokens.findByHash(hashToken(rawToken));
     if (!token) throw new SessionEndedException();
@@ -100,6 +120,9 @@ export class RefreshSessionUseCase {
     // one alive). Conditional: when two requests race on one token, only one rotates it.
     await this.uow.run(async () => {
       await this.refreshTokens.lockFamily(token.familyId);
+      // The lock can take seconds on a busy server: past the deadline the
+      // browser may have given up, so change nothing (see REFRESH_DEADLINE_MS).
+      assertBefore(deadline);
       // Read once the lock is held, which can take seconds: the grace for a
       // token sent twice counts from the moment the rotation really happens.
       const rotatedAt = new Date();
@@ -107,6 +130,9 @@ export class RefreshSessionUseCase {
         throw await this.refusalOfRevoked(token.familyId, rotatedAt);
       }
       await this.sessions.store(next);
+      // Checked again just before the commit: the two writes can be slow too.
+      // Throwing here rolls both back.
+      assertBefore(deadline);
     });
     return this.sessions.issued(next);
   }

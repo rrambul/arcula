@@ -3,6 +3,7 @@ import { Prisma } from "@arcula/database";
 import * as Sentry from "@sentry/nestjs";
 import { AllExceptionsFilter, describeError } from "./all-exceptions.filter";
 import { DomainRuleViolation } from "../../shared/domain/domain-rule-violation";
+import { ServerBusyException } from "./server-busy.exception";
 
 jest.mock("@sentry/nestjs", () => ({
   captureException: jest.fn(),
@@ -200,6 +201,27 @@ describe("AllExceptionsFilter", () => {
       "Database busy or unreachable",
     );
     expect(Sentry.captureException).toHaveBeenCalledWith(exception);
+  });
+
+  it("answers 503 with Retry-After and its code for a use case that gave up on a slow server", () => {
+    filter.catch(new ServerBusyException(), mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(503);
+    expect(mockResponse.setHeader).toHaveBeenCalledWith("Retry-After", "2");
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 503,
+        message: "The server is busy. Try again in a moment.",
+        code: "SERVER_BUSY",
+      }),
+    );
+  });
+
+  it("sends no Retry-After for any other 503", () => {
+    filter.catch(new HttpException("AI is off", HttpStatus.SERVICE_UNAVAILABLE), mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(503);
+    expect(mockResponse.setHeader).not.toHaveBeenCalled();
   });
 
   it("answers 500 for a database error that retrying would not fix", () => {

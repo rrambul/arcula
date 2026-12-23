@@ -3,7 +3,9 @@ import { UserRole } from "@arcula/shared-types";
 import { UserEntity } from "../../domain/entities/user.entity";
 import type { SessionIssuer } from "../session-issuer";
 import { hashToken } from "../tokens";
+import { ServerBusyException } from "../../../../infrastructure/filters/server-busy.exception";
 import {
+  REFRESH_DEADLINE_MS,
   REUSE_GRACE_MS,
   RefreshRaceException,
   RefreshSessionUseCase,
@@ -234,11 +236,11 @@ describe("RefreshSessionUseCase", () => {
   });
 
   it("revokes the old token at the time the lock was granted, not when the request came", async () => {
-    // A busy server: another request holds the family's lock for 12 s. The
+    // A busy server: another request holds the family's lock for 11 s. The
     // revocation time starts the grace for a token sent twice, so it must be
     // the real rotation time, or a retry right after the commit looks like theft.
     refreshTokens.lockFamily.mockImplementation(() => {
-      jest.setSystemTime(now.getTime() + 12_000);
+      jest.setSystemTime(now.getTime() + 11_000);
       return Promise.resolve();
     });
 
@@ -246,8 +248,78 @@ describe("RefreshSessionUseCase", () => {
 
     expect(refreshTokens.revokeIfActive).toHaveBeenCalledWith(
       "rt-1",
-      new Date(now.getTime() + 12_000),
+      new Date(now.getTime() + 11_000),
     );
+  });
+
+  describe("the deadline", () => {
+    const expectBusy = async (promise: Promise<unknown>) => {
+      const error = await promise.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ServerBusyException);
+      expect((error as ServerBusyException).getStatus()).toBe(503);
+      // A retryable failure: the cookie and the session stay.
+      expect(refreshTokens.revokeFamily).not.toHaveBeenCalled();
+      expect(sessions.issued).not.toHaveBeenCalled();
+    };
+
+    it("stays well under the browser's 20-second refresh timeout", () => {
+      expect(REFRESH_DEADLINE_MS).toBeLessThanOrEqual(15_000);
+    });
+
+    it("still rotates when the lock comes exactly at the deadline", async () => {
+      refreshTokens.lockFamily.mockImplementation(() => {
+        jest.setSystemTime(now.getTime() + REFRESH_DEADLINE_MS);
+        return Promise.resolve();
+      });
+
+      await expect(useCase.execute("raw", null)).resolves.toBe(issued);
+    });
+
+    it("changes nothing when the lock comes after the deadline", async () => {
+      // The browser may already have given up: a rotation now would revoke the
+      // cookie it still holds and set one it never reads.
+      refreshTokens.lockFamily.mockImplementation(() => {
+        jest.setSystemTime(now.getTime() + REFRESH_DEADLINE_MS + 1);
+        return Promise.resolve();
+      });
+
+      await expectBusy(useCase.execute("raw", null));
+
+      expect(refreshTokens.revokeIfActive).not.toHaveBeenCalled();
+      expect(sessions.store).not.toHaveBeenCalled();
+    });
+
+    it("counts from the start of the refresh, slow lookups included", async () => {
+      refreshTokens.findByHash.mockImplementation(() => {
+        jest.setSystemTime(now.getTime() + 8_000);
+        return Promise.resolve(token());
+      });
+      users.findById.mockImplementation(() => {
+        jest.setSystemTime(now.getTime() + REFRESH_DEADLINE_MS - 1_000);
+        return Promise.resolve(makeUser());
+      });
+      refreshTokens.lockFamily.mockImplementation(() => {
+        jest.setSystemTime(now.getTime() + REFRESH_DEADLINE_MS + 1);
+        return Promise.resolve();
+      });
+
+      await expectBusy(useCase.execute("raw", null));
+
+      expect(refreshTokens.revokeIfActive).not.toHaveBeenCalled();
+    });
+
+    it("rolls the rotation back when its writes end after the deadline", async () => {
+      sessions.store.mockImplementation(() => {
+        jest.setSystemTime(now.getTime() + REFRESH_DEADLINE_MS + 1);
+        return Promise.resolve();
+      });
+
+      await expectBusy(useCase.execute("raw", null));
+
+      // Thrown inside the unit of work, so the revocation and the new token roll back.
+      expect(uow.run).toHaveBeenCalledTimes(1);
+      await expect(uow.run.mock.results[0]!.value).rejects.toBeInstanceOf(ServerBusyException);
+    });
   });
 
   it("answers 401 to the request that lost a rotation race", async () => {
