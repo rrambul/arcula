@@ -1,17 +1,25 @@
 import { Test, TestingModule } from "@nestjs/testing";
+import { ConfigService } from "@nestjs/config";
 import { BcbCdiService } from "./bcb-cdi.service";
 import { CDI_ANNUAL_RATE } from "@arcula/shared-utils";
+
+function configWith(marketRates: string | undefined) {
+  return { get: (key: string) => (key === "MARKET_RATES" ? marketRates : undefined) };
+}
+
+async function serviceWith(marketRates: string | undefined): Promise<BcbCdiService> {
+  const module: TestingModule = await Test.createTestingModule({
+    providers: [BcbCdiService, { provide: ConfigService, useValue: configWith(marketRates) }],
+  }).compile();
+  return module.get<BcbCdiService>(BcbCdiService);
+}
 
 describe("BcbCdiService", () => {
   let service: BcbCdiService;
   let fetchSpy: jest.SpiedFunction<typeof global.fetch>;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [BcbCdiService],
-    }).compile();
-
-    service = module.get<BcbCdiService>(BcbCdiService);
+    service = await serviceWith(undefined);
     fetchSpy = jest.spyOn(global, "fetch");
   });
 
@@ -176,6 +184,43 @@ describe("BcbCdiService", () => {
       expect(stale).not.toBeNull();
       expect(stale!.accumulated).toBeCloseTo(first!.accumulated, 10);
       expect(stale!.isLive).toBe(false);
+    });
+  });
+
+  describe("MARKET_RATES switch", () => {
+    const start = new Date("2025-01-01");
+    const end = new Date("2026-01-01");
+
+    it("asks BCB when MARKET_RATES is on", async () => {
+      service = await serviceWith("on");
+      mockFetchSuccess("14.84", "01/06/2026");
+
+      const result = await service.getCurrentRate();
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0]![0] as string).toContain("api.bcb.gov.br");
+      expect(result.isLive).toBe(true);
+    });
+
+    it.each(["off", "OFF", " Off "])(
+      "makes no request and serves the built-in rate when MARKET_RATES is %j",
+      async (value) => {
+        service = await serviceWith(value);
+        mockFetchSuccess();
+
+        const rate = await service.getCurrentRate();
+        const cdi = await service.getCdiAccumulated(start, end);
+        const ipca = await service.getIpcaAccumulated(start, end);
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(rate).toEqual({ rate: CDI_ANNUAL_RATE, date: "fallback", isLive: false });
+        expect(cdi).toBeNull();
+        expect(ipca).toBeNull();
+      },
+    );
+
+    it("refuses to start with a value other than on or off", async () => {
+      await expect(serviceWith("of")).rejects.toThrow(/MARKET_RATES must be "on" or "off"/);
     });
   });
 });

@@ -74,6 +74,9 @@ jobs:
       - name: Check the API module layout
         run: pnpm check:layout
 
+      - name: Check that the images send no telemetry (Prisma, Next.js, Sentry build)
+        run: pnpm check:telemetry
+
       - name: Find unused files and dependencies (knip)
         run: pnpm knip
 

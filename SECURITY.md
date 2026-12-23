@@ -35,8 +35,10 @@ Only the latest release gets security fixes. Upgrade with
   issued before it, at once.
 - **Isolation:** every API route that takes an id answers 404 for another user's id. An
   integration test walks every such route on each change.
-- **Nothing leaves the server by default:** no analytics, no error reporting, no AI until the admin
-  sets it up. The browser talks only to its own origin.
+- **No data of yours leaves the server by default:** no analytics, no error reporting, no AI until
+  the admin sets it up. The one request on by default fetches the public CDI and IPCA rates from
+  the Banco Central, with no user data; `MARKET_RATES=off` stops it. The images keep the Prisma and
+  Next.js telemetry off. The browser talks only to its own origin.
 - **CI:** CodeQL, gitleaks over the history, `pnpm audit` for high and critical advisories, strict
   type-checked ESLint and dependency rules on every push.
 

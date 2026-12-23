@@ -375,6 +375,66 @@ describe("GetInvestmentSummaryUseCase", () => {
     expect(result.cdiPercent).not.toBeNull();
   });
 
+  describe("what the % of CDI was measured against", () => {
+    const marked = () =>
+      position({
+        id: "p1",
+        amount: 1000,
+        isPlanned: false,
+        date: new Date("2025-01-01"),
+        currentValue: 1150,
+      });
+
+    it("is the history when the CDI paid over the holding period is known", async () => {
+      mockBcbCdiService.getCurrentRate.mockResolvedValue({
+        rate: 0.1425,
+        date: "fallback",
+        isLive: false,
+      });
+      mockRepository.findAllByUserId.mockResolvedValue([marked()]);
+
+      const result = await useCase.execute(userId, month);
+
+      // Today's rate is the built-in one, but the share used the series.
+      expect(result.cdiPercentBase).toBe("history");
+    });
+
+    it("is the current rate when the history is unavailable", async () => {
+      mockBcbCdiService.getCurrentRate.mockResolvedValue(rate);
+      mockBcbCdiService.getCdiAccumulated.mockResolvedValue(null);
+      mockRepository.findAllByUserId.mockResolvedValue([marked()]);
+
+      const result = await useCase.execute(userId, month);
+
+      expect(result.cdiPercentBase).toBe("current");
+    });
+
+    it("is the built-in rate when neither the history nor today's rate came from BCB", async () => {
+      mockBcbCdiService.getCurrentRate.mockResolvedValue({
+        rate: 0.1425,
+        date: "fallback",
+        isLive: false,
+      });
+      mockBcbCdiService.getCdiAccumulated.mockResolvedValue(null);
+      mockRepository.findAllByUserId.mockResolvedValue([marked()]);
+
+      const result = await useCase.execute(userId, month);
+
+      expect(result.cdiPercent).not.toBeNull();
+      expect(result.cdiPercentBase).toBe("builtIn");
+    });
+
+    it("is null when there is no % of CDI", async () => {
+      mockBcbCdiService.getCurrentRate.mockResolvedValue(rate);
+      mockRepository.findAllByUserId.mockResolvedValue([]);
+
+      const result = await useCase.execute(userId, month);
+
+      expect(result.cdiPercent).toBeNull();
+      expect(result.cdiPercentBase).toBeNull();
+    });
+  });
+
   it("leaves realReturn null when IPCA history is unavailable", async () => {
     mockBcbCdiService.getCurrentRate.mockResolvedValue(rate);
     mockBcbCdiService.getIpcaAccumulated.mockResolvedValue(null);
@@ -442,6 +502,7 @@ describe("GetInvestmentSummaryUseCase", () => {
 
     expect(result.xirr).not.toBeNull();
     expect(result.cdiPercent).toBeNull();
+    expect(result.cdiPercentBase).toBeNull();
   });
 
   // The cashflow list behind "sua rentabilidade": every leg's sign, its date and

@@ -1,5 +1,7 @@
 # ── Stage 1: Install dependencies ───────────────────────
 FROM node:24-alpine AS deps
+# No Prisma CLI update check (checkpoint.prisma.io) from any pnpm or prisma step.
+ENV CHECKPOINT_DISABLE=1
 RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
 WORKDIR /app
 
@@ -13,6 +15,8 @@ RUN pnpm install --frozen-lockfile
 
 # ── Stage 2: Build ──────────────────────────────────────
 FROM node:24-alpine AS builder
+# No Prisma CLI update check (checkpoint.prisma.io) from any pnpm or prisma step.
+ENV CHECKPOINT_DISABLE=1
 RUN corepack enable && corepack prepare pnpm@10.12.3 --activate
 WORKDIR /app
 
@@ -23,6 +27,9 @@ COPY --from=deps /app/packages/shared-utils/node_modules ./packages/shared-utils
 COPY --from=deps /app/packages/shared-validators/node_modules ./packages/shared-validators/node_modules
 
 COPY . .
+
+# No Next.js telemetry from a self-built image (scripts/check-no-telemetry.mjs).
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Build-time settings (override with --build-arg).
 # API_INTERNAL_URL: where the Next server reaches the API. Next writes the
@@ -39,6 +46,7 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 # The middleware asks the API whether setup is needed; it reads this at run time.
 ARG API_INTERNAL_URL=http://api:3001
 ENV API_INTERNAL_URL=$API_INTERNAL_URL

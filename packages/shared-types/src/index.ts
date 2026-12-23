@@ -38,6 +38,7 @@ export type {
   InstallmentPurchase,
   Investment,
   InvestmentMovement,
+  CdiPercentBase,
   Fund,
   FundContribution,
   PurchaseWishlistItem,

@@ -47,6 +47,22 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.4.0-beta.1",
+    date: "2026-12-23",
+    items: [
+      {
+        type: "added",
+        en: 'A new server setting, MARKET_RATES=off, stops the CDI and IPCA lookups at the Banco Central, the one request Arcula makes outside your server by default. The investments page and the dashboard say when a CDI figure is not today\'s rate (the built-in one, or the last one fetched while the Banco Central is unreachable), and the "% of CDI" says which CDI it compares with.',
+        pt: 'Uma nova configuração do servidor, MARKET_RATES=off, desliga as consultas de CDI e IPCA no Banco Central, a única requisição que o Arcula faz para fora do seu servidor por padrão. A página de investimentos e o painel avisam quando um número do CDI não usa a taxa de hoje (a embutida, ou a última obtida enquanto o Banco Central está fora do ar), e o "% do CDI" diz com qual CDI compara.',
+      },
+      {
+        type: "improved",
+        en: "The Docker images turn off the Prisma and Next.js telemetry, so the database migration at each start and the web app send no usage data or update checks anywhere.",
+        pt: "As imagens Docker desligam a telemetria do Prisma e do Next.js, então a migração do banco a cada início e o app web não enviam dados de uso nem verificações de atualização para lugar nenhum.",
+      },
+    ],
+  },
+  {
     version: "0.3.1-beta.1",
     date: "2026-12-23",
     items: [

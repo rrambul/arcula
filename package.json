@@ -18,6 +18,7 @@
     "db:studio": "turbo run db:studio --filter=@arcula/database",
     "check:size": "node scripts/check-file-size.mjs",
     "check:layout": "node scripts/check-module-layout.mjs",
+    "check:telemetry": "node scripts/check-no-telemetry.mjs",
     "knip": "knip --include files,dependencies,devDependencies,unlisted,unresolved,binaries"
   },
   "devDependencies": {

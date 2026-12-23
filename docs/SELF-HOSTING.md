@@ -1,7 +1,9 @@
 # Self-hosting Arcula
 
 Arcula runs as four containers: Postgres, the API, the web app and Caddy, the only one reachable
-from outside. Everything stays on your server. Nothing is sent anywhere unless you turn it on (email, AI, off-site backups, Google Drive).
+from outside. Everything stays on your server. Nothing of yours is sent anywhere unless you turn it on (email, AI, off-site backups, Google Drive, error reports). One request is on by default and carries no data of yours: the API asks the Banco Central do Brasil for the public CDI and IPCA rates. `MARKET_RATES=off` stops it, and then the API and web containers make no request outside your server (see [Market rates](#market-rates-on-by-default)). There is no analytics, and the images turn off the telemetry and update checks of the tools inside them: the Prisma CLI, which migrates the database at every API start, and Next.js.
+
+What still reaches outside is not the app: Caddy asks Let's Encrypt for a certificate when it serves a domain over HTTPS, `docker compose pull` downloads the images from GitHub's registry, and building the images yourself downloads packages from npm and the app's font from Google Fonts.
 
 ## Requirements
 
@@ -236,6 +238,25 @@ OAuth client, since the project has none to share: create one in Google Cloud Co
 application", redirect URI `APP_URL/settings/google-drive/callback`, the Drive "file" scope), then
 set the four `GOOGLE_*` variables. Details: `docs/GOOGLE-DRIVE-SYNC.md`.
 
+## Market rates (on by default)
+
+The investments page projects your CDI-linked positions at today's CDI rate and compares your
+yearly return with the CDI and with inflation (IPCA). For that the API asks the Banco Central do
+Brasil's public API (`api.bcb.gov.br`) for the published rates, and keeps each answer for an hour
+(today's rate) or six hours (the history). A request names only the rate series and a date range:
+no account, amount or other data of yours.
+
+To make sure Arcula sends nothing out, turn it off:
+
+```bash
+MARKET_RATES=off
+```
+
+The API then makes no request. Projections use a built-in CDI rate, and the app says so where it
+shows the rate; the "% of CDI" figure compares with that built-in rate, and the comparison with
+inflation is left out. The value is `on` (the default) or `off`; anything else stops the API at
+start, so a typo never leaves the lookups on.
+
 ## Error reports (optional)
 
 Set `SENTRY_DSN` to a Sentry or self-hosted [GlitchTip](https://glitchtip.com) project to receive
@@ -243,4 +264,13 @@ API errors. Off by default.
 
 ## Settings reference
 
-Every variable is in `.env.example`, with a comment.
+Every variable is in `.env.example`, with a comment. The ones that make the server reach outside:
+
+| Variable | Default | Sends what, where |
+|---|---|---|
+| `MARKET_RATES` | `on` | Asks `api.bcb.gov.br` for the public CDI and IPCA rates; none of your data. `off` stops it |
+| `SMTP_URL` | off | Reset emails to your mail server |
+| `AI_PROVIDER` | off | What each AI feature needs, to the model you chose (stays on your network with a local one) |
+| `BACKUP_S3_*` | off | Backup snapshots (encrypted when `BACKUP_ENCRYPTION_KEY` is set) to your bucket |
+| `GOOGLE_*` | off | Each month's transactions, to your Google Drive |
+| `SENTRY_DSN` | off | API errors, to your Sentry or GlitchTip |

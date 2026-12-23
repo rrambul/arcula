@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
 import { apiClient } from "@/lib/api-client";
-import type { Investment } from "@arcula/shared-types";
+import type { CdiPercentBase, Investment } from "@arcula/shared-types";
 import type {
   CreateInvestmentInput,
   UpdateInvestmentInput,
@@ -38,6 +38,8 @@ export interface InvestmentSummary {
   plannedCdiYield: CdiYieldProjection;
   xirr: number | null;
   cdiPercent: number | null;
+  /** What `cdiPercent` was measured against; null when `cdiPercent` is. */
+  cdiPercentBase: CdiPercentBase | null;
   realReturn: number | null;
 }
 

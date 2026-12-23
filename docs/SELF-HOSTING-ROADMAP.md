@@ -44,7 +44,7 @@ Still open: knip for unused exports.
 | Users | More than one user per install | A household shares one server. Each user owns their own data. |
 | Auth | Built into the API (email + password) | No third-party service. One less container. |
 | Database | Plain Postgres 16, no RLS | Without Supabase there is no PostgREST. The API is the only database client, so RLS protects nothing. |
-| Outside services | Off by default | Nothing leaves the server until the admin turns it on. |
+| Outside services | Off by default | No user data leaves the server until the admin turns a service on. The one request on by default fetches the public CDI and IPCA rates (no user data); `MARKET_RATES=off` stops it, and the images keep the Prisma and Next.js telemetry off. |
 | Phones | PWA only. The fork deletes `apps/mobile` (decided 2026-11-23) | The server serves the app, so a phone needs no build, no store and no "server URL" field. One codebase to keep secure instead of two. |
 | Quality bar | Gold standard, checked by CI, done before the fork | Contributors copy the code they see. A rule that lives only in `CLAUDE.md` does not reach them; a CI check does. |
 
