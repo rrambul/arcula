@@ -13,7 +13,7 @@ describe("PrismaPasswordResetTokenRepository", () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUnique: jest.fn().mockResolvedValue({ userId: "user-1" }),
         deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
-        count: jest.fn().mockResolvedValue(1),
+        findFirst: jest.fn().mockResolvedValue({ userId: "user-1" }),
       },
       $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(db)),
     };
@@ -50,13 +50,14 @@ describe("PrismaPasswordResetTokenRepository", () => {
     await expect(repo.consume("h", now)).resolves.toBeNull();
   });
 
-  it("reports whether a token is unused and unexpired, without changing it", async () => {
-    await expect(repo.isUsable("h", now)).resolves.toBe(true);
-    expect(db.passwordResetToken.count).toHaveBeenCalledWith({
+  it("finds the user of an unused, unexpired token, without changing it", async () => {
+    await expect(repo.findUsableUserId("h", now)).resolves.toBe("user-1");
+    expect(db.passwordResetToken.findFirst).toHaveBeenCalledWith({
       where: { tokenHash: "h", usedAt: null, expiresAt: { gt: now } },
+      select: { userId: true },
     });
-    db.passwordResetToken.count.mockResolvedValue(0);
-    await expect(repo.isUsable("h", now)).resolves.toBe(false);
+    db.passwordResetToken.findFirst.mockResolvedValue(null);
+    await expect(repo.findUsableUserId("h", now)).resolves.toBeNull();
     expect(db.passwordResetToken.updateMany).not.toHaveBeenCalled();
   });
 

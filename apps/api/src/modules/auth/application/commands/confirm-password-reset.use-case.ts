@@ -35,28 +35,30 @@ export class ConfirmPasswordResetUseCase {
 
   async execute(input: ConfirmPasswordResetInput): Promise<void> {
     const tokenHash = hashToken(input.token);
-    // A bad link is refused before hashing (no argon2 run for a guess).
-    if (!(await this.resetTokens.isUsable(tokenHash, new Date()))) {
-      throw new BadRequestException("This reset link is not valid or has expired.");
-    }
+    // A bad link is refused before hashing (no argon2 run for a guess). Only
+    // a read: the link is spent below, once the user's sessions are locked.
+    const userId = await this.resetTokens.findUsableUserId(tokenHash, new Date());
+    if (!userId) throw new BadRequestException("This reset link is not valid or has expired.");
     const passwordHash = await this.hasher.hash(input.password);
-    const userId = await this.uow.run(async () => {
-      const now = new Date();
-      const userId = await this.resetTokens.consume(tokenHash, now);
-      if (!userId) {
-        throw new BadRequestException("This reset link is not valid or has expired.");
-      }
+    await this.uow.run(async () => {
       // Waits for every rotation in flight, so the tokens they store are
       // revoked too. Taken before the user's row is written, in the same
       // order as a revocation of one session.
       await this.refreshTokens.lockUserFamilies(userId);
+      // Read once the locks are held: a rotation that won a lock first has
+      // signed its access token by now, so the cut-off below ends that token
+      // too.
+      const now = new Date();
+      // Another request may have spent the link meanwhile.
+      if ((await this.resetTokens.consume(tokenHash, now)) !== userId) {
+        throw new BadRequestException("This reset link is not valid or has expired.");
+      }
       await this.users.updatePasswordHash(userId, passwordHash);
       await this.refreshTokens.revokeAllForUser(userId, now);
       // Any other link (an admin's, an older email) dies with this reset.
       await this.resetTokens.revokeAllForUser(userId, now);
       // Every access token already handed out stops working too.
       await this.users.invalidateAccessTokens(userId, now);
-      return userId;
     });
     this.activeUsers.forget(userId);
   }
