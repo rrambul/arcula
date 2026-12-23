@@ -213,6 +213,18 @@ describe("AllExceptionsFilter", () => {
     expect(mockResponse.setHeader).not.toHaveBeenCalled();
   });
 
+  it("answers 500 when the database refuses the connection for good (wrong credentials)", () => {
+    const exception = new Prisma.PrismaClientInitializationError(
+      "Authentication failed against database server",
+      "6",
+      "P1000",
+    );
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(500);
+    expect(mockResponse.setHeader).not.toHaveBeenCalled();
+  });
+
   it("includes timestamp in response", () => {
     filter.catch(new HttpException("Test", 400), mockHost);
 

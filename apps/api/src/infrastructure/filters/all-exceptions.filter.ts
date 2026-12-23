@@ -60,8 +60,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = exception.message;
     } else if (isTransientDatabaseError(exception)) {
       // The database was busy or out of reach (a transaction past its timeout
-      // on an overloaded server, a full pool): the request did nothing, and the
-      // same request a moment later usually works. 503 tells the client to retry.
+      // on an overloaded server, a full pool). What the request did is unknown,
+      // but the same request a moment later usually works and is safe to send
+      // again. 503 tells the client to retry.
       this.logger.error({ err: describeError(exception) }, "Database busy or unreachable");
       Sentry.captureException(exception);
       status = HttpStatus.SERVICE_UNAVAILABLE;
