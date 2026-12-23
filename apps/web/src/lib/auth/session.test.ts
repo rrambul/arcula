@@ -62,6 +62,7 @@ afterEach(() => {
   vi.useRealTimers();
   mockFetch.mockReset();
   restoreWebLocks();
+  vi.restoreAllMocks();
 });
 
 describe("setSession", () => {
@@ -90,10 +91,10 @@ describe("refreshSession", () => {
 
     await expect(refreshSession()).resolves.toEqual(session);
 
-    expect(mockFetch).toHaveBeenCalledWith("/api/auth/refresh", {
-      method: "POST",
-      credentials: "same-origin",
-    });
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/auth/refresh",
+      expect.objectContaining({ method: "POST", credentials: "same-origin" }),
+    );
     expect(getUser()).toEqual(session.user);
     await expect(getAccessToken()).resolves.toBe("fresh");
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -177,6 +178,7 @@ describe("refreshSession", () => {
   });
 
   it("throws an ApiError at once on a 4xx other than 401, keeps the session unknown and can retry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     mockFetch.mockResolvedValueOnce(
       jsonResponse({ message: "Slow down" }, 429, { "x-request-id": "req-1" }),
     );
@@ -188,8 +190,55 @@ describe("refreshSession", () => {
     expect(isSessionKnown()).toBe(false);
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
+    // After the cool-down.
+    vi.advanceTimersByTime(10_000);
     mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession()));
     await expect(refreshSession()).resolves.not.toBeNull();
+  });
+
+  it("gives up after 20 s without an answer, so the shared lock is let go", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+    // The browser's timeout signal, played on the fake clock.
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    mockFetch.mockImplementation(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          signal?.addEventListener("abort", () => reject(signal.reason as Error));
+        }),
+    );
+
+    const pending = refreshSession().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(lockRequest).toHaveBeenCalledTimes(1);
+    let settled = false;
+    void pending.then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(timeout).toHaveBeenCalledWith(20_000);
+    expect(mockFetch.mock.calls[0]![1]!.signal).toBe(timeout.mock.results[0]!.value);
+    // A 20-second wait is past the retry budget: no second request.
+    await expect(pending).resolves.toMatchObject({ name: "TimeoutError" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    // The lock is free: after the cool-down the next refresh goes out.
+    vi.advanceTimersByTime(10_000);
+    mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "later" })));
+    await expect(refreshSession()).resolves.toMatchObject({ accessToken: "later" });
+  });
+
+  it("still refreshes in a browser without AbortSignal.timeout", async () => {
+    vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: undefined });
+    mockFetch.mockResolvedValue(jsonResponse(makeAuthSession({ accessToken: "old-browser" })));
+
+    await expect(refreshSession()).resolves.toMatchObject({ accessToken: "old-browser" });
+    expect(mockFetch.mock.calls[0]![1]).not.toHaveProperty("signal");
   });
 });
 
@@ -202,7 +251,7 @@ describe("refreshSession on a busy or unreachable server", () => {
     jsonResponse({ message: "Refreshed by another request.", code: "REFRESH_RACE" }, 401);
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
   });
 
   /** Starts a refresh and plays every backoff wait to its end. */
@@ -239,6 +288,57 @@ describe("refreshSession on a busy or unreachable server", () => {
     expect(mockFetch).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(3_000);
     expect(mockFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("waits as long as the server's Retry-After when it asks for more than the backoff", async () => {
+    const busyFor = (seconds: string) =>
+      jsonResponse({ message: "The server is busy." }, 503, { "Retry-After": seconds });
+    mockFetch
+      .mockResolvedValueOnce(busyFor("2"))
+      .mockResolvedValueOnce(busyFor("2"))
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "patient" })));
+
+    const pending = refreshSession();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    // The second wait: 2 s from the server beats the 1.5 s backoff.
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(pending).resolves.toMatchObject({ accessToken: "patient" });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps its own backoff when the server's Retry-After is shorter", async () => {
+    mockFetch
+      .mockResolvedValueOnce(
+        jsonResponse({ message: "Lost a race.", code: "REFRESH_RACE" }, 401, {
+          "Retry-After": "0",
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(makeAuthSession()));
+
+    void refreshSession();
+    await vi.advanceTimersByTimeAsync(499);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops retrying once the next wait would end past the 7-second budget", async () => {
+    // 5 s, then 5 s more would start the third request 10 s in: past the
+    // server's grace for a token sent twice. It gives up after the second.
+    mockFetch.mockImplementation(() =>
+      Promise.resolve(jsonResponse({ message: "Busy" }, 503, { "Retry-After": "5" })),
+    );
+
+    const error = await refreshThroughRetries();
+
+    expect(error).toMatchObject({ statusCode: 503 });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it("retries a network error", async () => {
@@ -354,6 +454,91 @@ describe("refreshSession on a busy or unreachable server", () => {
     await expect(first).resolves.toMatchObject({ accessToken: "shared" });
     await expect(second).resolves.toMatchObject({ accessToken: "shared" });
     expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("refreshSession after a refresh gave up", () => {
+  const busy = () =>
+    jsonResponse({ message: "The server is busy." }, 503, { "x-request-id": "req-busy" });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+  });
+
+  /** Plays a whole refresh against a server that stays busy; returns its error. */
+  async function failedRefresh(): Promise<unknown> {
+    mockFetch.mockImplementation(() => Promise.resolve(busy()));
+    const pending = refreshSession().catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    const error = await pending;
+    mockFetch.mockClear();
+    return error;
+  }
+
+  it("gives every caller in the next 10 s the same failure, and sends nothing", async () => {
+    const error = await failedRefresh();
+    expect(error).toMatchObject({ statusCode: 503 });
+
+    // What React Query's retries and the API client's refresh-after-401 do.
+    const again = await Promise.all([
+      refreshSession().catch((e: unknown) => e),
+      refreshSession().catch((e: unknown) => e),
+      getAccessToken().catch((e: unknown) => e),
+    ]);
+    vi.advanceTimersByTime(9_999);
+    const late = await refreshSession().catch((e: unknown) => e);
+
+    expect(again).toEqual([error, error, error]);
+    expect(late).toBe(error);
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(lockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the server again once the cool-down is over", async () => {
+    await failedRefresh();
+    vi.advanceTimersByTime(10_000);
+    mockFetch.mockResolvedValue(jsonResponse(makeAuthSession({ accessToken: "recovered" })));
+
+    await expect(refreshSession()).resolves.toMatchObject({ accessToken: "recovered" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits out a longer Retry-After from the server, up to a minute", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ message: "Slow down" }, 429, { "Retry-After": "30" }),
+    );
+    await refreshSession().catch(() => undefined);
+
+    vi.advanceTimersByTime(29_999);
+    await expect(refreshSession()).rejects.toMatchObject({ statusCode: 429 });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession()));
+    await expect(refreshSession()).resolves.not.toBeNull();
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ message: "Slow down" }, 429, { "Retry-After": "3600" }),
+    );
+    await refreshSession().catch(() => undefined);
+    vi.advanceTimersByTime(60_000);
+    mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "capped" })));
+    await expect(refreshSession()).resolves.toMatchObject({ accessToken: "capped" });
+  });
+
+  it("forgets the failure when a session arrives another way (a sign-in)", async () => {
+    await failedRefresh();
+    setSession(makeAuthSession({ expiresIn: 0 }));
+    mockFetch.mockResolvedValue(jsonResponse(makeAuthSession({ accessToken: "fresh" })));
+
+    await expect(refreshSession()).resolves.toMatchObject({ accessToken: "fresh" });
+  });
+
+  it("starts no cool-down after a refresh that answered, even a sign-out", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ message: "Ended", code: "SIGNED_OUT" }, 401));
+    await expect(refreshSession()).resolves.toBeNull();
+    mockFetch.mockResolvedValueOnce(jsonResponse(makeAuthSession({ accessToken: "back" })));
+
+    await expect(refreshSession()).resolves.toMatchObject({ accessToken: "back" });
   });
 });
 

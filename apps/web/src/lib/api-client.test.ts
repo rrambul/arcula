@@ -163,6 +163,22 @@ describe("apiClient when the refresh meets a busy server", () => {
     expect(mockFetch.mock.calls.every(([url]) => url === "/api/auth/refresh")).toBe(true);
   });
 
+  it("fails the next request at once, with no new refresh, while the failed one cools down", async () => {
+    setSession(makeAuthSession({ accessToken: "old", expiresIn: 0 }));
+    mockFetch.mockImplementation(() => Promise.resolve(busy()));
+    const first = apiClient.get("/test").catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    await first;
+    mockFetch.mockClear();
+
+    // A React Query retry a second later: it must not start a new round of refreshes.
+    const second = await apiClient.get("/test").catch((e: unknown) => e);
+
+    expect(second).toMatchObject({ statusCode: 503 });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(getUser()).not.toBeNull();
+  });
+
   it("keeps the user signed in when the refresh after a 401 fails on the network", async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ message: "Unauthorized" }, 401))

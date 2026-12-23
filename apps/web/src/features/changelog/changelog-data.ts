@@ -55,6 +55,11 @@ export const CHANGELOG: ChangelogEntry[] = [
         en: "A slow or overloaded server no longer signs you out. When renewing your session fails because the server is busy, the app tries again a few seconds later and keeps you signed in.",
         pt: "Um servidor lento ou sobrecarregado não desconecta mais você. Quando a renovação da sessão falha porque o servidor está ocupado, o app tenta de novo alguns segundos depois e mantém você conectado.",
       },
+      {
+        type: "fixed",
+        en: "Signing a device out, changing your password or disabling an account now ends that session at once, even when the device was renewing its session at that moment.",
+        pt: "Desconectar um dispositivo, trocar a senha ou desativar uma conta agora encerra essa sessão na hora, mesmo quando o dispositivo estava renovando a sessão naquele momento.",
+      },
     ],
   },
   {
