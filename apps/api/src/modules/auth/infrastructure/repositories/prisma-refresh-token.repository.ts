@@ -52,7 +52,11 @@ export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
   }
 
   async lockFamily(familyId: string): Promise<void> {
-    await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${familyId}))`;
+    // The key hashes the text, but a UUID has two spellings: an uppercase id
+    // from a URL would take another lock than the lowercase one Postgres
+    // returns, and wait on nothing.
+    const key = familyId.toLowerCase();
+    await this.uow.client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
   }
 
   async lockUserFamilies(userId: string, exceptFamilyId?: string): Promise<void> {

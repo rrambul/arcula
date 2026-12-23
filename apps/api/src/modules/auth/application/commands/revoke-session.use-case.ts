@@ -24,12 +24,15 @@ export class RevokeSessionUseCase {
   ) {}
 
   async execute(userId: string, sessionId: string): Promise<void> {
+    // The URL may spell the UUID in upper case: use the spelling the database
+    // returns, the one every rotation locks.
+    const familyId = sessionId.toLowerCase();
     await this.uow.run(async () => {
       // A session is one family. Its lock waits for a rotation in flight, so
       // the token that rotation stores is revoked too, not left alive.
-      await this.refreshTokens.lockFamily(sessionId);
+      await this.refreshTokens.lockFamily(familyId);
       const now = new Date();
-      if (!(await this.refreshTokens.revokeUserFamily(userId, sessionId, now))) {
+      if (!(await this.refreshTokens.revokeUserFamily(userId, familyId, now))) {
         throw new NotFoundException("Session not found");
       }
       // An access token carries no session id, so all of them go: the device

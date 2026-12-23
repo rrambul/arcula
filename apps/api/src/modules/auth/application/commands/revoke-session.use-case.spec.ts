@@ -73,6 +73,15 @@ describe("RevokeSessionUseCase", () => {
     );
   });
 
+  it("locks and revokes the lowercase id when the URL spells it in upper case", async () => {
+    // Rotations lock the id as Postgres returns it (lowercase); the advisory
+    // key hashes the text, so another spelling would take another lock.
+    await useCase.execute("user-1", "6F9619FF-8B86-D011-B42D-00C04FC964FF");
+    const id = "6f9619ff-8b86-d011-b42d-00c04fc964ff";
+    expect(refreshTokens.lockFamily).toHaveBeenCalledWith(id);
+    expect(refreshTokens.revokeUserFamily).toHaveBeenCalledWith("user-1", id, expect.any(Date));
+  });
+
   it("answers 404 when the user has no such active session, and touches no token", async () => {
     refreshTokens.revokeUserFamily.mockResolvedValue(false);
     await expect(useCase.execute("user-1", "fam-x")).rejects.toThrow(NotFoundException);

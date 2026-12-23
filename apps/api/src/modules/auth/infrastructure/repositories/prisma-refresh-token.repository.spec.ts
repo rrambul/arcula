@@ -92,6 +92,12 @@ describe("PrismaRefreshTokenRepository", () => {
     expect(familyId).toBe("fam-1");
   });
 
+  it("takes the same lock for any spelling of the id", async () => {
+    // hashtext() hashes the text: an uppercase UUID would get another key.
+    await repo.lockFamily("6F9619FF-8B86-D011-B42D-00C04FC964FF");
+    expect(db.$executeRaw.mock.calls[0][1]).toBe("6f9619ff-8b86-d011-b42d-00c04fc964ff");
+  });
+
   it("locks each of the user's live sessions, in the order of their ids", async () => {
     db.refreshToken.findMany.mockResolvedValue([{ familyId: "fam-a" }, { familyId: "fam-b" }]);
 

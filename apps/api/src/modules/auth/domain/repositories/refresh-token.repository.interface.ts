@@ -32,6 +32,7 @@ export interface IRefreshTokenRepository {
   /**
    * Holds a lock on one session family until the open unit of work ends, so a
    * rotation and a sign-out of the same session happen one after the other.
+   * Any spelling of the UUID takes the same lock (upper and lower case).
    */
   lockFamily(familyId: string): Promise<void>;
   /**
