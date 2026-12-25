@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.4.2-beta.1",
+    date: "2026-12-25",
+    items: [
+      {
+        type: "fixed",
+        en: "Negative percentages on the investments page now use the same minus sign as the amounts next to them.",
+        pt: "As porcentagens negativas na página de investimentos agora usam o mesmo sinal de menos que os valores ao lado.",
+      },
+    ],
+  },
+  {
     version: "0.4.1-beta.1",
     date: "2026-12-23",
     items: [

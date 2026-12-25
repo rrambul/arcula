@@ -181,7 +181,7 @@ describe("round2 / round4", () => {
 describe("signedPercent", () => {
   it("renders a decimal as a signed percentage to one place", () => {
     expect(signedPercent(0.1234)).toBe("+12.3%");
-    expect(signedPercent(-0.1234)).toBe("-12.3%");
+    expect(signedPercent(-0.1234)).toBe("−12.3%");
     expect(signedPercent(0)).toBe("+0.0%");
   });
 });

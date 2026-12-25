@@ -20,6 +20,7 @@ export {
   round2,
   round4,
   signedPercent,
+  withMinusSign,
 } from "./format";
 
 export {

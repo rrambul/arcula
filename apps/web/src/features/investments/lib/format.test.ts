@@ -26,7 +26,7 @@ describe("formatSignedPercent", () => {
   it("uses the locale's decimal separator and a sign", () => {
     expect(formatSignedPercent(0.121, "pt-BR")).toBe("+12,1%");
     expect(formatSignedPercent(0.121, "en")).toBe("+12.1%");
-    expect(formatSignedPercent(-0.046, "pt-BR")).toMatch(/^[-−]4,6%$/);
+    expect(formatSignedPercent(-0.046, "pt-BR")).toBe("−4,6%");
   });
 
   it("prints zero without a sign", () => {
