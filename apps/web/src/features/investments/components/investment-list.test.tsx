@@ -345,7 +345,7 @@ describe("InvestmentList", () => {
     const losses = screen.getAllByText(/\u2212R\$1000\.00/);
     expect(losses.length).toBeGreaterThan(0);
     expect(losses[0]!.closest(".text-negative")).not.toBeNull();
-    expect(screen.getAllByText(/-10%/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/−10%/).length).toBeGreaterThan(0);
   });
 
   it("hides the total return card when no position is marked", () => {

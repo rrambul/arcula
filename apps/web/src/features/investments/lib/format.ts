@@ -1,18 +1,22 @@
 import { BenchmarkType } from "@arcula/shared-types";
+import { withMinusSign } from "@arcula/shared-utils";
 
 /**
  * Numbers on the investments page in the UI's language: "+12,1%" in Portuguese
- * and "+12.1%" in English. The shared `signedPercent` always prints a dot (the
- * mobile app uses it), so the web formats its own.
+ * and "+12.1%" in English. The shared `signedPercent` always prints a dot,
+ * so the web formats its own.
  */
 
 /** A ratio as a percent with its sign, "+11,7%" / "−4,6%"; zero has none. */
 export function formatSignedPercent(ratio: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    style: "percent",
-    signDisplay: "exceptZero",
-    maximumFractionDigits: 1,
-  }).format(ratio);
+  return withMinusSign(
+    new Intl.NumberFormat(locale, {
+      style: "percent",
+      signDisplay: "exceptZero",
+      maximumFractionDigits: 1,
+    }),
+    ratio,
+  );
 }
 
 /** A ratio as a percent without a sign, "81%" / "0,7%". */

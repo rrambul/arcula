@@ -34,7 +34,7 @@ export function localeForCurrency(currency: string): string {
 export const MINUS_SIGN = "\u2212";
 
 /** Formats with `format`, writing a negative's sign as U+2212 instead of Intl's hyphen-minus. */
-function withMinusSign(format: Intl.NumberFormat, amount: number): string {
+export function withMinusSign(format: Intl.NumberFormat, amount: number): string {
   return format
     .formatToParts(amount)
     .map((part) => (part.type === "minusSign" ? MINUS_SIGN : part.value))
@@ -116,7 +116,7 @@ export function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
 
-/** "+12.3%" / "-12.3%" — signed percentage from a decimal, to one place. */
+/** "+12.3%" / "−12.3%" — signed percentage from a decimal, to one place, with U+2212. */
 export function signedPercent(percent: number): string {
-  return `${percent >= 0 ? "+" : ""}${(percent * 100).toFixed(1)}%`;
+  return `${percent >= 0 ? "+" : MINUS_SIGN}${Math.abs(percent * 100).toFixed(1)}%`;
 }
