@@ -23,6 +23,18 @@ describe("dialog and sheet close buttons", () => {
     );
     expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    // 24px target (44px under touch) centred where the 16px icon already sat:
+    // right/top shrink by half the growth so the icon does not move.
+    expect(screen.getByRole("button", { name: "Fechar" })).toHaveClass(
+      "size-6",
+      "right-3",
+      "top-3",
+      "pointer-coarse:size-11",
+      "pointer-coarse:right-0.5",
+      "pointer-coarse:top-0.5",
+      "pointer-coarse:focus-visible:ring-inset",
+      "pointer-coarse:focus-visible:ring-offset-0",
+    );
   });
 
   it("names the sheet's close button in the user's language", () => {
@@ -34,6 +46,15 @@ describe("dialog and sheet close buttons", () => {
         </SheetContent>
       </Sheet>,
     );
-    expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fechar" })).toHaveClass(
+      "size-6",
+      "right-3",
+      "top-3",
+      "pointer-coarse:size-11",
+      "pointer-coarse:right-0.5",
+      "pointer-coarse:top-0.5",
+      "pointer-coarse:focus-visible:ring-inset",
+      "pointer-coarse:focus-visible:ring-offset-0",
+    );
   });
 });
