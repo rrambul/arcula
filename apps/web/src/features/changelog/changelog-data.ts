@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.0-beta.1",
+    date: "2026-12-29",
+    items: [
+      {
+        type: "improved",
+        en: "The help on every page is about half as long: one line on what the page is for, a few short steps, and only the tips and questions that matter most.",
+        pt: "A ajuda de cada página ficou com cerca de metade do tamanho: uma linha sobre para que serve a página, poucos passos curtos e só as dicas e perguntas mais importantes.",
+      },
+    ],
+  },
+  {
     version: "0.5.3-beta.1",
     date: "2026-12-28",
     items: [
