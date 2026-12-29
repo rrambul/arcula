@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.1-beta.1",
+    date: "2026-12-29",
+    items: [
+      {
+        type: "fixed",
+        en: "Restoring a backup works again when categories belong to a budget or transactions are linked to an investment. Before, the restore stopped with an error and loaded nothing. The backups themselves were complete, so older ones restore too.",
+        pt: "Restaurar um backup volta a funcionar quando há categorias dentro de um orçamento ou transações ligadas a um investimento. Antes, a restauração parava com um erro e não carregava nada. Os backups em si estavam completos, então os antigos também podem ser restaurados.",
+      },
+    ],
+  },
+  {
     version: "0.8.0-beta.1",
     date: "2026-12-29",
     items: [

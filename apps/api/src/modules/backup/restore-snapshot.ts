@@ -11,20 +11,25 @@ import {
  * command only handles argv, files and the database connection.
  */
 
-/** Insert order respects FK dependencies (parents before children). */
+/**
+ * Insert order respects FK dependencies (parents before children). The spec
+ * checks it against every relation in the Prisma schema.
+ */
 export const RESTORE_ORDER: readonly BackupTable[] = [
   "users",
   "instanceSettings",
   "profiles",
+  // Before categories, funds and investments: each can point at its budget.
+  "budgetGroups",
   "categories",
   "creditCards",
-  "budgetGroups",
   "funds",
   "budgetGroupMonthlyTargets",
   "installmentPurchases",
-  "transactions",
   "investments",
   "investmentMovements",
+  // After investments, movements and funds: a linked transaction references the row that wrote it.
+  "transactions",
   "purchaseLists",
   "purchaseListItems",
   // After purchaseLists: a planned list's entry references it (purchase_list_id).
@@ -87,8 +92,11 @@ export function parseSnapshot(
   return JSON.parse(json) as Snapshot;
 }
 
-/** Investments self-reference via parentId — parents (parentId null) must insert first. */
-export function sortInvestmentsParentsFirst<T extends { parentId?: unknown }>(rows: T[]): T[] {
+/** Tables that reference themselves via parentId (a contribution points at its investment or goal). */
+const SELF_REFERENCING: ReadonlySet<BackupTable> = new Set<BackupTable>(["investments", "funds"]);
+
+/** Parents (parentId null) must insert first. */
+export function sortParentsFirst<T extends { parentId?: unknown }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => Number(a.parentId != null) - Number(b.parentId != null));
 }
 
@@ -112,8 +120,8 @@ export async function restore(
   const counts = {} as Record<BackupTable, { inserted: number; total: number }>;
   for (const table of RESTORE_ORDER) {
     let rows = snapshot.tables[table] ?? [];
-    if (table === "investments") {
-      rows = sortInvestmentsParentsFirst(rows);
+    if (SELF_REFERENCING.has(table)) {
+      rows = sortParentsFirst(rows);
     }
     if (rows.length === 0) {
       counts[table] = { inserted: 0, total: 0 };

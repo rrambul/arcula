@@ -58,12 +58,13 @@ Without the variable, snapshots are plain `*.json.gz` — and they hold every ac
 ```bash
 # with the same BACKUP_ENCRYPTION_KEY in .env as the install that wrote the snapshot
 docker compose cp ./arcula-<stamp>.json.gz.enc api:/backups/
+docker compose exec -u root api chown appuser /backups/arcula-<stamp>.json.gz.enc   # the copy arrives as root's, mode 0600
 docker compose exec api node dist/cli/restore-backup.js /backups/arcula-<stamp>.json.gz.enc
 ```
 
 The command detects `.enc` by extension, decrypts with `BACKUP_ENCRYPTION_KEY`, gunzips, then inserts the tables in foreign-key order (`RESTORE_ORDER`) with `createMany({ skipDuplicates: true })`. All of it runs in one database transaction under the same advisory lock as first-run setup, so a setup can't slip in between the "no accounts" check and the restored users, and a failed restore leaves the install empty instead of half-filled. Everyone then signs in with their old password; sessions do not survive a restore. A table added to `BACKUP_TABLES` must also go in `RESTORE_ORDER` and `DELEGATE` — `restore-snapshot.ts` checks itself against the list.
 
-`apps/api/test/integration/backup-restore.int-spec.ts` proves the round trip on Postgres: every login and row comes back on an empty install, a restore into an install with accounts is refused, an encrypted snapshot needs its key, and the CLI writes a snapshot or says that no target is set.
+`apps/api/test/integration/backup-restore.int-spec.ts` proves the round trip on Postgres: every login and row comes back on an empty install, rows that point at each other included (a category at its budget, a transaction at its investment), a restore into an install with accounts is refused, an encrypted snapshot needs its key, and the CLI writes a snapshot or says that no target is set.
 
 ## Testing restores (do this!)
 
@@ -74,6 +75,7 @@ mkdir restore-test && cd restore-test
 cp ../compose.yml ../.env .          # same BACKUP_ENCRYPTION_KEY
 docker compose -p arcula-restore-test up -d postgres api
 docker compose -p arcula-restore-test cp ../arcula-<stamp>.json.gz.enc api:/backups/
+docker compose -p arcula-restore-test exec -u root api chown appuser /backups/arcula-<stamp>.json.gz.enc
 docker compose -p arcula-restore-test exec api node dist/cli/restore-backup.js /backups/arcula-<stamp>.json.gz.enc
 docker compose -p arcula-restore-test down -v
 ```

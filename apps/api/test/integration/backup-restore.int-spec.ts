@@ -74,6 +74,95 @@ describe("backup and restore on Postgres", () => {
     expect(Number(tx.amount)).toBe(123.45);
   });
 
+  it("brings back rows that point at each other: budgets, goals, investments, lists", async () => {
+    const userId = await createUser();
+    const group = await prisma.budgetGroup.create({
+      data: { userId, name: "Casa", monthlyTarget: 500 },
+    });
+    const categoryId = await createCategory(userId);
+    await prisma.category.update({
+      where: { id: categoryId },
+      data: { budgetGroupId: group.id },
+    });
+    const fund = await prisma.fund.create({
+      data: { userId, name: "Viagem", amount: 100, date: new Date("2026-11-01"), categoryId },
+    });
+    const deposit = await prisma.fund.create({
+      data: {
+        userId,
+        name: "Viagem",
+        amount: 50,
+        date: new Date("2026-11-02"),
+        parentId: fund.id,
+      },
+    });
+    const investment = await prisma.investment.create({
+      data: {
+        userId,
+        name: "CDB",
+        type: "FIXED_INCOME",
+        amount: 1000,
+        date: new Date("2026-11-03"),
+        budgetGroupId: group.id,
+      },
+    });
+    const movement = await prisma.investmentMovement.create({
+      data: {
+        userId,
+        investmentId: investment.id,
+        type: "APORTE",
+        amount: 200,
+        date: new Date("2026-11-04"),
+      },
+    });
+    const row = {
+      userId,
+      categoryId,
+      amount: 10,
+      date: new Date("2026-11-05"),
+      type: "EXPENSE" as const,
+      status: "PAID" as const,
+    };
+    const opening = await prisma.transaction.create({
+      data: { ...row, title: "CDB", investmentId: investment.id },
+    });
+    await prisma.transaction.create({
+      data: { ...row, title: "Aporte", investmentMovementId: movement.id },
+    });
+    await prisma.transaction.create({
+      data: { ...row, title: "Viagem", fundContributionId: deposit.id },
+    });
+    const list = await prisma.purchaseList.create({ data: { userId, name: "Cozinha" } });
+    await prisma.purchaseWishlistItem.create({
+      data: {
+        userId,
+        title: "Cozinha",
+        price: 10,
+        plannedDate: new Date("2026-12-01"),
+        purchaseListId: list.id,
+        transactionId: opening.id,
+      },
+    });
+    const everything = async () => ({
+      groups: await prisma.budgetGroup.findMany(),
+      categories: await prisma.category.findMany(),
+      funds: await prisma.fund.findMany({ orderBy: { date: "asc" } }),
+      investments: await prisma.investment.findMany(),
+      movements: await prisma.investmentMovement.findMany(),
+      transactions: await prisma.transaction.findMany({ orderBy: { title: "asc" } }),
+      wishlist: await prisma.purchaseWishlistItem.findMany(),
+    });
+    const before = await everything();
+
+    const config = { get: (k: string) => ({ BACKUP_DIR: dir })[k] };
+    await new BackupService(config as any, prisma as unknown as PrismaService).createSnapshot();
+    const [file] = await readdir(dir);
+    await resetDatabase();
+
+    expect(await restoreBackup(join(dir, file!), quiet, freshClient())).toBe(0);
+    expect(await everything()).toEqual(before);
+  });
+
   it("refuses to restore into an install that already has accounts", async () => {
     await createUser();
     const config = { get: (k: string) => ({ BACKUP_DIR: dir })[k] };

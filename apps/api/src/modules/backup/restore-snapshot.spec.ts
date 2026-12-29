@@ -1,11 +1,12 @@
 import { randomBytes } from "crypto";
 import { gzipSync } from "zlib";
+import { Prisma } from "@arcula/database";
 import {
   DELEGATE,
   RESTORE_ORDER,
   parseSnapshot,
   restore,
-  sortInvestmentsParentsFirst,
+  sortParentsFirst,
   type RestorePrisma,
   type Snapshot,
 } from "./restore-snapshot";
@@ -84,22 +85,30 @@ describe("restore-snapshot", () => {
       expect(Object.keys(DELEGATE).sort()).toEqual([...RESTORE_ORDER].sort());
     });
 
-    it("orders parents before children (FK dependencies)", () => {
-      const pos = (t: string) => RESTORE_ORDER.indexOf(t as (typeof RESTORE_ORDER)[number]);
-      // children after the tables they reference
-      expect(pos("categories")).toBeGreaterThan(pos("profiles"));
-      expect(pos("budgetGroupMonthlyTargets")).toBeGreaterThan(pos("budgetGroups"));
-      expect(pos("transactions")).toBeGreaterThan(pos("categories"));
-      expect(pos("transactions")).toBeGreaterThan(pos("creditCards"));
-      expect(pos("transactions")).toBeGreaterThan(pos("funds"));
-      expect(pos("transactions")).toBeGreaterThan(pos("installmentPurchases"));
-      expect(pos("investmentMovements")).toBeGreaterThan(pos("investments"));
-      expect(pos("purchaseWishlistItems")).toBeGreaterThan(pos("funds"));
-      expect(pos("purchaseWishlistItems")).toBeGreaterThan(pos("purchaseLists"));
-      expect(pos("purchaseListItems")).toBeGreaterThan(pos("purchaseLists"));
-      expect(pos("chatThreads")).toBeGreaterThan(pos("profiles"));
-      expect(pos("chatMessages")).toBeGreaterThan(pos("chatThreads"));
-      expect(pos("assistantMemories")).toBeGreaterThan(pos("chatThreads"));
+    it("inserts every table after the tables it references in the Prisma schema", () => {
+      const tableOf = new Map(
+        RESTORE_ORDER.map((table) => [DELEGATE[table].toLowerCase(), table] as const),
+      );
+      const wrong: string[] = [];
+      let checked = 0;
+      for (const model of Prisma.dmmf.datamodel.models) {
+        const child = tableOf.get(model.name.toLowerCase());
+        if (!child) continue;
+        for (const field of model.fields) {
+          if (!field.relationFromFields?.length || field.type === model.name) continue;
+          const parent = tableOf.get(field.type.toLowerCase());
+          if (!parent) {
+            wrong.push(`${child} references ${field.type}, which is not in the snapshot`);
+            continue;
+          }
+          checked += 1;
+          if (RESTORE_ORDER.indexOf(child) < RESTORE_ORDER.indexOf(parent)) {
+            wrong.push(`${child} is inserted before ${parent}`);
+          }
+        }
+      }
+      expect(wrong).toEqual([]);
+      expect(checked).toBeGreaterThan(20);
     });
 
     it("never includes the transient proposed_actions queue", () => {
@@ -108,7 +117,7 @@ describe("restore-snapshot", () => {
     });
   });
 
-  describe("sortInvestmentsParentsFirst", () => {
+  describe("sortParentsFirst", () => {
     it("moves rows with parentId after rows without one", () => {
       const rows = [
         { id: "child-1", parentId: "root-1" },
@@ -116,7 +125,7 @@ describe("restore-snapshot", () => {
         { id: "child-2", parentId: "root-2" },
         { id: "root-2", parentId: null },
       ];
-      const sorted = sortInvestmentsParentsFirst(rows);
+      const sorted = sortParentsFirst(rows);
       expect(sorted.map((r) => r.id)).toEqual(["root-1", "root-2", "child-1", "child-2"]);
       // input untouched
       expect(rows[0]!.id).toBe("child-1");
@@ -156,17 +165,20 @@ describe("restore-snapshot", () => {
       expect(log).toHaveBeenCalledWith("- profiles: 0");
     });
 
-    it("inserts investment parents before children", async () => {
+    it.each([
+      ["investments", "investment"],
+      ["funds", "fund"],
+    ])("inserts parents before children in %s", async (table, delegate) => {
       const { prisma, raw } = makePrisma();
       const snapshot = emptySnapshot();
-      snapshot.tables.investments = [
+      snapshot.tables[table] = [
         { id: "child", parentId: "root" },
         { id: "root", parentId: null },
       ];
 
       await restore(prisma, snapshot, jest.fn());
 
-      const { data } = raw.investment!.createMany.mock.calls[0]![0] as { data: { id: string }[] };
+      const { data } = raw[delegate]!.createMany.mock.calls[0]![0] as { data: { id: string }[] };
       expect(data.map((r) => r.id)).toEqual(["root", "child"]);
     });
 
