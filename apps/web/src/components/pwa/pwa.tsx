@@ -2,13 +2,13 @@
 
 import { useServiceWorker } from "@/lib/pwa/use-service-worker";
 import { InstallBanner } from "./install-banner";
-import { IosInstallHint } from "./ios-install-hint";
+import { InstallStepsHint } from "./install-steps-hint";
 import { OfflineBanner } from "./offline-banner";
 import { UpdatePrompt } from "./update-prompt";
 
 /**
  * The app's PWA layer: registers the service worker, offers a waiting update,
- * shows how to install (the browser prompt, or iOS's manual steps) and says
+ * shows how to install (the browser prompt, or the manual steps where there is none) and says
  * when the screen shows offline data. One notice at a time: an update first.
  */
 export function Pwa() {
@@ -21,7 +21,7 @@ export function Pwa() {
       ) : (
         <>
           <InstallBanner />
-          <IosInstallHint />
+          <InstallStepsHint />
         </>
       )}
     </>

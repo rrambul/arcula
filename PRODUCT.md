@@ -40,7 +40,7 @@ spreadsheet with Arcula and keeps using it every month, with no data leaving the
 ## Operating Context
 
 - Install: Docker Compose on the user's own machine; HTTPS through the bundled Caddy or their own
-  proxy; phones install the PWA from the browser (Android Chrome, iPhone Safari), no app store.
+  proxy; phones install the PWA from the browser (Android and iPhone), no app store.
 - Monthly ritual: pay the card bill, check what is left to spend, plan next month's parcelas and
   wishlist, review goals and investments.
 - Evaluation: a self-hoster reads the README or landing page, checks privacy claims and the

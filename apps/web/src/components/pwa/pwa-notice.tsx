@@ -5,7 +5,7 @@ import { IconX as X } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/ui/logo";
 
-/** The floating card the PWA notices share: install, iOS steps, new version. */
+/** The floating card the PWA notices share: install, manual install steps, new version. */
 export function PwaNotice({
   title,
   description,

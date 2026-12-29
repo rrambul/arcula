@@ -3,10 +3,11 @@ import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { UpdatePrompt } from "./update-prompt";
 import { OfflineBanner } from "./offline-banner";
-import { IosInstallHint } from "./ios-install-hint";
+import { InstallStepsHint } from "./install-steps-hint";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const ANDROID_FIREFOX = "Mozilla/5.0 (Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -44,34 +45,42 @@ describe("OfflineBanner", () => {
   });
 });
 
-describe("IosInstallHint", () => {
-  function onIphone(standalone = false) {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE);
+describe("InstallStepsHint", () => {
+  function onPhone(userAgent: string, standalone = false) {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
     vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(5);
     vi.spyOn(window, "matchMedia").mockReturnValue({ matches: standalone } as MediaQueryList);
   }
 
-  it("tells Safari users on iOS how to install, until dismissed", async () => {
+  it.each([
+    ["an iPhone", IPHONE, "Tap Share, then Add to Home Screen."],
+    [
+      "Firefox on Android",
+      ANDROID_FIREFOX,
+      "Open the browser menu, then tap Install or Add to Home screen.",
+    ],
+  ])("says how to install on %s, until dismissed", async (_name, userAgent, steps) => {
     const user = userEvent.setup();
-    onIphone();
-    const { unmount } = render(<IosInstallHint />);
-    expect(screen.getByText("Tap Share, then Add to Home Screen.")).toBeInTheDocument();
+    onPhone(userAgent);
+    const { unmount } = render(<InstallStepsHint />);
+    expect(screen.getByText("Install Arcula")).toBeInTheDocument();
+    expect(screen.getByText(steps)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /dismiss/i }));
-    expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument();
+    expect(screen.queryByText(steps)).not.toBeInTheDocument();
     unmount();
 
-    render(<IosInstallHint />);
-    expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument();
+    render(<InstallStepsHint />);
+    expect(screen.queryByText(steps)).not.toBeInTheDocument();
   });
 
   it("stays hidden in the installed app and on other platforms", () => {
-    onIphone(true);
-    const { unmount } = render(<IosInstallHint />);
-    expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument();
+    onPhone(IPHONE, true);
+    const { unmount } = render(<InstallStepsHint />);
+    expect(screen.queryByText("Install Arcula")).not.toBeInTheDocument();
     unmount();
 
     vi.restoreAllMocks();
-    render(<IosInstallHint />);
-    expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument();
+    render(<InstallStepsHint />);
+    expect(screen.queryByText("Install Arcula")).not.toBeInTheDocument();
   });
 });
