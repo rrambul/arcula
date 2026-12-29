@@ -8,6 +8,10 @@ unless the admin turns them on. A change that keeps it that way is easy to merge
 - For anything bigger than a bug fix, open an issue first and describe the problem. It saves you
   work on something that would not be merged.
 - Read `docs/ARCHITECTURE.md`. The rules there are checked by CI, not by reviewers.
+- New here? Pick an issue labelled
+  [`good first issue`](https://github.com/rrambul/arcula/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+  or look at the [project board](https://github.com/users/rrambul/projects/2). Comment on the
+  issue so nobody else takes it.
 
 ## Set up
 
@@ -24,6 +28,13 @@ pnpm dev                        # web on :3000, API on :3001
 ```
 
 Open http://localhost:3000: the first visit creates the admin account.
+
+Build the shared packages before you run the web or API tests or `tsc` on their own. If you
+don't, they fail with "cannot find module '@arcula/shared-types'":
+
+```bash
+pnpm --filter "./packages/*" build
+```
 
 ## Checks
 
@@ -49,6 +60,25 @@ The coverage gates only go up. A new API route that takes an id needs a case in
 - Every string the user sees goes through next-intl, in both `messages/en.json` and
   `messages/pt-BR.json`.
 - Say what you tested and how.
+- **Version conflicts are normal.** Every user-facing PR edits the same version line and
+  changelog, so a PR that merges before yours causes a conflict. You don't need to fix it: the
+  maintainer rebases your branch and sets the version with `nextVersion()` at merge time. You
+  stay the commit author.
+- **Answer review comments on the same branch.** Push the fixes to it. Don't close the PR to
+  open a new one: the review history is lost.
+
+## UI rules reviewers check
+
+- Keyboard focus: `focus-visible:outline-hidden` with the shared ring
+  (`focus-visible:ring-2 focus-visible:ring-ring`). Not `outline-none`: it hides focus in
+  Windows High Contrast.
+- Tap targets: at least 24 × 24 px, and 44 × 44 px on touch screens (`pointer-coarse:size-11`).
+  Make sure a parent with `overflow` doesn't cut off the focus ring.
+- Colours: use the tokens (`bg-positive`, `text-negative`, `bg-warning`, `text-muted-foreground`
+  …), never raw Tailwind colours such as `emerald-600`. Normal expenses use the text colour with
+  a "−"; red is only for over budget, overdue and real losses. See `docs/BRAND.md`.
+- Negative numbers use the typographic minus "−", not "-". Use `withMinusSign` from
+  `@arcula/shared-utils`.
 
 ## Security issues
 
