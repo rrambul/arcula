@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.2-beta.1",
+    date: "2026-12-29",
+    items: [
+      {
+        type: "fixed",
+        en: "The message that shows how to install Arcula on your phone now also appears in Chrome, Edge and Firefox on iPhone and iPad, and in Firefox on Android.",
+        pt: "A mensagem que mostra como instalar o Arcula no celular agora também aparece no Chrome, no Edge e no Firefox do iPhone e do iPad, e no Firefox do Android.",
+      },
+    ],
+  },
+  {
     version: "0.8.1-beta.1",
     date: "2026-12-29",
     items: [

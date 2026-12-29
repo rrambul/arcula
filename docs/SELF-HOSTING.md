@@ -56,6 +56,9 @@ Use HTTPS for anything but a quick test. Without it the sign-in cookie is not pr
 network, and phones refuse to install the app (browsers allow service workers and installing only
 on secure origins).
 
+Once `APP_URL` starts with `https://`, use only that address, on computers too: the sign-in cookie
+is no longer accepted over plain `http://`.
+
 Caddy always runs in front of Arcula (it is the only container with ports). It also writes each
 visitor's real address into the request, replacing any a client made up, so the per-address limits
 on password guessing hold. Pick one:
@@ -73,15 +76,32 @@ and restart (`docker compose up -d`). Caddy gets and renews a Let's Encrypt cert
 
 ### B. Tailscale (no open ports, nothing public)
 
-Install Tailscale on the server and on each phone. Turn on HTTPS certificates in the Tailscale admin
-console, set `HTTP_PORT=8080` in `.env` so Caddy listens on 8080, then serve it on the server's
-tailnet name:
+[Tailscale](https://tailscale.com) is a private network between your own devices, so a phone reaches
+Arcula from anywhere and nobody else can.
 
-```bash
-tailscale serve --bg 8080
-```
+1. Install Tailscale on the server and sign in. On Linux, run the `tailscale` commands below with
+   `sudo`.
+2. Give the server a name, such as `arcula`: `tailscale set --hostname=arcula`. Do this before the
+   next step: the name is part of the address you will open, and certificate names are public, so
+   don't leave a person's name in it.
+3. In the Tailscale admin console, under **DNS**, turn on **MagicDNS** and **HTTPS Certificates**.
+4. In `.env`, set the port Caddy listens on and the new address, then restart
+   (`docker compose up -d`):
 
-Set `APP_URL=https://<machine>.<tailnet>.ts.net`. Only devices on your tailnet can reach Arcula.
+   ```bash
+   HTTP_PORT=8080
+   APP_URL=https://arcula.<tailnet>.ts.net
+   ```
+
+5. Share it with your devices. The first time, the command prints a link to turn Serve on:
+
+   ```bash
+   tailscale serve --bg 8080
+   ```
+
+   Use `serve`, never `funnel`: `funnel` opens Arcula to the whole internet.
+6. Install the Tailscale app on each phone, sign in to the same account (or one you invited to your
+   tailnet) and turn it on. Then open `APP_URL` on the phone.
 
 ### C. Your own reverse proxy or a local CA
 
@@ -94,15 +114,20 @@ trusts its root certificate.
 
 ## Phones
 
-Arcula is a web app you install, with no app store:
+Arcula is a web app you install, with no app store. Set up HTTPS first: the icon keeps the address
+you installed it from.
 
-- **Android (Chrome):** open the app, then **Install** on the banner, or ⋮ > **Install app**.
+- **Android:** in Chrome, Edge or Samsung Internet, tap **Install** on the banner, or ⋮ >
+  **Install app**. In Firefox, open the menu and tap **Install** or **Add to Home screen**.
   Long-press the icon for **Add transaction**.
-- **iPhone and iPad (Safari):** open the app, tap **Share**, then **Add to Home Screen**. Other iOS
-  browsers cannot install web apps.
+- **iPhone and iPad:** in Safari, Chrome, Edge or Firefox, tap **Share**, then **Add to Home
+  Screen**. Before iOS 16.4, only Safari can do this.
+- **Computer:** in Chrome or Edge, use the install icon in the address bar. In Safari on a Mac, use
+  **File > Add to Dock**.
 
-The installed app shows the last data it loaded when there is no network, read-only. Changes need
-a connection. After you upgrade the server, the app offers **Reload** for the new version.
+The installed app can ask you to sign in once more, because it may not share the browser's session.
+When it can't reach the server, it shows the last data it loaded, read-only. Changes need a
+connection, so the server has to be on and awake: a laptop that sleeps takes Arcula with it. After you upgrade the server, the app offers **Reload** for the new version.
 
 iOS clears a web app's storage after a few weeks without use. Your data lives on the server, so
 nothing is lost: the app signs you in again.

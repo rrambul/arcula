@@ -74,8 +74,12 @@ Open `APP_URL`, enter the setup code, and create the admin account. Then invite 
 
 Serve Arcula over HTTPS first (the guide shows three ways). Then:
 
-- **Android**: open it in Chrome and tap **Install**.
-- **iPhone/iPad**: open it in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android**: open it in the browser and tap **Install** (in Firefox, from the menu).
+- **iPhone/iPad**: open it in Safari, Chrome, Edge or Firefox, tap **Share**, then **Add to Home
+  Screen**.
+
+To reach it away from home without opening it to the internet, see
+[Tailscale](docs/SELF-HOSTING.md#b-tailscale-no-open-ports-nothing-public).
 
 ## Develop
 

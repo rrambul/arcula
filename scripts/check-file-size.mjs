@@ -12,6 +12,8 @@ const LIMIT = 300;
 
 const EXEMPT = {
   "apps/web/src/features/guides/guide-content.ts": "data: the guide copy in two languages",
+  "apps/web/src/features/changelog/changelog-data.ts":
+    "data: the release notes in two languages, one entry per release (exempt in CLAUDE.md)",
   "apps/api/src/modules/chat/application/proposals/action-registry.ts":
     "data: one entry per assistant action, each with its preview (exempt in CLAUDE.md)",
   "packages/shared-types/src/entities.ts":
