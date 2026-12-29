@@ -71,11 +71,17 @@ The source of truth is `apps/web/src/styles/globals.css`. Every text pair passes
 | `negative` | `#8A1C16` | `#F26B61` | a real problem or a loss: overdue, over budget, below zero |
 | `warning` | `#6B3A00` | `#F2B35B` | caution, due soon |
 | `destructive` | `#B3261E` | `#F26B61` | errors and destructive actions |
+| `series-income` | = `positive` | = `positive` | income in charts and bars |
+| `series-expense` | `#4A4E58` | `#A3A7B0` | spending in charts and bars, committed money included |
+| `series-investment` | `#7486A8` | `#6A7B9F` | money invested or set aside, in charts and bars |
 
 - **Ordinary spending is ink with a minus sign, not red.** Red is kept for something actually
   wrong, so people keep noticing it.
 - **Money colours never carry meaning alone:** every amount has a sign or a label. Positive and
   negative differ by at least 15 L* in each theme, so they stay apart with colour blindness.
+- **On the dashboard, a bar's colour says what the money is, not how the month is going.**
+  Status goes on the figures beside it; in the bar, only the part past a limit is `negative`.
+  The one exception is the "Still available to spend" bar, which follows the figure above it.
 - **Ultramarine is never used for money.**
 
 ## Type

@@ -8,6 +8,7 @@ vi.mock("@arcula/shared-utils", async (importOriginal) => ({
 }));
 
 const props = {
+  tone: "expense",
   shareBase: 1000,
   shareLabelKey: "shareOfIncome",
   realizedKey: "legendPaid",
@@ -39,6 +40,28 @@ describe("CategoryBreakdownList", () => {
     expect(items[0]).toHaveTextContent("Paid R$200.00 · scheduled R$100.00");
     expect(items[1]).not.toHaveTextContent("scheduled");
     expect(screen.getByText("Scheduled")).toBeInTheDocument();
+  });
+
+  it("draws every bar in the list's colour and keeps the category's own on its dot", () => {
+    const { container } = render(
+      <CategoryBreakdownList
+        {...props}
+        rows={[
+          { categoryId: "a", name: "Home", color: "#111111", total: 3, realized: 3, planned: 0 },
+          { categoryId: "b", name: "Food", color: "#222222", total: 1, realized: 1, planned: 0 },
+        ]}
+      />,
+    );
+
+    // No accessible handle: the bars and dots are decorative.
+    const styles = Array.from(container.querySelectorAll("li [style]"), (el) =>
+      el.getAttribute("style"),
+    );
+    // One solid bar per row; the hatched part sets a background image instead.
+    const bars = styles.filter((s) => s?.includes("background-color: var(--series-expense)"));
+    expect(bars).toHaveLength(2);
+    expect(styles).toContain("background-color: #111111;");
+    expect(styles).toContain("background-color: #222222;");
   });
 
   it("does not claim a split it does not know yet", () => {

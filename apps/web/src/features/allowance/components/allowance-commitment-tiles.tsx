@@ -50,7 +50,7 @@ export function AllowanceCommitmentTiles({ data, model }: AllowanceCommitmentTil
         <Progress
           value={commitmentPct}
           className="mt-2 h-1.5"
-          indicatorClassName={commitmentPct >= 100 ? "bg-positive" : "bg-primary"}
+          indicatorClassName="bg-series-investment"
           aria-label={t("commitmentTitle")}
         />
         <p className="mt-2 text-xs text-muted-foreground">
@@ -75,7 +75,7 @@ export function AllowanceCommitmentTiles({ data, model }: AllowanceCommitmentTil
             <Progress
               value={stretchPct}
               className="mt-2 h-1.5"
-              indicatorClassName={stretchDone ? "bg-positive" : "bg-primary"}
+              indicatorClassName="bg-series-investment"
               aria-label={t("stretchTitle")}
             />
           )}
@@ -86,7 +86,7 @@ export function AllowanceCommitmentTiles({ data, model }: AllowanceCommitmentTil
               stretchDone
                 ? "text-positive"
                 : stretchAffordable > 0
-                  ? "text-sky-700 dark:text-sky-400"
+                  ? "text-foreground"
                   : "text-muted-foreground",
             )}
           >

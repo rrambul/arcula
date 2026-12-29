@@ -79,6 +79,37 @@ describe("IncomeCommitmentCard", () => {
     expect(screen.getByText("iPhone")).toBeInTheDocument();
   });
 
+  it("flags only the months from the tight limit on", () => {
+    mockUse.mockReturnValue(query({ data }) as any);
+    render(<IncomeCommitmentCard from="2026-06" />);
+    expect(screen.getByText("50%").parentElement).toHaveClass("text-negative");
+    expect(screen.getByText("20%").parentElement).not.toHaveClass("text-negative");
+    expect(screen.getByText("35%")).not.toHaveClass("text-negative");
+  });
+
+  it("draws committed money in the expense colour, red only past the month's income", () => {
+    const [june] = data.months;
+    mockUse.mockReturnValue(
+      query({
+        data: {
+          ...data,
+          months: [
+            june,
+            { ...june!, month: "2026-07", committed: 10000, committedPct: 200 },
+            { ...june!, month: "2026-08", expectedIncome: 0, committedPct: null },
+          ],
+        },
+      }) as any,
+    );
+    const { container } = render(<IncomeCommitmentCard from="2026-06" />);
+    // No accessible handle: the bars are decorative, the rows state the figures.
+    const widths = (selector: string) =>
+      Array.from(container.querySelectorAll<HTMLElement>(selector), (el) => el.style.width);
+    // The month with no income has the striped bar, so it is in neither list.
+    expect(widths(".bg-series-expense")).toEqual(["50%", "50%"]);
+    expect(widths(".bg-negative")).toEqual(["50%"]);
+  });
+
   it("leaves a month with no income out of the share and asks for the income", async () => {
     const [june, july] = data.months;
     mockUse.mockReturnValue(

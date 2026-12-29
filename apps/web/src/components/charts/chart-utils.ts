@@ -7,7 +7,8 @@ export { useIsMobile } from "@/hooks/use-mobile";
 
 /**
  * The money charts' series colours, by theme: the one place a chart takes a
- * colour from (docs/BRAND.md). Income is the positive token, and green means
+ * colour from (docs/BRAND.md). Bars drawn in HTML take the same values from the
+ * `--series-*` tokens in globals.css. Income is the positive token, and green means
  * nothing else. Spending is a neutral ink series: red would make every month's
  * bills read as an alarm. Investments are a cool slate, apart from both; never
  * the ultramarine accent, which is for interaction and the brand. `line` is

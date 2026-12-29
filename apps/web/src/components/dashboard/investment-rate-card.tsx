@@ -24,7 +24,7 @@ export function InvestmentRateCard({ rate, invested, income }: InvestmentRateCar
         <span
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-            TILE_TONES.emerald,
+            TILE_TONES.investment,
           )}
         >
           <Percent aria-hidden className="h-5 w-5" />

@@ -22,6 +22,8 @@ interface Props {
   data: MonthTrendItem[];
 }
 
+const PLANNED_INVESTMENT_HATCH = "trend-planned-investment";
+
 export function TrendBarChart({ data }: Props) {
   const t = useTranslations("dashboard");
   const locale = useLocale();
@@ -93,6 +95,20 @@ export function TrendBarChart({ data }: Props) {
       </figcaption>
       <ResponsiveContainer width="100%" height={isMobile ? 260 : 320} aria-hidden="true">
         <BarChart data={formatted} margin={isMobile ? { left: -8 } : undefined} barGap={4}>
+          {/* Hatched means still scheduled, as in the category lists. The faint fill
+              behind the stripes keeps a phone's 5px bars from breaking into pieces. */}
+          <defs>
+            <pattern
+              id={PLANNED_INVESTMENT_HATCH}
+              width={6}
+              height={6}
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <rect width={6} height={6} fill={theme.series.investment} fillOpacity={0.3} />
+              <rect width={3} height={6} fill={theme.series.investment} />
+            </pattern>
+          </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={theme.gridColor} vertical={false} />
           <XAxis
             dataKey="label"
@@ -159,13 +175,7 @@ export function TrendBarChart({ data }: Props) {
           <Bar
             dataKey="plannedInvestments"
             name={t("legendPlannedInvestments")}
-            fill={theme.series.investment}
-            fillOpacity={0.45}
-            // The faded fill alone falls under 3:1; the dashed outline in the
-            // full colour keeps the bar visible and says "not yet".
-            stroke={theme.series.investment}
-            strokeDasharray="3 2"
-            strokeWidth={1}
+            fill={`url(#${PLANNED_INVESTMENT_HATCH})`}
             radius={[5, 5, 0, 0]}
             maxBarSize={48}
           />

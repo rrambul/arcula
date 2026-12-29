@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.7.0-beta.1",
+    date: "2026-12-29",
+    items: [
+      {
+        type: "improved",
+        en: "The dashboard's charts now share one set of colors: in every card, a bar's color says whether the money is income, spending or investment. In Budgets and Future income committed, only the part over the limit turns red.",
+        pt: "Os gráficos do painel agora usam as mesmas cores: em todos os cartões, a cor da barra diz se o dinheiro é receita, gasto ou investimento. Em Orçamentos e Renda futura comprometida, só a parte acima do limite fica vermelha.",
+      },
+    ],
+  },
+  {
     version: "0.6.0-beta.1",
     date: "2026-12-29",
     items: [

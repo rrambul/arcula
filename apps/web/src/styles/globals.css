@@ -29,6 +29,9 @@
   --color-warning-muted: var(--warning-muted);
   --color-info: var(--info);
   --color-info-muted: var(--info-muted);
+  --color-series-income: var(--series-income);
+  --color-series-expense: var(--series-expense);
+  --color-series-investment: var(--series-investment);
   --radius: 0.6rem;
 }
 
@@ -69,6 +72,13 @@
   --warning-muted: #f6ead9;
   --info: #2d3aae;
   --info-muted: #e8eafa;
+  /* What the money is, for the dashboard's bars: the same values as
+     CHART_SERIES (components/charts/chart-utils.ts), which a test compares. How
+     the month is going shows on the figures; in the bar, only the part past a
+     limit turns negative (components/ui/limit-bar.tsx). */
+  --series-income: var(--positive);
+  --series-expense: #4a4e58;
+  --series-investment: #7486a8;
 }
 
 .dark {
@@ -99,6 +109,8 @@
   --warning-muted: #33240f;
   --info: #9aa3ff;
   --info-muted: #23284a;
+  --series-expense: #a3a7b0;
+  --series-investment: #6a7b9f;
 }
 
 @layer base {
