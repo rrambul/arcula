@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useTheme } from "next-themes";
@@ -21,6 +22,29 @@ describe("CHART_SERIES", () => {
         expect(BANNED).not.toContain(color.toLowerCase());
       }
     }
+  });
+});
+
+describe("the --series-* tokens", () => {
+  const css = readFileSync("src/styles/globals.css", "utf8");
+  const block = (selector: string) => {
+    const start = css.indexOf(`\n${selector} {`);
+    return css.slice(start, css.indexOf("\n}", start));
+  };
+  const token = (theme: string, name: string) =>
+    new RegExp(`--${name}: ([^;]+);`).exec(block(theme))?.[1];
+
+  it("match the charts' series in both themes", () => {
+    for (const [selector, series] of [
+      [":root", CHART_SERIES.light],
+      [".dark", CHART_SERIES.dark],
+    ] as const) {
+      expect(token(selector, "series-expense")).toBe(series.expense);
+      expect(token(selector, "series-investment")).toBe(series.investment);
+      // Income follows the positive token, which each theme sets.
+      expect(token(selector, "positive")).toBe(series.income);
+    }
+    expect(token(":root", "series-income")).toBe("var(--positive)");
   });
 });
 

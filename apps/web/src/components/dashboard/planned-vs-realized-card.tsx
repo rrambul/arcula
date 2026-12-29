@@ -25,7 +25,7 @@ export function PlannedVsRealizedCard({ data }: { data: MonthlySummary["plannedV
       overdue: data.overdueExpenses,
       // Paying a scheduled bill is the plan working, not a warning: a neutral
       // fill, so red stays reserved for what is actually off plan.
-      progressColor: "bg-slate-500 dark:bg-slate-400",
+      progressColor: "bg-series-expense",
       // Spending is ordinary, not a warning: a neutral icon, like the fill.
       iconBg: "bg-muted",
       iconColor: "text-muted-foreground",
@@ -36,7 +36,7 @@ export function PlannedVsRealizedCard({ data }: { data: MonthlySummary["plannedV
       planned: data.plannedIncome,
       realized: data.realizedIncome,
       overdue: data.overdueIncome,
-      progressColor: "bg-green-600",
+      progressColor: "bg-series-income",
       iconBg: "bg-positive-muted",
       iconColor: "text-positive",
     },

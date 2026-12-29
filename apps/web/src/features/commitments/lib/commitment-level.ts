@@ -6,28 +6,13 @@ export const TIGHT_PCT = 50;
 /**
  * How committed a month (or the horizon) is. `unknown` is a month with no
  * income entered: there is nothing to measure against, which is not the same
- * as everything being committed, so it never takes the "tight" colour.
+ * as everything being committed, so it never takes the "tight" colour. Below
+ * the tight limit nothing is flagged: the plan status doesn't either, and the
+ * caption says where comfortable ends.
  */
-export type CommitmentLevel = "unknown" | "comfortable" | "watch" | "tight";
+export type CommitmentLevel = "unknown" | "open" | "tight";
 
 export function commitmentLevel(pct: number | null): CommitmentLevel {
   if (pct === null) return "unknown";
-  if (pct >= TIGHT_PCT) return "tight";
-  if (pct >= HEALTHY_PCT) return "watch";
-  return "comfortable";
+  return pct >= TIGHT_PCT ? "tight" : "open";
 }
-
-/** Text colour per level, on the brand's tokens. */
-export const LEVEL_TEXT: Record<CommitmentLevel, string> = {
-  unknown: "text-muted-foreground",
-  comfortable: "text-positive",
-  watch: "text-warning",
-  tight: "text-negative",
-};
-
-/** Bar colour per level; `unknown` draws a muted striped bar instead. */
-export const LEVEL_BAR: Record<Exclude<CommitmentLevel, "unknown">, string> = {
-  comfortable: "bg-positive",
-  watch: "bg-warning",
-  tight: "bg-negative",
-};

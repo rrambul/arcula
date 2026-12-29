@@ -35,6 +35,7 @@ export function DashboardBreakdownSection({ expenseRows, incomeRows, totalIncome
         >
           <CategoryBreakdownList
             rows={expenseRows}
+            tone="expense"
             shareBase={totalIncome}
             shareLabelKey="shareOfIncome"
             realizedKey="legendPaid"
@@ -49,6 +50,7 @@ export function DashboardBreakdownSection({ expenseRows, incomeRows, totalIncome
         >
           <CategoryBreakdownList
             rows={incomeRows}
+            tone="income"
             shareBase={totalIncome}
             shareLabelKey="shareOfTotal"
             realizedKey="legendReceived"

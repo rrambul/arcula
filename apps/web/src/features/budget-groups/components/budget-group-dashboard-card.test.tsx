@@ -51,6 +51,24 @@ describe("BudgetGroupDashboardCard", () => {
     expect(screen.getByText("113%")).toBeInTheDocument();
   });
 
+  it("keeps the spending colour up to the limit and turns red only past it", () => {
+    const { container } = render(
+      <BudgetGroupDashboardCard data={[{ ...data[1]!, monthlyTarget: 1000, actual: 2000 }]} />,
+    );
+    expect(container.querySelector<HTMLElement>(".bg-series-expense")?.style.width).toBe("50%");
+    expect(container.querySelector<HTMLElement>(".bg-negative")?.style.width).toBe("50%");
+  });
+
+  it("never shows a savings budget past its target as over the limit", () => {
+    const { container } = render(
+      <BudgetGroupDashboardCard
+        data={[{ ...data[1]!, actual: 6000, sourceType: BudgetGroupSource.INVESTMENTS }]}
+      />,
+    );
+    expect(container.querySelector<HTMLElement>(".bg-series-investment")?.style.width).toBe("100%");
+    expect(container.querySelector(".bg-negative")).toBeNull();
+  });
+
   it("colors a fully-funded goal/investment budget with the positive token", () => {
     // Goal at 100% is unique vs the 50% total of this two-group dataset.
     const { container } = render(
@@ -78,7 +96,7 @@ describe("BudgetGroupDashboardCard", () => {
       />,
     );
     expect(screen.getByText("100%")).toHaveClass("text-positive");
-    expect(container.querySelector(".bg-positive")).not.toBeNull();
+    expect(container.querySelector(".bg-series-investment")).not.toBeNull();
   });
 
   it("colors an empty/low goal/investment budget red", () => {

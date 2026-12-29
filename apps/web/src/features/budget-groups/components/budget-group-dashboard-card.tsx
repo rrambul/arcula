@@ -5,9 +5,8 @@ import { BudgetGroupSource } from "@arcula/shared-types";
 import { formatCurrency } from "@arcula/shared-utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
+import { LimitBar } from "@/components/ui/limit-bar";
 import { useTranslations } from "next-intl";
-import { IconChartPie as PieChartIcon } from "@tabler/icons-react";
 
 import { InfoHint } from "@/components/ui/info-hint";
 import { DEFAULT_COLORS } from "../lib/dashboard-colors";
@@ -32,8 +31,10 @@ interface Props {
 }
 
 /**
- * Each budget's spend against its target, one row each. No donut beside the
- * bars: it drew the same numbers a second time.
+ * Each budget's spend against its target, one row each. The bar has the
+ * colour of what the budget holds, spending or savings, and turns red only for the
+ * part over the limit; the budget's own colour is only the dot that stands in for a
+ * missing icon. No donut beside the bars: it drew the same numbers a second time.
  */
 export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvailable }: Props) {
   const t = useTranslations("budgetGroups");
@@ -59,10 +60,9 @@ export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvaila
   );
 
   return (
-    <Card id={id} className="scroll-mt-28">
+    <Card id={id} className="scroll-mt-28 transition-shadow duration-200 hover:shadow-md">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <PieChartIcon aria-hidden className="h-4 w-4 text-muted-foreground" />
+        <CardTitle className="flex items-center gap-1.5 text-base">
           {t("dashboardTitle")}
           <InfoHint label={t("dashboardTitle")} text={t("hint")} />
         </CardTitle>
@@ -78,7 +78,7 @@ export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvaila
 
             // Spending budgets are "bad when full" — overspending is red. Budgets
             // tied to a goal or investment invert this: reaching the target is the
-            // point, so a full bar is green and an empty/low one is red.
+            // point, so full figures are green and low ones are red.
             const isSavings =
               group.sourceType === BudgetGroupSource.INVESTMENTS ||
               group.sourceType === BudgetGroupSource.FUND_DEPOSITS;
@@ -86,27 +86,18 @@ export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvaila
             const danger = "font-semibold text-negative";
             const success = "font-semibold text-positive";
 
-            let indicatorClassName: string | undefined;
             let amountClassName = "";
             let pctClassName = "text-muted-foreground";
 
             if (isSavings) {
-              if (pct >= 100) {
-                indicatorClassName = "bg-positive";
-                amountClassName = pctClassName = success;
-              } else if (pct >= 50) {
-                indicatorClassName = "bg-warning";
-                pctClassName = "text-warning";
-              } else {
-                indicatorClassName = "bg-negative";
-                amountClassName = pctClassName = danger;
-              }
-            } else {
-              indicatorClassName = isOver ? "bg-negative" : isClose ? "bg-warning" : undefined;
-              if (isOver) amountClassName = pctClassName = danger;
+              if (pct >= 100) amountClassName = pctClassName = success;
+              else if (pct >= 50) pctClassName = "text-warning";
+              else amountClassName = pctClassName = danger;
+            } else if (isOver) {
+              amountClassName = pctClassName = danger;
+            } else if (isClose) {
+              pctClassName = "text-warning";
             }
-
-            const useGroupColor = !isSavings && !isOver && !isClose;
 
             // How much room is left in the budget (or how much is still needed to
             // hit a savings target). Spending budgets read "X left / X over";
@@ -138,10 +129,19 @@ export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvaila
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-medium">
-                      {group.icon && (
+                      {group.icon ? (
                         <span aria-hidden className="mr-1.5">
                           {group.icon}
                         </span>
+                      ) : (
+                        <span
+                          aria-hidden
+                          className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
+                          style={{
+                            backgroundColor:
+                              group.color ?? DEFAULT_COLORS[i % DEFAULT_COLORS.length],
+                          }}
+                        />
                       )}
                       {group.name}
                     </span>
@@ -173,17 +173,11 @@ export function BudgetGroupDashboardCard({ data, income, groups, id, stillAvaila
                     <span className={`w-12 text-right ${pctClassName}`}>{pct}%</span>
                   </div>
                 </div>
-                <Progress
-                  value={Math.min(pct, 100)}
-                  className="h-2"
-                  indicatorClassName={indicatorClassName}
-                  indicatorStyle={
-                    useGroupColor
-                      ? {
-                          backgroundColor: group.color ?? DEFAULT_COLORS[i % DEFAULT_COLORS.length],
-                        }
-                      : undefined
-                  }
+                {/* Passing a savings target is the point, so it never shows as over. */}
+                <LimitBar
+                  value={isSavings ? Math.min(group.actual, group.monthlyTarget) : group.actual}
+                  limit={group.monthlyTarget}
+                  tone={isSavings ? "investment" : "expense"}
                 />
                 <p className={`text-xs tabular-nums ${remainingClassName}`}>{remainingLabel}</p>
               </div>

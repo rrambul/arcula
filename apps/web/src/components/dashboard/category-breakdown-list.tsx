@@ -6,6 +6,8 @@ import { shareOf, type CategoryBreakdownRow } from "./category-breakdown";
 
 interface Props {
   rows: CategoryBreakdownRow[];
+  /** What the list adds up, which sets the colour of every bar in it. */
+  tone: "expense" | "income";
   /** What each row's percentage is a share of: the month's income for expenses, the total for income. */
   shareBase: number;
   /** i18n key (dashboard namespace) for the percentage's meaning, e.g. "ofIncome". */
@@ -15,7 +17,7 @@ interface Props {
   emptyKey: "noExpenseData" | "noIncomeData";
 }
 
-/** Hatched fill for the scheduled part of a bar, in the category's own colour. */
+/** Hatched fill for the scheduled part of a bar. */
 function hatch(color: string): string {
   return `repeating-linear-gradient(135deg, ${color} 0 3px, transparent 3px 6px)`;
 }
@@ -23,11 +25,14 @@ function hatch(color: string): string {
 /**
  * Where the month's money went (or came from), as a ranked list: every row
  * carries its amount and share in text, and its bar splits what already
- * happened (solid) from what is still scheduled (hatched). Replaces a donut with
- * a fourteen-entry legend and a percentage bar chart that drew the same data.
+ * happened (solid) from what is still scheduled (hatched). The bars share one
+ * colour, the one expenses or income have in every other chart; the category's own
+ * colour is the dot beside its name. Replaces a donut with a fourteen-entry legend
+ * and a percentage bar chart that drew the same data.
  */
 export function CategoryBreakdownList({
   rows,
+  tone,
   shareBase,
   shareLabelKey,
   realizedKey,
@@ -41,6 +46,7 @@ export function CategoryBreakdownList({
   }
 
   const max = rows[0]?.total ?? 0;
+  const barColor = `var(--series-${tone})`;
   const hasSplit = rows.some((r) => (r.planned ?? 0) > 0);
 
   return (
@@ -48,14 +54,11 @@ export function CategoryBreakdownList({
       {hasSplit && (
         <div aria-hidden className="flex gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-sm bg-muted-foreground" />
+            <span className="h-2.5 w-4 rounded-sm" style={{ backgroundColor: barColor }} />
             {t(realizedKey)}
           </span>
           <span className="flex items-center gap-1.5">
-            <span
-              className="h-2.5 w-4 rounded-sm"
-              style={{ backgroundImage: hatch("var(--muted-foreground)") }}
-            />
+            <span className="h-2.5 w-4 rounded-sm" style={{ backgroundImage: hatch(barColor) }} />
             {t("legendScheduled")}
           </span>
         </div>
@@ -88,12 +91,12 @@ export function CategoryBreakdownList({
               </div>
               <div aria-hidden className="flex h-2 overflow-hidden rounded-full bg-muted">
                 {row.realized === null ? (
-                  <div style={{ width: width(row.total), backgroundColor: row.color }} />
+                  <div style={{ width: width(row.total), backgroundColor: barColor }} />
                 ) : (
                   <>
-                    <div style={{ width: width(row.realized), backgroundColor: row.color }} />
+                    <div style={{ width: width(row.realized), backgroundColor: barColor }} />
                     <div
-                      style={{ width: width(row.planned ?? 0), backgroundImage: hatch(row.color) }}
+                      style={{ width: width(row.planned ?? 0), backgroundImage: hatch(barColor) }}
                     />
                   </>
                 )}

@@ -104,10 +104,9 @@ describe("TrendBarChart", () => {
     expect(screen.getByTestId("bar-totalIncome")).toBeInTheDocument();
     expect(screen.getByTestId("bar-totalExpenses")).toBeInTheDocument();
     expect(screen.getByTestId("bar-totalInvestments")).toBeInTheDocument();
-    // active investments solid, planned investments lighter
+    // active investments solid, planned investments hatched
     expect(screen.getByTestId("bar-totalInvestments").dataset.opacity).toBeUndefined();
     expect(screen.getByTestId("bar-plannedInvestments")).toBeInTheDocument();
-    expect(screen.getByTestId("bar-plannedInvestments").dataset.opacity).toBe("0.45");
   });
 
   it("draws expenses in the neutral ink series, not in red", () => {
@@ -117,14 +116,15 @@ describe("TrendBarChart", () => {
     expect(screen.getByTestId("bar-totalExpenses").dataset.fill).toBe("#4a4e58");
   });
 
-  it("takes income and investments from the chart palette, planned investments outlined", () => {
+  it("takes income and investments from the chart palette, planned investments hatched", () => {
     mockUseIsMobile.mockReturnValue(false);
     render(<TrendBarChart data={sampleData} />);
 
     expect(screen.getByTestId("bar-totalIncome").dataset.fill).toBe("#117a46");
     expect(screen.getByTestId("bar-totalInvestments").dataset.fill).toBe("#7486a8");
-    expect(screen.getByTestId("bar-plannedInvestments").dataset.fill).toBe("#7486a8");
-    expect(screen.getByTestId("bar-plannedInvestments").dataset.stroke).toBe("#7486a8");
+    expect(screen.getByTestId("bar-plannedInvestments").dataset.fill).toBe(
+      "url(#trend-planned-investment)",
+    );
   });
 
   it("steps the YAxis evenly up to the tallest bar", () => {
