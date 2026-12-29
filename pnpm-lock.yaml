@@ -86,7 +86,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
       typescript-eslint:
-        specifier: ^8.77.0
+        specifier: ~8.77.0
         version: 8.77.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
 
   apps/api:
