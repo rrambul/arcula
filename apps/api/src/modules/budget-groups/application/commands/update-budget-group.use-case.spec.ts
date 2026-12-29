@@ -159,7 +159,7 @@ describe("UpdateBudgetGroupUseCase", () => {
 
   it("throws NotFoundException when group does not exist", async () => {
     mockRepo.findByIdAndUserId.mockResolvedValue(null);
-    await expect(useCase.execute("missing", userId, { name: "X" } as any)).rejects.toThrow(
+    await expect(useCase.execute("missing", userId, { name: "X" })).rejects.toThrow(
       NotFoundException,
     );
     expect(mockRepo.update).not.toHaveBeenCalled();

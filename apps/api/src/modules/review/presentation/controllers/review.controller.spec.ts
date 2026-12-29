@@ -19,7 +19,7 @@ describe("ReviewController", () => {
   });
 
   it("rejects a missing month", async () => {
-    await expect(controller.getReview("user-1", "" as any)).rejects.toThrow(BadRequestException);
+    await expect(controller.getReview("user-1", "")).rejects.toThrow(BadRequestException);
     expect(mockUseCase.execute).not.toHaveBeenCalled();
   });
 
