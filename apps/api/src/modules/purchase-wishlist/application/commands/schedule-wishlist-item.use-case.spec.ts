@@ -189,9 +189,7 @@ describe("ScheduleWishlistItemUseCase", () => {
   it("rejects a request with neither a transaction nor a category without opening a unit of work", async () => {
     wishlistRepo.findByIdAndUserId.mockResolvedValue(makeItem());
 
-    await expect(useCase.execute("wish-1", "user-1", {} as any)).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(useCase.execute("wish-1", "user-1", {})).rejects.toThrow(BadRequestException);
     expect(mockUow.run).not.toHaveBeenCalled();
   });
 
