@@ -150,7 +150,7 @@ describe("ProjectionView", () => {
     render(<ProjectionView />);
     const income = screen.getAllByText("+R$25400");
     expect(income).toHaveLength(2);
-    expect(income[0]).toHaveClass("text-positive");
+    expect(income[0]).toHaveClass("text-series-income");
   });
 
   it("shows the net as a percentage of income per month", async () => {

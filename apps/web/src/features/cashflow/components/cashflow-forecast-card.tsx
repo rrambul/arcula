@@ -68,9 +68,9 @@ export function CashflowForecastCard() {
             </div>
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <ArrowUpRight className="h-3.5 w-3.5 text-positive" /> {t("expectedInflows")}
+                <ArrowUpRight className="h-3.5 w-3.5 text-series-income" /> {t("expectedInflows")}
               </span>
-              <span className="tabular-nums text-positive">
+              <span className="tabular-nums text-series-income">
                 {signedMoney(data.expectedInflows)}
               </span>
             </div>

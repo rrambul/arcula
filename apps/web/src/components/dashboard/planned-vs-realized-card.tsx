@@ -37,8 +37,8 @@ export function PlannedVsRealizedCard({ data }: { data: MonthlySummary["plannedV
       realized: data.realizedIncome,
       overdue: data.overdueIncome,
       progressColor: "bg-series-income",
-      iconBg: "bg-positive-muted",
-      iconColor: "text-positive",
+      iconBg: "bg-series-income/12",
+      iconColor: "text-series-income",
     },
   ];
 

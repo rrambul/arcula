@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.0-beta.1",
+    date: "2026-12-29",
+    items: [
+      {
+        type: "added",
+        en: "Settings has a new Appearance section. Choose the light or dark theme, or follow your system, and pick one of three color palettes for income, expenses and investments: Arcula, Vivid or High distinction, which is easier to tell apart with color blindness.",
+        pt: "As Configurações têm uma nova seção, Aparência. Escolha o tema claro ou escuro, ou siga o do sistema, e uma de três paletas de cores para receitas, despesas e investimentos: Arcula, Vibrante ou Alta distinção, mais fácil de diferenciar para quem tem daltonismo.",
+      },
+    ],
+  },
+  {
     version: "0.7.0-beta.1",
     date: "2026-12-29",
     items: [

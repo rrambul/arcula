@@ -72,13 +72,6 @@
   --warning-muted: #f6ead9;
   --info: #2d3aae;
   --info-muted: #e8eafa;
-  /* What the money is, for the dashboard's bars: the same values as
-     CHART_SERIES (components/charts/chart-utils.ts), which a test compares. How
-     the month is going shows on the figures; in the bar, only the part past a
-     limit turns negative (components/ui/limit-bar.tsx). */
-  --series-income: var(--positive);
-  --series-expense: #4a4e58;
-  --series-investment: #7486a8;
 }
 
 .dark {
@@ -109,8 +102,46 @@
   --warning-muted: #33240f;
   --info: #9aa3ff;
   --info-muted: #23284a;
+}
+
+/* What the money is, for the dashboard's bars and the income amounts: the same
+   values as CHART_SERIES (components/charts/chart-utils.ts), which a test
+   compares. How the month is going shows on the figures; in a bar, only the part
+   past a limit turns negative (components/ui/limit-bar.tsx).
+
+   `data-palette` is the user's choice in Settings, set on <html>. It also works on
+   any element inside, which is how each palette's preview shows its own colours. */
+:root,
+[data-palette="arcula"] {
+  --series-income: var(--positive);
+  --series-expense: #4a4e58;
+  --series-investment: #7486a8;
+}
+.dark,
+.dark [data-palette="arcula"] {
   --series-expense: #a3a7b0;
   --series-investment: #6a7b9f;
+}
+[data-palette="vivid"] {
+  --series-income: var(--positive);
+  --series-expense: #2389e2;
+  --series-investment: #8b3c98;
+}
+.dark[data-palette="vivid"],
+.dark [data-palette="vivid"] {
+  --series-expense: #3986e4;
+  --series-investment: #af5da5;
+}
+[data-palette="distinct"] {
+  --series-income: #0b70a5;
+  --series-expense: #c8741d;
+  --series-investment: #3c434d;
+}
+.dark[data-palette="distinct"],
+.dark [data-palette="distinct"] {
+  --series-income: #0aa0d2;
+  --series-expense: #9c681a;
+  --series-investment: #c7cbd1;
 }
 
 @layer base {

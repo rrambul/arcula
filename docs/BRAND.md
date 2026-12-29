@@ -71,7 +71,7 @@ The source of truth is `apps/web/src/styles/globals.css`. Every text pair passes
 | `negative` | `#8A1C16` | `#F26B61` | a real problem or a loss: overdue, over budget, below zero |
 | `warning` | `#6B3A00` | `#F2B35B` | caution, due soon |
 | `destructive` | `#B3261E` | `#F26B61` | errors and destructive actions |
-| `series-income` | = `positive` | = `positive` | income in charts and bars |
+| `series-income` | = `positive` | = `positive` | income in charts, bars and lists |
 | `series-expense` | `#4A4E58` | `#A3A7B0` | spending in charts and bars, committed money included |
 | `series-investment` | `#7486A8` | `#6A7B9F` | money invested or set aside, in charts and bars |
 
@@ -83,6 +83,24 @@ The source of truth is `apps/web/src/styles/globals.css`. Every text pair passes
   Status goes on the figures beside it; in the bar, only the part past a limit is `negative`.
   The one exception is the "Still available to spend" bar, which follows the figure above it.
 - **Ultramarine is never used for money.**
+
+### Money palettes
+
+A user can swap the three `series-*` colours in Settings → Appearance. Nothing else changes:
+actions, links and the logo keep the brand, and `positive`, `negative` and `warning` keep their
+meaning. The values above are the default, **Arcula**.
+
+| Palette | Theme | Income | Expenses | Investments | For |
+|---|---|---|---|---|---|
+| **Vivid** | Light | = `positive` | `#2389E2` | `#8B3C98` | a hue for each kind of money |
+| | Dark | = `positive` | `#3986E4` | `#AF5DA5` | |
+| **High distinction** | Light | `#0B70A5` | `#C8741D` | `#3C434D` | colour blindness |
+| | Dark | `#0AA0D2` | `#9C681A` | `#C7CBD1` | |
+
+A new palette needs, in both themes: 3:1 for every colour on the card and on `muted`, 4.5:1 for
+income as text, OKLab ΔE of 10 or more between every pair under simulated colour blindness, and
+clear distance from `negative`, `warning` and ultramarine. There is no free colour picker because
+a picked colour can't promise any of that.
 
 ## Type
 

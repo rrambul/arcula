@@ -1239,6 +1239,32 @@
     "deleteConfirmWord": "EXCLUIR",
     "deletingAccount": "Excluindo…",
     "deleteFailed": "Falha ao excluir conta",
+    "appearance": {
+      "title": "Aparência",
+      "description": "O tema e as cores do seu dinheiro. Fica salvo neste navegador.",
+      "theme": "Tema",
+      "palette": "Paleta de cores",
+      "paletteHint": "Cores de receitas, despesas e investimentos. Os avisos continuam em vermelho e âmbar em todas as paletas.",
+      "preview": {
+        "income": "Receitas",
+        "expense": "Despesas",
+        "investment": "Investimentos"
+      },
+      "palettes": {
+        "arcula": {
+          "name": "Arcula",
+          "description": "Discreta: as despesas ficam neutras e a receita se destaca."
+        },
+        "vivid": {
+          "name": "Vibrante",
+          "description": "Uma cor forte para cada tipo de dinheiro."
+        },
+        "distinct": {
+          "name": "Alta distinção",
+          "description": "Mais fácil de diferenciar para quem tem daltonismo."
+        }
+      }
+    },
     "language": "Idioma",
     "languageDescription": "Escolha seu idioma preferido",
     "currencyBRL": "BRL — Real Brasileiro",
@@ -1252,6 +1278,7 @@
     "featureTours": "Mostrar tours guiados",
     "sections": {
       "profile": "Perfil",
+      "appearance": "Aparência",
       "language": "Idioma",
       "tips": "Dicas",
       "password": "Senha",

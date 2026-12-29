@@ -1036,7 +1036,7 @@ export const GUIDES: Record<string, GuideEntry> = {
         "Manage your profile and data: name, currency, Google Drive sync, export and account deletion.",
       summary: "Your profile and your data: name, currency, Drive sync, export and deletion.",
       keyActions: [
-        "Update your display name.",
+        "Set your display name, and pick a theme and a color palette in Appearance.",
         "Pick a currency (BRL, USD, EUR or GBP). It changes only the display; nothing is converted.",
         "Connect Google Drive for one spreadsheet per month, synced automatically or with Sync now.",
         "Export all your data as a JSON file.",
@@ -1068,7 +1068,7 @@ export const GUIDES: Record<string, GuideEntry> = {
         "Gerencie seu perfil e seus dados: nome, moeda, Google Drive, exportação e exclusão da conta.",
       summary: "Seu perfil e seus dados: nome, moeda, Google Drive, exportação e exclusão.",
       keyActions: [
-        "Atualize seu nome de exibição.",
+        "Defina seu nome de exibição e escolha o tema e a paleta de cores em Aparência.",
         "Escolha sua moeda (BRL, USD, EUR ou GBP). Só muda a exibição; nada é convertido.",
         "Conecte o Google Drive: uma planilha por mês, atualizada sozinha ou em Sincronizar agora.",
         "Exporte todos os seus dados como um arquivo JSON.",

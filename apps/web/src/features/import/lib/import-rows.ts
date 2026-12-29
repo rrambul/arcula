@@ -34,13 +34,13 @@ export function isCsvFile(file: Pick<File, "name" | "type">): boolean {
 }
 
 /**
- * The amount's text classes: income in the app's income green, an expense in
+ * The amount's text classes: income in the palette's income colour, an expense in
  * the plain text color (as on Transactions), and a row left out struck through
  * and muted, while its controls keep full contrast.
  */
 export function reviewAmountClass(row: Pick<EditableRow, "include" | "type">): string {
   if (!row.include) return "text-muted-foreground line-through";
-  return row.type === TransactionType.RECEIVABLE ? "text-positive" : "";
+  return row.type === TransactionType.RECEIVABLE ? "text-series-income" : "";
 }
 
 /**

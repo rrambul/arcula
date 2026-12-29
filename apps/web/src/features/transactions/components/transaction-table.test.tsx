@@ -131,7 +131,7 @@ describe("TransactionTable", () => {
       categoryId: "cat-1",
     });
     renderTable([salary]);
-    expect(screen.getByText("+R$5000.00")).toHaveClass("text-positive");
+    expect(screen.getByText("+R$5000.00")).toHaveClass("text-series-income");
   });
 
   it("marks a recurring transaction with its frequency", () => {
