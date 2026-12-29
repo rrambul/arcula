@@ -138,6 +138,8 @@ A snapshot restores into a new, empty install, before anyone has signed up:
 # on the new server, with the same BACKUP_ENCRYPTION_KEY in .env
 docker compose up -d
 docker compose cp ./arcula-2026-12-20T05-00-00-000Z-ab12cd.json.gz.enc api:/backups/
+# snapshots are readable only by their owner, so hand the copy to the app's user
+docker compose exec -u root api chown appuser /backups/arcula-2026-12-20T05-00-00-000Z-ab12cd.json.gz.enc
 docker compose exec api node dist/cli/restore-backup.js /backups/arcula-2026-12-20T05-00-00-000Z-ab12cd.json.gz.enc
 ```
 
