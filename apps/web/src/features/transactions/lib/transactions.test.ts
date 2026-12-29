@@ -101,7 +101,7 @@ describe("rowAmountTone", () => {
   });
 
   it("uses the 700 shades on light backgrounds", () => {
-    expect(INCOME_TONE).toBe("text-positive");
+    expect(INCOME_TONE).toBe("text-series-income");
     expect(ALERT_TONE).toBe("text-negative");
   });
 });

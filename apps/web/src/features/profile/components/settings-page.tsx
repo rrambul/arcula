@@ -13,6 +13,7 @@ import { SettingsAiSection } from "@/features/ai-status";
 import { SettingsLayout } from "./settings-layout";
 import { SettingsNav } from "./settings-nav";
 import { SettingsProfileSection } from "./settings-profile-section";
+import { SettingsAppearanceSection } from "./settings-appearance-section";
 import { SettingsLanguageSection } from "./settings-language-section";
 import { SettingsTipsSection } from "./settings-tips-section";
 import { SettingsPasswordSection } from "./settings-password-section";
@@ -63,6 +64,10 @@ export function SettingsPage() {
             <SettingsUsersSection />
           </section>
         )}
+
+        <section id="appearance" className={SECTION_CLASS}>
+          <SettingsAppearanceSection />
+        </section>
 
         <div className="grid gap-6 xl:grid-cols-2">
           <section id="language" className={SECTION_CLASS}>

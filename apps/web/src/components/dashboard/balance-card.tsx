@@ -88,7 +88,7 @@ export function BalanceCard({
         <dl className="mt-4 space-y-2.5 border-t border-border pt-4 text-sm">
           <div className="flex items-center justify-between gap-3">
             <dt className="flex items-center gap-1.5 text-muted-foreground">
-              <TrendingUp aria-hidden className="h-3.5 w-3.5 text-positive" />
+              <TrendingUp aria-hidden className="h-3.5 w-3.5 text-series-income" />
               {t("totalIncome")}
             </dt>
             <dd className="font-semibold tabular-nums">

@@ -75,9 +75,8 @@ export const LINKED_SOURCE_HREF = {
   goal: "/funds",
 } as const satisfies Record<NonNullable<ReturnType<typeof linkedSource>>, string>;
 
-// 700 on light backgrounds: the 600 shades fall under 4.5:1 on white and on
-// the muted group headers.
-export const INCOME_TONE = "text-positive";
+/** The palette's income colour, which keeps 4.5:1 on white and on the muted group headers. */
+export const INCOME_TONE = "text-series-income";
 /** Red, for what is wrong: a late row or a balance below zero. Never for spending as such. */
 export const ALERT_TONE = "text-negative";
 

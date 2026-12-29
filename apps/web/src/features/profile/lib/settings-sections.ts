@@ -7,6 +7,7 @@ import {
   IconUsers as Users,
   IconBulb as Lightbulb,
   IconLock as LockKey,
+  IconPalette as Palette,
   IconAlertOctagon as WarningOctagon,
   IconSparkles as Sparkles,
   type Icon,
@@ -24,6 +25,7 @@ export interface SettingsSection {
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "profile", labelKey: "sections.profile", icon: User },
   { id: "users", labelKey: "sections.users", icon: Users, adminOnly: true },
+  { id: "appearance", labelKey: "sections.appearance", icon: Palette },
   { id: "language", labelKey: "sections.language", icon: Globe },
   { id: "tips", labelKey: "sections.tips", icon: Lightbulb },
   { id: "password", labelKey: "sections.password", icon: LockKey },

@@ -1239,6 +1239,32 @@
     "deleteConfirmWord": "DELETE",
     "deletingAccount": "Deleting…",
     "deleteFailed": "Failed to delete account",
+    "appearance": {
+      "title": "Appearance",
+      "description": "The theme and the colors of your money. Saved in this browser.",
+      "theme": "Theme",
+      "palette": "Color palette",
+      "paletteHint": "Colors for income, expenses and investments. Warnings stay red and amber in every palette.",
+      "preview": {
+        "income": "Income",
+        "expense": "Expenses",
+        "investment": "Investments"
+      },
+      "palettes": {
+        "arcula": {
+          "name": "Arcula",
+          "description": "Quiet: expenses stay neutral, so income stands out."
+        },
+        "vivid": {
+          "name": "Vivid",
+          "description": "A strong color for each kind of money."
+        },
+        "distinct": {
+          "name": "High distinction",
+          "description": "Easier to tell apart with color blindness."
+        }
+      }
+    },
     "language": "Language",
     "languageDescription": "Choose your preferred language",
     "currencyBRL": "BRL — Brazilian Real",
@@ -1252,6 +1278,7 @@
     "featureTours": "Show feature tours",
     "sections": {
       "profile": "Profile",
+      "appearance": "Appearance",
       "language": "Language",
       "tips": "Tips",
       "password": "Password",

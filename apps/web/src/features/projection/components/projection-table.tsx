@@ -123,7 +123,10 @@ export function ProjectionTable({ months }: { months: ProjectionMonth[] }) {
                     <td className={cn(CELL, "text-muted-foreground")}>{t("tableIncomeMissing")}</td>
                   ) : (
                     <td
-                      className={cn(CELL, m.income > 0 ? "text-positive" : "text-muted-foreground")}
+                      className={cn(
+                        CELL,
+                        m.income > 0 ? "text-series-income" : "text-muted-foreground",
+                      )}
                     >
                       {m.income > 0 ? signedMoney(m.income) : "—"}
                     </td>
