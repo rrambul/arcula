@@ -42,6 +42,20 @@ function assertContent(label: string, content: GuideContent) {
     }
   });
 
+  // People skip long help. These limits keep every guide readable at a glance.
+  it(`${label}: stays short`, () => {
+    expect(content.purpose.length).toBeLessThanOrEqual(110);
+    expect(content.keyActions.length).toBeLessThanOrEqual(4);
+    for (const action of content.keyActions) expect(action.length).toBeLessThanOrEqual(90);
+    expect(content.tips?.length ?? 0).toBeLessThanOrEqual(3);
+    for (const tip of content.tips ?? []) expect(tip.length).toBeLessThanOrEqual(100);
+    expect(content.faqs?.length ?? 0).toBeLessThanOrEqual(2);
+    for (const faq of content.faqs ?? []) {
+      expect(faq.q.length).toBeLessThanOrEqual(60);
+      expect(faq.a.length).toBeLessThanOrEqual(170);
+    }
+  });
+
   it(`${label}: has at least 2 non-empty suggestedQuestions`, () => {
     expect(content.suggestedQuestions?.length ?? 0).toBeGreaterThanOrEqual(2);
     for (const question of content.suggestedQuestions ?? []) {
