@@ -47,6 +47,22 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.3-beta.1",
+    date: "2026-12-30",
+    items: [
+      {
+        type: "fixed",
+        en: "Clicking the bell opens the notifications panel again. The bottom of the sidebar was cutting the panel off, so nothing appeared.",
+        pt: "Clicar no sino volta a abrir o painel de notificações. A parte de baixo da barra lateral cortava o painel, e nada aparecia.",
+      },
+      {
+        type: "fixed",
+        en: "The upcoming bills alert now counts bills due today, and at the end of a month it also counts the bills due early next month.",
+        pt: "O alerta de contas a vencer agora conta as contas que vencem hoje e, no fim do mês, também as que vencem no começo do mês seguinte.",
+      },
+    ],
+  },
+  {
     version: "0.8.2-beta.1",
     date: "2026-12-29",
     items: [

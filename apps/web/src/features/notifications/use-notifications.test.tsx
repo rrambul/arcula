@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { TransactionStatus, TransactionType } from "@arcula/shared-types";
 import { useNotifications } from "./use-notifications";
@@ -41,8 +41,16 @@ const baseTx = {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  // Mid-month at noon: the upcoming window stays inside June, and a local date's
+  // UTC day is the same day in any timezone.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 5, 10, 12));
   mockTx.mockReturnValue({ data: [] } as any);
   mockSummary.mockReturnValue({ data: undefined } as any);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("useNotifications", () => {
@@ -100,6 +108,33 @@ describe("useNotifications", () => {
     const upcoming = result.current.notifications.find((n) => n.id === "upcoming");
     expect(upcoming).toBeDefined();
     expect(upcoming!.values.count).toBe(1);
+  });
+
+  it("loads only the current month when the window stays inside it", () => {
+    mockTx.mockReturnValue({
+      data: [{ ...baseTx, id: "u1", title: "Soon", date: "2026-06-12T00:00:00.000Z" }],
+    } as any);
+    const { result } = renderHook(() => useNotifications());
+    expect(mockTx).toHaveBeenCalledWith({ month: "2026-06" });
+    expect(mockTx).toHaveBeenCalledWith({ month: "2026-06" }, { enabled: false });
+    // The idle second query shares the first one's key and cached rows.
+    const upcoming = result.current.notifications.find((n) => n.id === "upcoming");
+    expect(upcoming!.values.count).toBe(1);
+  });
+
+  it("counts next month's bills when the window crosses a month's end", () => {
+    // 22:00 on Dec 30: already Dec 31 in UTC, west of Greenwich.
+    vi.setSystemTime(new Date(2026, 11, 30, 22));
+    const rows: Record<string, unknown[]> = {
+      "2026-12": [{ ...baseTx, id: "dec", title: "Today", date: "2026-12-30T00:00:00.000Z" }],
+      "2027-01": [{ ...baseTx, id: "jan", title: "Rent", date: "2027-01-05T00:00:00.000Z" }],
+    };
+    mockTx.mockImplementation((filters) => ({ data: rows[filters?.month ?? ""] ?? [] }) as any);
+    const { result } = renderHook(() => useNotifications());
+    expect(mockTx).toHaveBeenCalledWith({ month: "2027-01" }, { enabled: true });
+    // The bill due today counts too: its UTC-midnight date is not "yesterday".
+    const upcoming = result.current.notifications.find((n) => n.id === "upcoming");
+    expect(upcoming!.values.count).toBe(2);
   });
 
   it("does not flag planned income as an upcoming bill", () => {
