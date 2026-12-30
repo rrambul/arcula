@@ -1689,6 +1689,7 @@
     "sectionPredictions": "Where it's heading",
     "sectionOptimizations": "What to optimize",
     "sectionWatchouts": "What to avoid",
+    "sectionEmpty": "Nothing to show here this time.",
     "saving": "frees ~{amount}/month",
     "disclaimer": "AI-generated from your recorded data — informational only, not financial advice.",
     "sectionMonth": "This month",

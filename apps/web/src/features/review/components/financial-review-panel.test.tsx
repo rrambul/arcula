@@ -57,6 +57,15 @@ describe("FinancialReviewPanel", () => {
     expect(screen.queryByRole("button", { name: /generate review/i })).not.toBeInTheDocument();
   });
 
+  it("says a section has nothing instead of showing a card with only its title", () => {
+    mockUseReview.mockReturnValue(
+      ai({ data: review({ predictions: [], watchouts: [] }), hasResult: true }),
+    );
+    render(<FinancialReviewPanel />);
+    expect(screen.getAllByText("Nothing to show here this time.")).toHaveLength(2);
+    expect(screen.getByText("Expenses grew 12% since January")).toBeInTheDocument();
+  });
+
   it("shows a saving badge only for quantified optimizations", () => {
     mockUseReview.mockReturnValue(ai({ data: review(), hasResult: true }));
     render(<FinancialReviewPanel />);

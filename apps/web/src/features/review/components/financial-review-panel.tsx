@@ -109,15 +109,15 @@ export function FinancialReviewPanel() {
         </Card>
       ) : (
         <div className="motion-stagger grid gap-4 lg:grid-cols-2">
-          <ReviewSection title={t("sectionAnalysis")}>
+          <ReviewSection title={t("sectionAnalysis")} count={data.analysis.length}>
             <BulletList items={data.analysis} dotClass="bg-primary" />
           </ReviewSection>
 
-          <ReviewSection title={t("sectionPredictions")}>
+          <ReviewSection title={t("sectionPredictions")} count={data.predictions.length}>
             <BulletList items={data.predictions} dotClass="bg-primary" />
           </ReviewSection>
 
-          <ReviewSection title={t("sectionOptimizations")}>
+          <ReviewSection title={t("sectionOptimizations")} count={data.optimizations.length}>
             <ul className="space-y-3">
               {data.optimizations.map((o, i) => (
                 <li key={i} className="text-sm">
@@ -135,7 +135,7 @@ export function FinancialReviewPanel() {
             </ul>
           </ReviewSection>
 
-          <ReviewSection title={t("sectionWatchouts")}>
+          <ReviewSection title={t("sectionWatchouts")} count={data.watchouts.length}>
             <ul className="space-y-3">
               {data.watchouts.map((w, i) => (
                 <li key={i} className="text-sm">
@@ -153,13 +153,29 @@ export function FinancialReviewPanel() {
   );
 }
 
-function ReviewSection({ title, children }: { title: string; children: React.ReactNode }) {
+function ReviewSection({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  const t = useTranslations("review");
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      {/* A card with only its title looks broken: say that it has nothing. */}
+      <CardContent>
+        {count > 0 ? (
+          children
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("sectionEmpty")}</p>
+        )}
+      </CardContent>
     </Card>
   );
 }

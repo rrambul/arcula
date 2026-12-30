@@ -6,6 +6,7 @@ import {
   FINANCIAL_REVIEW_DAO,
   type IFinancialReviewDao,
 } from "../daos/financial-review.dao.interface";
+import { REVIEW_LIMITS, REVIEW_SCHEMA } from "../review-schema";
 
 describe("GetFinancialReviewUseCase", () => {
   let useCase: GetFinancialReviewUseCase;
@@ -144,7 +145,9 @@ describe("GetFinancialReviewUseCase", () => {
     mockAi.complete.mockResolvedValue({ text: validReview, usage });
     await useCase.execute(userId, "2026-06");
     const request = mockAi.complete.mock.calls[0]![0] as any;
-    const payload = JSON.parse(request.messages[0].content as string);
+    // The snapshot comes first; a line with the language follows it.
+    const [snapshot] = (request.messages[0].content as string).split("\n\n");
+    const payload = JSON.parse(snapshot!);
     expect(payload.months).toHaveLength(6);
     expect(payload.months[0].expensesByCategory).toEqual([
       { name: "Food", total: 1200 },
@@ -157,6 +160,16 @@ describe("GetFinancialReviewUseCase", () => {
     expect(food.monthlyTotals).toEqual([1200, 1200, 1200, 1200, 1200, 1200]);
     expect(food.monthlyAverage).toBe(1200);
     expect(food.trendPct).toBe(0);
+  });
+
+  it("asks for the review schema, with the language again at the end of the message", async () => {
+    mockAi.complete.mockResolvedValue({ text: validReview, usage });
+    await useCase.execute(userId, "2026-06", "pt-BR");
+    const request = mockAi.complete.mock.calls[0]![0];
+    expect(request.jsonSchema).toBe(REVIEW_SCHEMA);
+    expect(request.messages[0]!.content).toMatch(
+      /\n\nWrite every text in the JSON in Brazilian Portuguese\.$/,
+    );
   });
 
   it("parses the structured review sections", async () => {
@@ -210,10 +223,10 @@ describe("GetFinancialReviewUseCase", () => {
       usage,
     });
     const result = await useCase.execute(userId, "2026-06");
-    expect(result.analysis).toHaveLength(5);
-    expect(result.predictions).toHaveLength(4);
-    expect(result.optimizations).toHaveLength(5);
-    expect(result.watchouts).toHaveLength(4);
+    expect(result.analysis).toHaveLength(REVIEW_LIMITS.analysis);
+    expect(result.predictions).toHaveLength(REVIEW_LIMITS.predictions);
+    expect(result.optimizations).toHaveLength(REVIEW_LIMITS.optimizations);
+    expect(result.watchouts).toHaveLength(REVIEW_LIMITS.watchouts);
   });
 
   it("falls back to analysis lines when output is not JSON", async () => {

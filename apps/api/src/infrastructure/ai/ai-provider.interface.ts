@@ -21,6 +21,21 @@ export interface AiCompleteOptions {
   maxTokens?: number;
   /** Add an ephemeral cache breakpoint to the system prompt. Default true. */
   cacheSystem?: boolean;
+  /**
+   * The JSON shape the answer must have. A provider that can enforce it (an
+   * OpenAI-compatible server such as Ollama) holds the model to it; the others
+   * ignore it, so the prompt must still describe the shape.
+   */
+  jsonSchema?: AiJsonSchema;
+}
+
+/**
+ * A named JSON Schema for an answer. Small local models often ignore "answer
+ * only in JSON" in a prompt; a schema the server enforces cannot be ignored.
+ */
+export interface AiJsonSchema {
+  name: string;
+  schema: Record<string, unknown>;
 }
 
 export interface AiUsage {

@@ -1689,6 +1689,7 @@
     "sectionPredictions": "Para onde está indo",
     "sectionOptimizations": "O que otimizar",
     "sectionWatchouts": "O que evitar",
+    "sectionEmpty": "Nada para mostrar aqui desta vez.",
     "saving": "libera ~{amount}/mês",
     "disclaimer": "Gerado por IA a partir dos seus dados — apenas informativo, não é aconselhamento financeiro.",
     "sectionMonth": "Este mês",

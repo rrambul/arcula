@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.5-beta.1",
+    date: "2026-12-30",
+    items: [
+      {
+        type: "fixed",
+        en: 'With a local AI model, the AI review fills all four cards again, in your language. Before, only "What happened" showed text. A card with nothing to say now tells you so.',
+        pt: 'Com um modelo de IA local, a análise de IA preenche os quatro cartões de novo, no seu idioma. Antes, só "O que aconteceu" mostrava texto. Um cartão sem nada a dizer agora avisa isso.',
+      },
+    ],
+  },
+  {
     version: "0.8.4-beta.1",
     date: "2026-12-30",
     items: [
