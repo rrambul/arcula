@@ -95,6 +95,31 @@ describe("NotificationBell", () => {
     expect(screen.queryByText("Clear all")).not.toBeInTheDocument();
   });
 
+  it("renders the panel outside the sidebar so its scroll box can't clip it", async () => {
+    const user = userEvent.setup();
+    stub(notifs);
+    // The sidebar foot scrolls on short screens; a panel inside it was cut off.
+    const { container } = render(
+      <div style={{ overflowY: "auto" }}>
+        <NotificationBell />
+      </div>,
+    );
+    await user.click(screen.getByRole("button"));
+    expect(screen.getByText("testMsgA")).toBeInTheDocument();
+    expect(container).not.toContainElement(screen.getByText("testMsgA"));
+  });
+
+  it("closes the panel with Escape and moves focus into it on open", async () => {
+    const user = userEvent.setup();
+    stub(notifs);
+    render(<NotificationBell />);
+    await user.click(screen.getByRole("button"));
+    // Focus lands on the panel, not on "Clear all".
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("testMsgA")).not.toBeInTheDocument();
+  });
+
   it("caps the badge at 9+", () => {
     stub(
       Array.from({ length: 12 }, (_, i) => ({

@@ -105,6 +105,9 @@ test.describe("Notifications - Bell", () => {
       .click();
     await expect(page.getByText(/overdue transaction/i)).toBeVisible();
     await expect(page.getByText(/over its monthly budget/i)).toBeVisible();
+    // toBeVisible passes for a clipped panel: it used to render inside the
+    // sidebar foot's scroll box, in the DOM but cut off on screen.
+    await expect(page.getByText(/overdue transaction/i)).toBeInViewport();
   });
 
   test("dismisses a single notification, leaving the rest", async () => {
