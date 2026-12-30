@@ -16,7 +16,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const t = useTranslations("nav");
   return (
     <TourProvider>
-      <div className="flex h-screen overflow-hidden">
+      {/* Pinned to the viewport (fixed inset-0), not h-screen: a phone's home
+          screen app with the default status bar sits below it, yet iOS still
+          counts 100vh from the top of the screen. The frame then ran past the
+          bottom, and the chat's composer hid behind the bottom nav. The nav is
+          fixed too, so both measure the same box. */}
+      <div className="fixed inset-0 flex overflow-hidden">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground focus:shadow-lg"

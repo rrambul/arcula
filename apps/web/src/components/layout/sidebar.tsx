@@ -197,7 +197,8 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          "hidden h-screen flex-col border-r border-border bg-card transition-all duration-200 md:flex",
+          // The layout's frame sets the height; 100vh can be taller (see the layout).
+          "hidden h-full flex-col border-r border-border bg-card transition-all duration-200 md:flex",
           collapsed ? "w-16" : "w-64",
         )}
       >
