@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { toMonthString } from "@arcula/shared-utils";
-import { TransactionStatus, TransactionType } from "@arcula/shared-types";
+import { TransactionStatus } from "@arcula/shared-types";
 import { useTransactions, useMonthlySummary } from "@/features/transactions";
 import { createPersistedValue, usePersistedValue } from "@/lib/stores/persisted-store";
+import { UPCOMING_DAYS, upcomingBills, upcomingWindow, windowMonths } from "./lib/upcoming-bills";
 
 export type NotificationSeverity = "danger" | "warning" | "info";
 
@@ -24,7 +24,6 @@ export interface AppNotification {
   signature: string;
 }
 
-const UPCOMING_DAYS = 7;
 /** Cap stored dismissals so the list can't grow without bound. */
 const MAX_STORED = 100;
 
@@ -45,8 +44,14 @@ const dismissedStore = createPersistedValue<string[]>({
 });
 
 export function useNotifications() {
-  const month = toMonthString(new Date());
+  const [month, nextMonth] = windowMonths(upcomingWindow(new Date()));
   const { data: transactions } = useTransactions({ month });
+  // Near a month's end the upcoming-bills window reaches into the next month,
+  // whose rows the query above doesn't hold.
+  const { data: nextMonthTransactions } = useTransactions(
+    { month: nextMonth ?? month },
+    { enabled: nextMonth !== undefined },
+  );
   const { data: summary } = useMonthlySummary(month);
 
   // Starts empty so server and first client render agree, then hydrates
@@ -55,12 +60,10 @@ export function useNotifications() {
 
   const all = useMemo<AppNotification[]>(() => {
     const items: Array<Omit<AppNotification, "signature">> = [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const horizon = new Date(today);
-    horizon.setDate(horizon.getDate() + UPCOMING_DAYS);
-
     const txs = transactions ?? [];
+    // Without a next month the second query shares the first one's key, so its
+    // cached rows are this month's: adding them would count every bill twice.
+    const laterTxs = nextMonth === undefined ? [] : (nextMonthTransactions ?? []);
 
     // Overdue transactions
     const overdue = txs.filter((t) => t.status === TransactionStatus.OVERDUE);
@@ -75,13 +78,7 @@ export function useNotifications() {
     }
 
     // Upcoming planned bills within the next 7 days
-    const upcoming = txs.filter((t) => {
-      if (t.type !== TransactionType.EXPENSE || t.status !== TransactionStatus.PLANNED)
-        return false;
-      const d = new Date(t.date);
-      d.setHours(0, 0, 0, 0);
-      return d >= today && d <= horizon;
-    });
+    const upcoming = upcomingBills([...txs, ...laterTxs], upcomingWindow(new Date()));
     if (upcoming.length > 0) {
       items.push({
         id: "upcoming",
@@ -116,7 +113,7 @@ export function useNotifications() {
     }
 
     return items.map((n) => ({ ...n, signature: `${n.id}|${JSON.stringify(n.values)}` }));
-  }, [transactions, summary]);
+  }, [transactions, nextMonthTransactions, nextMonth, summary]);
 
   const dismiss = useCallback(
     (signature: string) => {
