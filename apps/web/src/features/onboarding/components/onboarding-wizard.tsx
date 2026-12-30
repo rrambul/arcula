@@ -91,7 +91,9 @@ export function OnboardingWizard() {
   const subtitles = [t("welcomeSubtitle"), t("categoriesSubtitle"), t("finishSubtitle")];
 
   return (
-    <div className="relative h-screen overflow-y-auto bg-background">
+    // fixed inset-0, not h-screen: in a home screen app 100vh can run past the
+    // bottom of the screen, out of reach of this scroll box.
+    <div className="fixed inset-0 overflow-y-auto bg-background">
       <div
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]"

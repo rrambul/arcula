@@ -47,6 +47,17 @@ export function nextVersion(current: string, kind: ReleaseKind): string {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.4-beta.1",
+    date: "2026-12-30",
+    items: [
+      {
+        type: "fixed",
+        en: "In the app installed on an iPhone home screen, the assistant's message box no longer hides behind the bottom menu. The app now fits the screen exactly.",
+        pt: "No app instalado na tela de início do iPhone, a caixa de mensagem do assistente não fica mais escondida atrás do menu de baixo. O app agora cabe exatamente na tela.",
+      },
+    ],
+  },
+  {
     version: "0.8.3-beta.1",
     date: "2026-12-30",
     items: [
