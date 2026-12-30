@@ -77,6 +77,21 @@ describe("OpenAiCompatibleAiProvider", () => {
     });
   });
 
+  it("asks the server to hold the answer to a JSON schema when one is given", async () => {
+    const { provider, fetchMock } = make();
+    fetchMock.mockResolvedValue(answer('{"items":[]}'));
+    const schema = { type: "object", properties: { items: { type: "array" } } };
+    await provider.complete({
+      role: "smart",
+      messages: [{ role: "user", content: "Hi" }],
+      jsonSchema: { name: "list", schema },
+    });
+    expect(sentBody(fetchMock).response_format).toEqual({
+      type: "json_schema",
+      json_schema: { name: "list", schema },
+    });
+  });
+
   it("sends no Authorization header without a key, and flags a truncated reply", async () => {
     const { provider, fetchMock } = make();
     fetchMock.mockResolvedValue(

@@ -71,9 +71,9 @@ export class CachingAiProvider implements IAiProvider {
 
   /** Stable hash of the semantic inputs (cacheSystem is a transport hint only). */
   private keyFor(options: AiCompleteOptions): string {
-    const { role, system, messages, maxTokens } = options;
+    const { role, system, messages, maxTokens, jsonSchema } = options;
     return createHash("sha256")
-      .update(JSON.stringify({ role, system, messages, maxTokens }))
+      .update(JSON.stringify({ role, system, messages, maxTokens, jsonSchema }))
       .digest("hex");
   }
 

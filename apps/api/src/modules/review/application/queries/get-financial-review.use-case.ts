@@ -18,6 +18,7 @@ import {
   FINANCIAL_REVIEW_DAO,
   type IFinancialReviewDao,
 } from "../daos/financial-review.dao.interface";
+import { REVIEW_LIMITS, REVIEW_SCHEMA } from "../review-schema";
 
 const MONTHS_ANALYZED = 6;
 
@@ -25,16 +26,17 @@ const SYSTEM_PROMPT = `You are a sharp, honest personal-finance analyst for a mo
 You receive a JSON snapshot of one user's finances across the selected month and the preceding months: per-month totals, category series with computed trends, savings rates, and how much of spending is locked into installments (parcelas) and recurring bills.
 
 Produce a financial review with four sections:
-- "analysis": 3-5 observations about what actually happened across these months (trends, swings, category creep, savings behavior).
-- "predictions": 2-4 grounded projections of where things are heading if current patterns continue (e.g. category on track to reach R$X/month, installment load easing or growing).
-- "optimizations": 2-5 concrete opportunities to free up money, each with a title, a short detail, and estimatedMonthlySaving in BRL when the data supports a number (otherwise null). Base estimates strictly on the user's own historical numbers (e.g. returning to an earlier month's level).
-- "watchouts": 2-4 patterns worth breaking or risks to avoid (subscription/recurring creep, growing parcela commitment, categories that grow every month, bills that habitually go overdue).
+- "analysis": 3-4 observations about what actually happened across these months (trends, swings, category creep, savings behavior).
+- "predictions": 2-3 grounded projections of where things are heading if current patterns continue (e.g. category on track to reach R$X/month, installment load easing or growing).
+- "optimizations": 2-4 concrete opportunities to free up money, each with a title, a short detail, and estimatedMonthlySaving in BRL when the data supports a number (otherwise null). Base estimates strictly on the user's own historical numbers (e.g. returning to an earlier month's level).
+- "watchouts": 2-3 patterns worth breaking or risks to avoid (subscription/recurring creep, growing parcela commitment, categories that grow every month, bills that habitually go overdue).
 
 Rules:
 - Be concrete: cite real numbers and category names from the data only — never invent figures. Prefer the provided computed trends over doing your own arithmetic.
 - Advice must be about the user's own spending habits. Never recommend specific financial products, investments, credit, or institutions.
 - Encouraging and neutral in tone — never alarmist or judgmental.
 - Format currency as R$ with thousands separators.
+- Keep each item to one or two short sentences (at most 200 characters) and each title to a few words.
 - If the data is too sparse for a section, return fewer items (or an empty array) rather than padding with generic advice.
 - Respond ONLY with a JSON object of shape {"analysis": string[], "predictions": string[], "optimizations": [{"title": string, "detail": string, "estimatedMonthlySaving": number|null}], "watchouts": [{"title": string, "detail": string}]}. No markdown, no preamble.`;
 
@@ -105,8 +107,18 @@ export class GetFinancialReviewUseCase {
     const result = await this.ai.complete({
       role: "smart",
       system: `${SYSTEM_PROMPT}\n\nWrite the review in ${snapshot.language}.`,
-      messages: [{ role: "user", content: JSON.stringify(snapshot) }],
-      maxTokens: 1500,
+      // The language again at the end: a small local model weighs the end of
+      // the prompt most, and without this line it answered in Chinese.
+      messages: [
+        {
+          role: "user",
+          content: `${JSON.stringify(snapshot)}\n\nWrite every text in the JSON in ${snapshot.language}.`,
+        },
+      ],
+      // The schema's limits fit in about 1,500 tokens; the rest is a margin so
+      // the JSON is never cut off.
+      maxTokens: 2000,
+      jsonSchema: REVIEW_SCHEMA,
     });
 
     return {
@@ -207,10 +219,10 @@ export class GetFinancialReviewUseCase {
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       const obj = parsed as Record<string, unknown>;
       return {
-        analysis: this.strings(obj.analysis, 5),
-        predictions: this.strings(obj.predictions, 4),
-        optimizations: this.recommendations(obj.optimizations, 5),
-        watchouts: this.watchoutItems(obj.watchouts, 4),
+        analysis: this.strings(obj.analysis, REVIEW_LIMITS.analysis),
+        predictions: this.strings(obj.predictions, REVIEW_LIMITS.predictions),
+        optimizations: this.recommendations(obj.optimizations, REVIEW_LIMITS.optimizations),
+        watchouts: this.watchoutItems(obj.watchouts, REVIEW_LIMITS.watchouts),
       };
     }
 
@@ -219,7 +231,7 @@ export class GetFinancialReviewUseCase {
       .split("\n")
       .map((line) => line.replace(/^[-*\d.)\s]+/, "").trim())
       .filter((s) => s.length > 0)
-      .slice(0, 5);
+      .slice(0, REVIEW_LIMITS.analysis);
     return { analysis: lines, predictions: [], optimizations: [], watchouts: [] };
   }
 

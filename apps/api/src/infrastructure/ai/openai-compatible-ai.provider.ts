@@ -5,6 +5,7 @@ import type {
   AiCompleteWithImageOptions,
   AiCompleteWithToolsOptions,
   AiCompletionResult,
+  AiJsonSchema,
   AiModelRole,
   AiProviderInfo,
   AiStopReason,
@@ -81,7 +82,13 @@ export class OpenAiCompatibleAiProvider implements IAiProvider {
       ...(options.system ? [{ role: "system" as const, content: options.system }] : []),
       ...options.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
-    const response = await this.chat(options.role, messages, options.maxTokens);
+    const response = await this.chat(
+      options.role,
+      messages,
+      options.maxTokens,
+      undefined,
+      options.jsonSchema,
+    );
     const choice = response.choices?.[0];
     return {
       text: choice?.message?.content ?? "",
@@ -170,6 +177,7 @@ export class OpenAiCompatibleAiProvider implements IAiProvider {
     messages: ChatMessage[],
     maxTokens = 1024,
     tools?: unknown[],
+    jsonSchema?: AiJsonSchema,
   ): Promise<ChatResponse> {
     const model = this.settings.models[role];
     if (!this.isEnabled() || !model) {
@@ -186,6 +194,16 @@ export class OpenAiCompatibleAiProvider implements IAiProvider {
         messages,
         max_tokens: maxTokens,
         ...(tools && tools.length > 0 ? { tools } : {}),
+        // No "strict" flag: Ollama enforces the schema without it, and a server
+        // with a strict mode may refuse keywords it does not support (maxLength).
+        ...(jsonSchema
+          ? {
+              response_format: {
+                type: "json_schema",
+                json_schema: { name: jsonSchema.name, schema: jsonSchema.schema },
+              },
+            }
+          : {}),
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });

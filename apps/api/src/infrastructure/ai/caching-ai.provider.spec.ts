@@ -85,6 +85,13 @@ describe("CachingAiProvider", () => {
     expect(delegate.complete).toHaveBeenCalledTimes(3);
   });
 
+  it("keys on the JSON schema too: a different schema is a different answer", async () => {
+    await provider.complete(baseOptions);
+    await provider.complete({ ...baseOptions, jsonSchema: { name: "a", schema: {} } });
+
+    expect(delegate.complete).toHaveBeenCalledTimes(2);
+  });
+
   it("never caches conversational tool-use (chat)", async () => {
     const opts = {
       role: "smart" as const,
